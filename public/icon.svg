@@ -1,6 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#0f172a"/>
-  <rect x="8" y="14" width="48" height="32" rx="6" stroke="#38bdf8" stroke-width="3.5"/>
-  <polygon points="27,23 27,37 40,30" fill="#38bdf8"/>
-  <rect x="20" y="51" width="24" height="3.5" rx="1.75" fill="#64748b"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="v-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#192438"/>
+      <stop offset="100%" stop-color="#0d1421"/>
+    </linearGradient>
+    <linearGradient id="v-left" x1="22" y1="26" x2="62" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#25DCC3"/>
+      <stop offset="100%" stop-color="#18B4B0"/>
+    </linearGradient>
+    <linearGradient id="v-right" x1="106" y1="26" x2="54" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#25DCC3"/>
+      <stop offset="55%" stop-color="#2FAAD8"/>
+      <stop offset="100%" stop-color="#477CF5"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#v-bg)"/>
+  <rect x="2" y="2" width="124" height="124" rx="26" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+  <!-- Left wing of ribbon V -->
+  <path d="M22 30H42C46 30 49.5 32.2 51.5 35.8L68 67C62 74 52 76 44 71L22 30Z" fill="url(#v-left)"/>
+  <!-- Right converging ribbon folding into rounded apex -->
+  <path d="M106 30H86C82 30 78.5 32.2 76.5 35.8L60 66C54.5 75.5 46 77.5 41 75L54.8 97.5C58.8 104 68.2 104 72.2 97.5L106 30Z" fill="url(#v-right)"/>
 </svg>

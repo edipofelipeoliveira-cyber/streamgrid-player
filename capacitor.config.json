@@ -1,6 +1,6 @@
 {
-  "appId": "com.streamgrid.player",
-  "appName": "StreamGrid",
+  "appId": "com.vistuno.play",
+  "appName": "VISTUNO",
   "webDir": "dist",
   "server": {
     "androidScheme": "http",
@@ -14,6 +14,6 @@
   },
   "android": {
     "allowMixedContent": true,
-    "backgroundColor": "#05070c"
+    "backgroundColor": "#101827"
   }
 }

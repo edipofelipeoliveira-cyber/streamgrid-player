@@ -1,9 +1,11 @@
 import React from 'react';
 import {
   ArrowLeft,
+  Baby,
   Check,
   Keyboard,
   Layers,
+  Lock,
   Palette,
   Plus,
   RefreshCw,
@@ -11,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  User,
 } from 'lucide-react';
 import { SKELETON_THEMES, type AccentId, type PlaylistSource } from '../types/media';
 
@@ -20,6 +23,11 @@ interface SettingsViewProps {
   syncingId: string | null;
   accent: AccentId;
   groupDuplicates: boolean;
+  profileName: string;
+  hasParentalPin: boolean;
+  onChangeProfileName: (name: string) => void;
+  onClearParentalPin: () => void;
+  onOpenKidsMode: () => void;
   onChangeAccent: (accent: AccentId) => void;
   onToggleGroupDuplicates: () => void;
   onSelectPlaylist: (id: string) => void;
@@ -35,6 +43,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   syncingId,
   accent,
   groupDuplicates,
+  profileName,
+  hasParentalPin,
+  onChangeProfileName,
+  onClearParentalPin,
+  onOpenKidsMode,
   onChangeAccent,
   onToggleGroupDuplicates,
   onSelectPlaylist,
@@ -270,13 +283,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </section>
         </div>
 
+        {/* Profile & Parental Control Quick Section */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <section className="glass-surface rounded-2xl p-4 sm:p-5">
+            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
+              <User className="w-4 h-4 accent-text" />
+              Nome do Perfil
+            </h2>
+            <input
+              type="text"
+              value={profileName}
+              onChange={(e) => onChangeProfileName(e.target.value)}
+              placeholder="Ex.: Eduardo"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/10 text-sm text-white placeholder-slate-500"
+            />
+          </section>
+
+          <section className="glass-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <div>
+              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
+                <Baby className="w-4 h-4 accent-text" />
+                Controle Parental · VISTUNO KIDS
+              </h2>
+              <p className="text-xs text-[#8996A8] mt-1">
+                {hasParentalPin
+                  ? 'PIN de 4 dígitos configurado para proteger a saída do Modo Infantil.'
+                  : 'Nenhum PIN configurado ainda. Configure diretamente na aba Infantil.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenKidsMode}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-xs font-extrabold cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Abrir Modo Infantil
+              </button>
+              {hasParentalPin && (
+                <button
+                  type="button"
+                  onClick={onClearParentalPin}
+                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                >
+                  Remover PIN
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+
         {/* Privacy Notice */}
         <div className="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-start gap-3 text-xs">
           <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-emerald-300">Privacidade 100% Local · StreamGrid v1.0</p>
+            <p className="font-bold text-emerald-300">Privacidade 100% Local · VISTUNO v1.0</p>
             <p className="text-slate-300 mt-0.5 leading-relaxed">
-              O StreamGrid roda integralmente no seu dispositivo (Android / TV / Web). Nenhuma credencial, URL de lista ou histórico é enviado para servidores externos.
+              O VISTUNO roda integralmente no seu dispositivo (Web / Smart TV / Android). Nenhuma credencial, URL de lista ou histórico é enviado para servidores externos.
             </p>
           </div>
         </div>

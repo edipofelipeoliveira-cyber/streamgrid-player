@@ -13,6 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { VistunoLogo } from './VistunoLogo';
 import type { M3uConfig, PlaylistType, XtreamConfig } from '../types/media';
 import { DEFAULT_CLOUDFLARE_PROXY, isNativeAndroidApp } from '../config/proxy';
 
@@ -146,17 +147,10 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
       {/* Header */}
       <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-white/[0.08] flex items-center justify-between bg-black/20 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl accent-bg flex items-center justify-center shrink-0 shadow-[0_0_24px_var(--accent-glow)]">
-            <Tv className="w-5 h-5 text-white" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="font-display text-base sm:text-lg font-extrabold text-white tracking-tight truncate">
-              {isWelcome ? 'Bem-vindo ao StreamGrid' : 'Adicionar nova lista'}
-            </h2>
-            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-              Sem anúncios · Conecte sua lista ou teste com streams abertos.
-            </p>
-          </div>
+          <VistunoLogo
+            size="md"
+            subtitle={isWelcome ? 'Entretenimento Digital · Sem anúncios' : 'Adicionar nova fonte de mídia'}
+          />
         </div>
         {!isWelcome && onClose && (
           <button
@@ -512,7 +506,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
       </div>
 
       <div className="px-5 sm:px-6 py-3 bg-black/35 border-t border-white/[0.06] text-[10px] sm:text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 pb-safe sm:pb-3 shrink-0">
-        <span>O StreamGrid não fornece listas nem conteúdo de mídia.</span>
+        <span>O VISTUNO não fornece listas nem conteúdo de mídia.</span>
         <span>v1.0 · Zero anúncios</span>
       </div>
     </div>

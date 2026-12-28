@@ -1,15 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: ['main']
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'index.html'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:

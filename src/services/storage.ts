@@ -8,6 +8,9 @@ const KEYS = {
   history: 'streamgrid_history_v1',
   groupDuplicates: 'streamgrid_group_duplicates_v1',
   hiddenCategories: 'streamgrid_hidden_categories_v1',
+  parentalPin: 'vistuno_parental_pin_v1',
+  kidsLocked: 'vistuno_kids_locked_v1',
+  profileName: 'vistuno_profile_name_v1',
 };
 
 const DB_NAME = 'streamgrid_idb_v1';
@@ -96,7 +99,7 @@ export function loadAccent(): AccentId {
   if (saved && SKELETON_THEMES.some((t) => t.id === saved)) {
     return saved;
   }
-  return 'cerberus';
+  return 'vistuno';
 }
 
 export function saveAccent(accent: AccentId): void {
@@ -149,4 +152,29 @@ export function loadHiddenCategories(): string[] {
 
 export function saveHiddenCategories(ids: string[]): void {
   localStorage.setItem(KEYS.hiddenCategories, JSON.stringify(ids));
+}
+
+export function loadParentalPin(): string {
+  return localStorage.getItem(KEYS.parentalPin) || '';
+}
+
+export function saveParentalPin(pin: string): void {
+  if (pin) localStorage.setItem(KEYS.parentalPin, pin);
+  else localStorage.removeItem(KEYS.parentalPin);
+}
+
+export function loadKidsLocked(): boolean {
+  return localStorage.getItem(KEYS.kidsLocked) === 'true';
+}
+
+export function saveKidsLocked(locked: boolean): void {
+  localStorage.setItem(KEYS.kidsLocked, String(locked));
+}
+
+export function loadProfileName(): string {
+  return localStorage.getItem(KEYS.profileName) || 'Perfil Principal';
+}
+
+export function saveProfileName(name: string): void {
+  localStorage.setItem(KEYS.profileName, name.trim() || 'Perfil Principal');
 }

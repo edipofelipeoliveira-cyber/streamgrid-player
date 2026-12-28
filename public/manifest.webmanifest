@@ -1,11 +1,11 @@
 {
-  "name": "StreamGrid IPTV Player",
-  "short_name": "StreamGrid",
-  "description": "Player IPTV moderno sem anúncios com suporte a M3U/M3U8, Xtream API, XMLTV EPG e Multi-Tela.",
+  "name": "VISTUNO — Global Entertainment",
+  "short_name": "VISTUNO",
+  "description": "Plataforma de entretenimento digital limpa e moderna com TV ao Vivo, Filmes, Séries, Multi-Tela e Modo Infantil com Controle Parental.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b0f17",
-  "theme_color": "#0b0f17",
+  "background_color": "#101827",
+  "theme_color": "#101827",
   "icons": [
     {
       "src": "./icon.svg",

@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Bookmark,
+  Baby,
   Clapperboard,
   Columns2,
   Film,
+  Heart,
+  Home,
   Loader2,
   Menu,
   Palette,
@@ -12,6 +14,8 @@ import {
   Search,
   Settings,
   Tv,
+  User,
+  Wifi,
   X,
 } from 'lucide-react';
 import {
@@ -39,22 +43,31 @@ import {
   loadFavorites,
   loadGroupDuplicates,
   loadHistory,
+  loadKidsLocked,
+  loadParentalPin,
   loadPlaylists,
+  loadProfileName,
   saveAccent,
   saveActivePlaylistId,
   saveCatalogCache,
   saveFavorites,
   saveGroupDuplicates,
   saveHistory,
+  saveKidsLocked,
+  saveParentalPin,
   savePlaylists,
+  saveProfileName,
 } from './services/storage';
 import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './services/demoCatalog';
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
+import { VistunoLogo } from './components/VistunoLogo';
 import { PlaylistModal } from './components/PlaylistModal';
+import { HomeView } from './components/HomeView';
 import { LiveTvView } from './components/LiveTvView';
 import { MoviesView } from './components/MoviesView';
 import { SeriesView } from './components/SeriesView';
+import { KidsView } from './components/KidsView';
 import { MultiviewScreen } from './components/MultiviewScreen';
 import { SearchView } from './components/SearchView';
 import { MyListView } from './components/MyListView';
@@ -62,16 +75,18 @@ import { SettingsView } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
 
 const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'home', label: 'Início', shortLabel: 'Início', icon: Home },
   { id: 'live', label: 'TV ao Vivo', shortLabel: 'TV', icon: Tv },
   { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: Film },
   { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: Clapperboard },
+  { id: 'kids', label: 'Infantil', shortLabel: 'Kids', icon: Baby },
+  { id: 'mylist', label: 'Favoritos', shortLabel: 'Lista', icon: Heart },
   { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: Columns2 },
-  { id: 'mylist', label: 'Minha Lista', shortLabel: 'Lista', icon: Bookmark },
-  { id: 'search', label: 'Buscar', shortLabel: 'Buscar', icon: Search },
-  { id: 'settings', label: 'Listas & Ajustes', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: Search },
+  { id: 'settings', label: 'Configurações', shortLabel: 'Ajustes', icon: Settings },
 ];
 
-const MOBILE_BOTTOM_NAV: NavSection[] = ['live', 'movies', 'series', 'multiview', 'mylist'];
+const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
 
 export default function App() {
   const [playlists, setPlaylists] = useState<PlaylistSource[]>(() => loadPlaylists());
@@ -80,9 +95,12 @@ export default function App() {
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
-  const [nav, setNav] = useState<NavSection>('live');
+  const [kidsLocked, setKidsLockedState] = useState<boolean>(() => loadKidsLocked());
+  const [parentalPin, setParentalPinState] = useState<string>(() => loadParentalPin());
+  const [profileName, setProfileNameState] = useState<string>(() => loadProfileName());
+
+  const [nav, setNav] = useState<NavSection>(() => (loadKidsLocked() ? 'kids' : 'home'));
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
-  const [railExpanded, setRailExpanded] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 
@@ -100,7 +118,13 @@ export default function App() {
     { slotId: 2, channel: null },
   ]);
 
+  const [clockNow, setClockNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClockNow(new Date()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -109,8 +133,40 @@ export default function App() {
     }, 3200);
   }, []);
 
+  const handleSetKidsLocked = useCallback(
+    (locked: boolean) => {
+      setKidsLockedState(locked);
+      saveKidsLocked(locked);
+      if (locked) {
+        setNav('kids');
+        setNavHistory([]);
+        setMobileDrawerOpen(false);
+        showToast('Modo Infantil Travado com PIN Parental!');
+      } else {
+        showToast('Trava Infantil desativada.');
+      }
+    },
+    [showToast]
+  );
+
+  const handleSaveParentalPin = useCallback(
+    (pin: string) => {
+      setParentalPinState(pin);
+      saveParentalPin(pin);
+      showToast(pin ? 'PIN Parental salvo com sucesso!' : 'PIN Parental removido.');
+    },
+    [showToast]
+  );
+
+  const handleSaveProfileName = useCallback((name: string) => {
+    const clean = name.trim() || 'Perfil Principal';
+    setProfileNameState(clean);
+    saveProfileName(clean);
+  }, []);
+
   const navigateTo = useCallback(
     (next: NavSection) => {
+      if (kidsLocked && next !== 'kids') return;
       setMobileDrawerOpen(false);
       if (next === nav) return;
       setNavHistory((prev) => [...prev.slice(-15), nav]);
@@ -118,10 +174,10 @@ export default function App() {
       try {
         window.history.pushState({ nav: next }, '');
       } catch {
-        // ignore in restricted WebViews
+        // ignore
       }
     },
-    [nav]
+    [nav, kidsLocked]
   );
 
   const handleGoBack = useCallback(() => {
@@ -137,29 +193,26 @@ export default function App() {
       setMobileDrawerOpen(false);
       return;
     }
+    if (kidsLocked) return;
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
       setNavHistory((h) => h.slice(0, -1));
       setNav(prev);
       return;
     }
-    if (nav !== 'live') {
-      setNav('live');
+    if (nav !== 'home') {
+      setNav('home');
     }
-  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, navHistory, nav]);
+  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, kidsLocked, navHistory, nav]);
 
-  // Intercept Android system Back button / browser back via popstate
   useEffect(() => {
-    const onPopState = () => {
-      handleGoBack();
-    };
+    const onPopState = () => handleGoBack();
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [handleGoBack]);
 
-  // Apply active theme dynamically via data-theme
   useEffect(() => {
-    const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'cerberus';
+    const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'vistuno';
     document.documentElement.setAttribute('data-theme', validTheme);
     saveAccent(validTheme);
   }, [accent]);
@@ -173,12 +226,11 @@ export default function App() {
     });
   }, [showToast]);
 
-  // Global keyboard shortcuts (Desktop / Android TV remote)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
-      if (inInput || fullscreenTarget || showAddModal) return;
+      if (inInput || fullscreenTarget || showAddModal || kidsLocked) return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -193,7 +245,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, previousChannel, navigateTo]);
+  }, [fullscreenTarget, showAddModal, kidsLocked, mobileDrawerOpen, previousChannel, navigateTo]);
 
   const favoritesSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const historyIdsSet = useMemo(() => new Set(history.map((h) => h.id)), [history]);
@@ -353,8 +405,8 @@ export default function App() {
     persistPlaylists([source, ...playlists], id);
     setCatalog(newCat);
     setSelectedChannel(newCat.liveChannels[0] || null);
-    setNav(newCat.liveChannels.length > 0 ? 'live' : 'movies');
-    showToast(`Lista Xtream "${name}" conectada!`);
+    setNav('home');
+    showToast(`Lista "${name}" conectada ao VISTUNO!`);
   };
 
   const handleAddM3u = async (name: string, config: M3uConfig) => {
@@ -383,8 +435,8 @@ export default function App() {
     persistPlaylists([source, ...playlists], id);
     setCatalog(newCat);
     setSelectedChannel(newCat.liveChannels[0] || null);
-    setNav(newCat.liveChannels.length > 0 ? 'live' : 'movies');
-    showToast(`Lista M3U "${name}" importada (${newCat.liveChannels.length + newCat.vodItems.length} itens)!`);
+    setNav('home');
+    showToast(`Lista M3U "${name}" importada!`);
   };
 
   const handleLoadDemo = async () => {
@@ -396,8 +448,8 @@ export default function App() {
     persistPlaylists(nextList, DEMO_PLAYLIST_ID);
     setCatalog(demoCat);
     setSelectedChannel(demoCat.liveChannels[0] || null);
-    setNav('live');
-    showToast('Modo Demonstração carregado!');
+    setNav('home');
+    showToast('Catálogo Demonstração carregado no VISTUNO!');
   };
 
   const handleDeletePlaylist = async (id: string) => {
@@ -536,8 +588,14 @@ export default function App() {
     return {};
   };
 
+  const timeFormatted = clockNow.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const dateFormatted = clockNow
+    .toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
+    .replace('.', '')
+    .toUpperCase();
+
   const currentNavMeta = NAV_ITEMS.find((i) => i.id === nav) || NAV_ITEMS[0];
-  const canGoBack = nav !== 'live' || navHistory.length > 0;
+  const canGoBack = nav !== 'home' || navHistory.length > 0;
 
   if (playlists.length === 0) {
     return (
@@ -550,52 +608,134 @@ export default function App() {
     );
   }
 
+  // ISOLATED KIDS LOCKED MODE — behaves like a dedicated safe Kids App until Parental PIN is entered!
+  if (kidsLocked && catalog) {
+    return (
+      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col">
+        <KidsView
+          liveCategories={catalog.liveCategories}
+          vodCategories={catalog.vodCategories}
+          seriesCategories={catalog.seriesCategories}
+          channels={catalog.liveChannels}
+          movies={catalog.vodItems}
+          series={catalog.seriesItems}
+          groupDuplicates={groupDuplicates}
+          parentalPin={parentalPin}
+          kidsLocked={true}
+          onSaveParentalPin={handleSaveParentalPin}
+          onSetKidsLocked={handleSetKidsLocked}
+          onExitKids={() => setNav('home')}
+          onPlayChannel={handleOpenLiveFullscreen}
+          onPlayMovie={handlePlayMovie}
+          onOpenSeriesTab={() => {}}
+        />
+
+        {fullscreenTarget && (
+          <FullscreenPlayerModal
+            target={fullscreenTarget}
+            liveChannels={[]}
+            channelVariants={[]}
+            previousChannel={null}
+            isFavorite={favoritesSet.has(fullscreenTarget.id)}
+            onToggleFavorite={() => toggleFavorite(fullscreenTarget.id)}
+            onProgress={(sec, dur) => updateHistoryProgress(fullscreenTarget.id, sec, dur)}
+            onClose={() => setFullscreenTarget(null)}
+          />
+        )}
+
+        {toast && (
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-semibold text-white shadow-2xl">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    /* fixed inset-0 guarantees 100% viewport fit on Android WebView (no 100dvh bug!) */
-    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row oled-ambient text-slate-100">
-      {/* MOBILE TOP BAR (< md): Menu Drawer + Back Button + Title + Quick Actions */}
+    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col oled-ambient text-[#F4F7FB]">
+      {/* DESKTOP / SMART TV TOP HEADER BAR (>= md) — Exact VISTUNO Brand Layout */}
+      <header className="hidden md:flex shrink-0 h-14 px-5 glass-bar border-b items-center justify-between gap-4 z-30">
+        <button
+          type="button"
+          onClick={() => navigateTo('home')}
+          className="cursor-pointer focus-visible:outline-none"
+        >
+          <VistunoLogo size="md" />
+        </button>
+
+        <div className="flex items-center gap-4 text-xs text-[#8996A8]">
+          <button
+            type="button"
+            onClick={() => navigateTo('search')}
+            className="p-2 rounded-xl hover:bg-white/10 text-slate-200 transition cursor-pointer"
+            title="Buscar (/)"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateTo('settings')}
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-100 transition cursor-pointer"
+            title="Perfil & Listas"
+          >
+            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#25DCC3] to-[#477CF5] text-[#08131d] flex items-center justify-center">
+              <User className="w-3.5 h-3.5" />
+            </span>
+            <span className="font-semibold text-xs max-w-[120px] truncate">{profileName}</span>
+          </button>
+
+          <span className="font-semibold text-slate-200 tabular-nums">{timeFormatted}</span>
+          <span className="font-semibold text-[#8996A8] tabular-nums">{dateFormatted}</span>
+          <Wifi className="w-4 h-4 text-[#8996A8]" />
+          <span className="px-2 py-0.5 rounded border border-white/20 text-[10px] font-bold tracking-wider text-slate-200">
+            4K UHD
+          </span>
+        </div>
+      </header>
+
+      {/* MOBILE TOP BAR (< md): Back + Menu Drawer + VISTUNO Logo + Quick Actions */}
       <header className="md:hidden shrink-0 pt-safe glass-bar border-b z-30">
         <div className="h-14 px-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            {canGoBack ? (
+            {canGoBack && (
               <button
                 type="button"
                 onClick={handleGoBack}
                 aria-label="Voltar"
-                className="w-10 h-10 rounded-xl bg-white/10 active:scale-95 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-9 h-9 rounded-xl bg-white/10 active:scale-95 text-white flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="w-4 h-4" />
               </button>
-            ) : null}
+            )}
 
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Abrir menu lateral"
-              className="w-10 h-10 rounded-xl accent-bg accent-shadow active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-9 h-9 rounded-xl accent-bg accent-shadow active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             <div className="min-w-0 pl-0.5">
-              <p className="font-display text-sm font-extrabold leading-tight text-white truncate">
-                {nav === 'live' ? 'StreamGrid' : currentNavMeta.label}
-              </p>
-              <p className="text-[11px] text-slate-400 truncate max-w-[140px]">
-                {activePlaylist?.name}
-              </p>
+              {nav === 'home' ? (
+                <VistunoLogo size="sm" />
+              ) : (
+                <div>
+                  <p className="font-display text-sm font-extrabold leading-tight text-white truncate">
+                    {currentNavMeta.label}
+                  </p>
+                  <p className="text-[10px] text-[#8996A8] truncate max-w-[130px]">
+                    {activePlaylist?.name}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={cycleTheme}
-              aria-label="Trocar Tema"
-              className="w-9 h-9 rounded-xl accent-soft-bg accent-text flex items-center justify-center active:scale-95 transition cursor-pointer"
-            >
-              <Palette className="w-4 h-4" />
-            </button>
             <button
               type="button"
               onClick={() => navigateTo('search')}
@@ -618,7 +758,256 @@ export default function App() {
         </div>
       </header>
 
-      {/* MOBILE SLIDE-OUT LEFT NAVIGATION DRAWER (Coluna Lateral no Celular!) */}
+      {/* BODY ROW: Desktop Sidebar + Main Content */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* DESKTOP / SMART TV LEFT SIDEBAR (>= md) — Exact VISTUNO Smart TV Menu */}
+        <aside className="hidden md:flex w-52 lg:w-56 shrink-0 surface-panel border-r flex-col justify-between p-3 z-20">
+          <div className="space-y-1 overflow-y-auto no-scrollbar">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = nav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTo(item.id)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                    active
+                      ? 'accent-bg accent-shadow'
+                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.id === 'kids' && !active && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#25DCC3]/15 text-[#25DCC3] text-[9px] font-extrabold uppercase">
+                      PIN
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl accent-soft-bg accent-text text-xs font-bold transition cursor-pointer"
+            >
+              <Palette className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {SKELETON_THEMES.find((t) => t.id === accent)?.label || 'Vistuno'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4 accent-text shrink-0" />
+              <span className="truncate">Nova Lista</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* MAIN WORKSPACE */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden">
+          {loadingCatalog && !catalog ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-[#8996A8] gap-3 p-6">
+              <Loader2 className="w-8 h-8 animate-spin accent-text" />
+              <p className="text-sm font-semibold text-slate-300">Carregando catálogo VISTUNO...</p>
+            </div>
+          ) : nav === 'home' && catalog ? (
+            <HomeView
+              channels={catalog.liveChannels}
+              movies={catalog.vodItems}
+              series={catalog.seriesItems}
+              epgByChannel={catalog.epgByChannel}
+              history={history}
+              favorites={favoritesSet}
+              groupDuplicates={groupDuplicates}
+              onNavigate={navigateTo}
+              onPlayChannel={handleOpenLiveFullscreen}
+              onPlayMovie={handlePlayMovie}
+              onPlayHistoryEntry={(entry) =>
+                setFullscreenTarget({
+                  id: entry.id,
+                  mediaType: entry.mediaType,
+                  playlistId: entry.playlistId,
+                  title: entry.title,
+                  subtitle: entry.subtitle,
+                  poster: entry.poster,
+                  streamUrl: entry.streamUrl,
+                  fallbackUrl: entry.fallbackUrl,
+                })
+              }
+              onToggleFavorite={toggleFavorite}
+            />
+          ) : nav === 'live' && catalog ? (
+            <LiveTvView
+              playlists={playlists}
+              activePlaylistId={activePlaylist?.id || ''}
+              onSelectPlaylist={(id) => {
+                setActivePlaylistId(id);
+                saveActivePlaylistId(id);
+              }}
+              categories={catalog.liveCategories}
+              channels={catalog.liveChannels}
+              epgByChannel={catalog.epgByChannel}
+              favorites={favoritesSet}
+              historyIds={historyIdsSet}
+              groupDuplicates={groupDuplicates}
+              onToggleGroupDuplicates={() => {
+                setGroupDuplicates((v) => {
+                  saveGroupDuplicates(!v);
+                  return !v;
+                });
+              }}
+              selectedChannel={selectedChannel}
+              previousChannel={previousChannel}
+              onSelectChannel={handleSelectChannel}
+              onOpenFullscreen={handleOpenLiveFullscreen}
+              onToggleFavorite={toggleFavorite}
+              onAddToMultiview={handleAddToMultiview}
+              onRecallPrevious={() => previousChannel && handleSelectChannel(previousChannel)}
+              onRequestShortEpg={handleRequestShortEpg}
+            />
+          ) : nav === 'movies' && catalog ? (
+            <MoviesView
+              categories={catalog.vodCategories}
+              movies={catalog.vodItems}
+              groupDuplicates={groupDuplicates}
+              onToggleGroupDuplicates={() => {
+                setGroupDuplicates((v) => {
+                  saveGroupDuplicates(!v);
+                  return !v;
+                });
+              }}
+              favorites={favoritesSet}
+              onToggleFavorite={toggleFavorite}
+              onPlayMovie={handlePlayMovie}
+            />
+          ) : nav === 'series' && catalog ? (
+            <SeriesView
+              categories={catalog.seriesCategories}
+              series={catalog.seriesItems}
+              favorites={favoritesSet}
+              onToggleFavorite={toggleFavorite}
+              onLoadSeasons={handleLoadSeriesSeasons}
+              onPlayEpisode={handlePlayEpisode}
+            />
+          ) : nav === 'kids' && catalog ? (
+            <KidsView
+              liveCategories={catalog.liveCategories}
+              vodCategories={catalog.vodCategories}
+              seriesCategories={catalog.seriesCategories}
+              channels={catalog.liveChannels}
+              movies={catalog.vodItems}
+              series={catalog.seriesItems}
+              groupDuplicates={groupDuplicates}
+              parentalPin={parentalPin}
+              kidsLocked={false}
+              onSaveParentalPin={handleSaveParentalPin}
+              onSetKidsLocked={handleSetKidsLocked}
+              onExitKids={() => navigateTo('home')}
+              onPlayChannel={handleOpenLiveFullscreen}
+              onPlayMovie={handlePlayMovie}
+              onOpenSeriesTab={() => navigateTo('series')}
+            />
+          ) : nav === 'multiview' && catalog ? (
+            <MultiviewScreen
+              channels={catalog.liveChannels}
+              slots={multiviewSlots}
+              onUpdateSlot={(slotId, ch) =>
+                setMultiviewSlots((prev) => prev.map((s) => (s.slotId === slotId ? { ...s, channel: ch } : s)))
+              }
+              onAddSlot={() =>
+                setMultiviewSlots((prev) => {
+                  if (prev.length >= 4) return prev;
+                  const nextId = Math.max(0, ...prev.map((s) => s.slotId)) + 1;
+                  return [...prev, { slotId: nextId, channel: null }];
+                })
+              }
+              onRemoveSlot={(slotId) =>
+                setMultiviewSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.slotId !== slotId) : prev))
+              }
+              onOpenFullscreen={handleOpenLiveFullscreen}
+            />
+          ) : nav === 'search' && catalog ? (
+            <SearchView
+              channels={catalog.liveChannels}
+              movies={catalog.vodItems}
+              series={catalog.seriesItems}
+              groupDuplicates={groupDuplicates}
+              onPlayChannel={handleOpenLiveFullscreen}
+              onPlayMovie={(m) => handlePlayMovie(m)}
+              onOpenSeries={() => navigateTo('series')}
+            />
+          ) : nav === 'mylist' && catalog ? (
+            <MyListView
+              channels={catalog.liveChannels}
+              movies={catalog.vodItems}
+              series={catalog.seriesItems}
+              favorites={favoritesSet}
+              history={history}
+              onPlayChannel={handleOpenLiveFullscreen}
+              onPlayMovie={(m) => handlePlayMovie(m)}
+              onPlayHistoryEntry={(entry) =>
+                setFullscreenTarget({
+                  id: entry.id,
+                  mediaType: entry.mediaType,
+                  playlistId: entry.playlistId,
+                  title: entry.title,
+                  subtitle: entry.subtitle,
+                  poster: entry.poster,
+                  streamUrl: entry.streamUrl,
+                  fallbackUrl: entry.fallbackUrl,
+                })
+              }
+              onToggleFavorite={toggleFavorite}
+              onClearHistory={() => {
+                setHistory([]);
+                saveHistory([]);
+                showToast('Histórico limpo.');
+              }}
+            />
+          ) : (
+            <SettingsView
+              playlists={playlists}
+              activePlaylistId={activePlaylist?.id || null}
+              syncingId={syncingId}
+              accent={accent}
+              groupDuplicates={groupDuplicates}
+              profileName={profileName}
+              hasParentalPin={Boolean(parentalPin)}
+              onChangeProfileName={handleSaveProfileName}
+              onClearParentalPin={() => handleSaveParentalPin('')}
+              onOpenKidsMode={() => navigateTo('kids')}
+              onChangeAccent={setAccent}
+              onToggleGroupDuplicates={() => {
+                setGroupDuplicates((v) => {
+                  saveGroupDuplicates(!v);
+                  return !v;
+                });
+              }}
+              onSelectPlaylist={(id) => {
+                setActivePlaylistId(id);
+                saveActivePlaylistId(id);
+                navigateTo('home');
+              }}
+              onRefreshPlaylist={syncPlaylistSource}
+              onDeletePlaylist={handleDeletePlaylist}
+              onOpenAddModal={() => setShowAddModal(true)}
+              onBack={handleGoBack}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* MOBILE SLIDE-OUT LEFT DRAWER (Coluna Lateral no Celular!) */}
       {mobileDrawerOpen && (
         <div
           className="md:hidden fixed inset-0 z-50 bg-black/75 flex"
@@ -629,19 +1018,8 @@ export default function App() {
             className="w-72 max-w-[82vw] h-full surface-panel border-r flex flex-col justify-between pt-safe pb-safe shadow-2xl"
           >
             <div className="flex flex-col min-h-0 flex-1">
-              {/* Drawer Header */}
               <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl accent-bg accent-shadow flex items-center justify-center">
-                    <Tv className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-display text-base font-extrabold text-white leading-none">
-                      Stream<span className="accent-text">Grid</span>
-                    </p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">v1.0 · Menu Principal</p>
-                  </div>
-                </div>
+                <VistunoLogo size="sm" subtitle="Global Entertainment v1.0" />
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
@@ -652,7 +1030,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Drawer Navigation Items */}
               <div className="flex-1 overflow-y-auto p-3 space-y-1">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
@@ -670,7 +1047,7 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => navigateTo(item.id)}
-                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
                         active
                           ? 'accent-bg accent-shadow'
                           : 'text-slate-200 hover:bg-white/10 active:bg-white/15'
@@ -680,23 +1057,26 @@ export default function App() {
                         <Icon className="w-5 h-5 shrink-0" />
                         <span>{item.label}</span>
                       </span>
-                      {count !== undefined && count > 0 && (
+                      {item.id === 'kids' ? (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-black/25">
+                          PIN
+                        </span>
+                      ) : count !== undefined && count > 0 ? (
                         <span
                           className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full ${
-                            active ? 'bg-black/25 text-white' : 'bg-white/10 text-slate-400'
+                            active ? 'bg-black/20' : 'bg-white/10 text-slate-400'
                           }`}
                         >
                           {count}
                         </span>
-                      )}
+                      ) : null}
                     </button>
                   );
                 })}
 
-                {/* Quick Theme Swatches in Drawer */}
                 <div className="pt-4 mt-3 border-t border-white/10 px-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-                    Tema de Cores
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8996A8] mb-2.5">
+                    Temas VISTUNO
                   </p>
                   <div className="flex items-center justify-between gap-1.5">
                     {SKELETON_THEMES.map((t) => (
@@ -719,7 +1099,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Drawer Footer: Add Playlist */}
             <div className="p-3 border-t border-white/10">
               <button
                 type="button"
@@ -727,7 +1106,7 @@ export default function App() {
                   setMobileDrawerOpen(false);
                   setShowAddModal(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl accent-bg accent-shadow text-sm font-bold cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl accent-bg accent-shadow text-sm font-extrabold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Adicionar Nova Lista</span>
@@ -737,225 +1116,7 @@ export default function App() {
         </div>
       )}
 
-      {/* DESKTOP / TV LEFT NAVIGATION RAIL (>= md) */}
-      <nav
-        onMouseEnter={() => setRailExpanded(true)}
-        onMouseLeave={() => setRailExpanded(false)}
-        className={`hidden md:flex shrink-0 glass-bar border-r flex-col justify-between py-4 transition-all duration-200 z-20 ${
-          railExpanded ? 'w-56 px-3' : 'w-[72px] px-2.5'
-        }`}
-      >
-        <div className="space-y-6">
-          <div className="flex items-center gap-3 px-2">
-            <div className="w-9 h-9 rounded-xl accent-bg accent-shadow flex items-center justify-center shrink-0">
-              <Tv className="w-4 h-4" />
-            </div>
-            {railExpanded && (
-              <div className="min-w-0">
-                <span className="font-display text-base font-extrabold tracking-tight text-white whitespace-nowrap block">
-                  Stream<span className="accent-text">Grid</span>
-                </span>
-                <span className="text-[10px] text-slate-400 block leading-none">v1.0</span>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = nav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  title={item.label}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'accent-bg accent-shadow'
-                      : 'text-slate-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Icon className="w-[18px] h-[18px] shrink-0" />
-                  {railExpanded && <span className="truncate">{item.label}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={cycleTheme}
-            title="Trocar Tema"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl accent-soft-bg accent-text text-xs font-semibold transition cursor-pointer"
-          >
-            <Palette className="w-[18px] h-[18px] shrink-0" />
-            {railExpanded && (
-              <span className="truncate capitalize">
-                Tema: {SKELETON_THEMES.find((t) => t.id === accent)?.label || accent}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            title="Adicionar Playlist"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition cursor-pointer"
-          >
-            <Plus className="w-[18px] h-[18px] accent-text shrink-0" />
-            {railExpanded && <span className="truncate">Nova Lista</span>}
-          </button>
-        </div>
-      </nav>
-
-      {/* MAIN WORKSPACE */}
-      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden">
-        {loadingCatalog && !catalog ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-slate-400 gap-3 p-6">
-            <Loader2 className="w-8 h-8 animate-spin accent-text" />
-            <p className="text-sm font-medium text-slate-300">Carregando catálogo da playlist...</p>
-          </div>
-        ) : nav === 'live' && catalog ? (
-          <LiveTvView
-            playlists={playlists}
-            activePlaylistId={activePlaylist?.id || ''}
-            onSelectPlaylist={(id) => {
-              setActivePlaylistId(id);
-              saveActivePlaylistId(id);
-            }}
-            categories={catalog.liveCategories}
-            channels={catalog.liveChannels}
-            epgByChannel={catalog.epgByChannel}
-            favorites={favoritesSet}
-            historyIds={historyIdsSet}
-            groupDuplicates={groupDuplicates}
-            onToggleGroupDuplicates={() => {
-              setGroupDuplicates((v) => {
-                saveGroupDuplicates(!v);
-                return !v;
-              });
-            }}
-            selectedChannel={selectedChannel}
-            previousChannel={previousChannel}
-            onSelectChannel={handleSelectChannel}
-            onOpenFullscreen={handleOpenLiveFullscreen}
-            onToggleFavorite={toggleFavorite}
-            onAddToMultiview={handleAddToMultiview}
-            onRecallPrevious={() => previousChannel && handleSelectChannel(previousChannel)}
-            onRequestShortEpg={handleRequestShortEpg}
-          />
-        ) : nav === 'movies' && catalog ? (
-          <MoviesView
-            categories={catalog.vodCategories}
-            movies={catalog.vodItems}
-            groupDuplicates={groupDuplicates}
-            onToggleGroupDuplicates={() => {
-              setGroupDuplicates((v) => {
-                saveGroupDuplicates(!v);
-                return !v;
-              });
-            }}
-            favorites={favoritesSet}
-            onToggleFavorite={toggleFavorite}
-            onPlayMovie={handlePlayMovie}
-          />
-        ) : nav === 'series' && catalog ? (
-          <SeriesView
-            categories={catalog.seriesCategories}
-            series={catalog.seriesItems}
-            favorites={favoritesSet}
-            onToggleFavorite={toggleFavorite}
-            onLoadSeasons={handleLoadSeriesSeasons}
-            onPlayEpisode={handlePlayEpisode}
-          />
-        ) : nav === 'multiview' && catalog ? (
-          <MultiviewScreen
-            channels={catalog.liveChannels}
-            slots={multiviewSlots}
-            onUpdateSlot={(slotId, ch) =>
-              setMultiviewSlots((prev) => prev.map((s) => (s.slotId === slotId ? { ...s, channel: ch } : s)))
-            }
-            onAddSlot={() =>
-              setMultiviewSlots((prev) => {
-                if (prev.length >= 4) return prev;
-                const nextId = Math.max(0, ...prev.map((s) => s.slotId)) + 1;
-                return [...prev, { slotId: nextId, channel: null }];
-              })
-            }
-            onRemoveSlot={(slotId) =>
-              setMultiviewSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.slotId !== slotId) : prev))
-            }
-            onOpenFullscreen={handleOpenLiveFullscreen}
-          />
-        ) : nav === 'search' && catalog ? (
-          <SearchView
-            channels={catalog.liveChannels}
-            movies={catalog.vodItems}
-            series={catalog.seriesItems}
-            groupDuplicates={groupDuplicates}
-            onPlayChannel={handleOpenLiveFullscreen}
-            onPlayMovie={(m) => handlePlayMovie(m)}
-            onOpenSeries={() => navigateTo('series')}
-          />
-        ) : nav === 'mylist' && catalog ? (
-          <MyListView
-            channels={catalog.liveChannels}
-            movies={catalog.vodItems}
-            series={catalog.seriesItems}
-            favorites={favoritesSet}
-            history={history}
-            onPlayChannel={handleOpenLiveFullscreen}
-            onPlayMovie={(m) => handlePlayMovie(m)}
-            onPlayHistoryEntry={(entry) =>
-              setFullscreenTarget({
-                id: entry.id,
-                mediaType: entry.mediaType,
-                playlistId: entry.playlistId,
-                title: entry.title,
-                subtitle: entry.subtitle,
-                poster: entry.poster,
-                streamUrl: entry.streamUrl,
-                fallbackUrl: entry.fallbackUrl,
-              })
-            }
-            onToggleFavorite={toggleFavorite}
-            onClearHistory={() => {
-              setHistory([]);
-              saveHistory([]);
-              showToast('Histórico limpo.');
-            }}
-          />
-        ) : (
-          <SettingsView
-            playlists={playlists}
-            activePlaylistId={activePlaylist?.id || null}
-            syncingId={syncingId}
-            accent={accent}
-            groupDuplicates={groupDuplicates}
-            onChangeAccent={setAccent}
-            onToggleGroupDuplicates={() => {
-              setGroupDuplicates((v) => {
-                saveGroupDuplicates(!v);
-                return !v;
-              });
-            }}
-            onSelectPlaylist={(id) => {
-              setActivePlaylistId(id);
-              saveActivePlaylistId(id);
-              navigateTo('live');
-            }}
-            onRefreshPlaylist={syncPlaylistSource}
-            onDeletePlaylist={handleDeletePlaylist}
-            onOpenAddModal={() => setShowAddModal(true)}
-            onBack={handleGoBack}
-          />
-        )}
-      </main>
-
-      {/* MOBILE BOTTOM NAVIGATION BAR (< md): Always visible inside fixed inset-0! */}
+      {/* MOBILE BOTTOM NAVIGATION BAR (< md) */}
       <nav className="md:hidden shrink-0 glass-bar border-t pb-safe z-30">
         <div className="grid grid-cols-5 px-1.5 pt-1.5 pb-1">
           {MOBILE_BOTTOM_NAV.map((id) => {
@@ -968,7 +1129,7 @@ export default function App() {
                 type="button"
                 onClick={() => navigateTo(id)}
                 className={`flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition active:scale-95 cursor-pointer ${
-                  active ? 'text-white' : 'text-slate-400'
+                  active ? 'text-white' : 'text-[#8996A8]'
                 }`}
               >
                 <span
@@ -978,7 +1139,7 @@ export default function App() {
                 >
                   <Icon className="w-[18px] h-[18px]" />
                 </span>
-                <span className={`text-[10px] leading-none ${active ? 'text-white font-bold' : 'font-medium'}`}>
+                <span className={`text-[10px] leading-none ${active ? 'text-white font-extrabold' : 'font-semibold'}`}>
                   {item.shortLabel}
                 </span>
               </button>
@@ -1015,7 +1176,7 @@ export default function App() {
 
       {/* Floating Toast */}
       {toast && (
-        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-semibold text-white shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
+        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-bold text-white shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
           {toast}
         </div>
       )}
