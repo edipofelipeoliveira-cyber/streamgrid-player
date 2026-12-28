@@ -250,6 +250,29 @@ h3,
   box-shadow: 0 8px 24px -4px var(--sg-accent-glow);
 }
 
+@keyframes vistunoHeroProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress-fill {
+  transform-origin: left center;
+  animation: vistunoHeroProgress 7s linear forwards;
+}
+
+.top10-digit {
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  line-height: 0.85;
+  -webkit-text-stroke: 2px rgba(37, 220, 195, 0.55);
+  color: rgba(16, 24, 39, 0.85);
+  text-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

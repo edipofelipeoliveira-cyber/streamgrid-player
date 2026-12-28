@@ -1,23 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Baby,
-  Clapperboard,
-  Columns2,
-  Film,
+  CircleNotch,
+  FilmSlate,
   Heart,
-  Home,
-  Loader2,
-  Menu,
+  House,
+  List,
+  MagnifyingGlass,
+  MonitorPlay,
   Palette,
   Plus,
-  Search,
-  Settings,
-  Tv,
-  User,
-  Wifi,
+  SlidersHorizontal,
+  Smiley,
+  SquaresFour,
+  Television,
+  UserCircle,
+  WifiHigh,
   X,
-} from 'lucide-react';
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react';
 import {
   SKELETON_THEMES,
   type AccentId,
@@ -74,16 +75,16 @@ import { MyListView } from './components/MyListView';
 import { SettingsView } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
 
-const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'home', label: 'Início', shortLabel: 'Início', icon: Home },
-  { id: 'live', label: 'TV ao Vivo', shortLabel: 'TV', icon: Tv },
-  { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: Film },
-  { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: Clapperboard },
-  { id: 'kids', label: 'Infantil', shortLabel: 'Kids', icon: Baby },
+const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: PhosphorIcon }[] = [
+  { id: 'home', label: 'Início', shortLabel: 'Início', icon: House },
+  { id: 'live', label: 'TV ao Vivo', shortLabel: 'TV', icon: Television },
+  { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: FilmSlate },
+  { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: MonitorPlay },
+  { id: 'kids', label: 'Infantil', shortLabel: 'Kids', icon: Smiley },
   { id: 'mylist', label: 'Favoritos', shortLabel: 'Lista', icon: Heart },
-  { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: Columns2 },
-  { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: Search },
-  { id: 'settings', label: 'Configurações', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: SquaresFour },
+  { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: MagnifyingGlass },
+  { id: 'settings', label: 'Configurações', shortLabel: 'Ajustes', icon: SlidersHorizontal },
 ];
 
 const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
@@ -671,7 +672,7 @@ export default function App() {
             className="p-2 rounded-xl hover:bg-white/10 text-slate-200 transition cursor-pointer"
             title="Buscar (/)"
           >
-            <Search className="w-4 h-4" />
+            <MagnifyingGlass size={19} weight="duotone" />
           </button>
 
           <button
@@ -681,14 +682,14 @@ export default function App() {
             title="Perfil & Listas"
           >
             <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#25DCC3] to-[#477CF5] text-[#08131d] flex items-center justify-center">
-              <User className="w-3.5 h-3.5" />
+              <UserCircle size={18} weight="fill" />
             </span>
             <span className="font-semibold text-xs max-w-[120px] truncate">{profileName}</span>
           </button>
 
           <span className="font-semibold text-slate-200 tabular-nums">{timeFormatted}</span>
           <span className="font-semibold text-[#8996A8] tabular-nums">{dateFormatted}</span>
-          <Wifi className="w-4 h-4 text-[#8996A8]" />
+          <WifiHigh size={17} weight="duotone" className="text-[#8996A8]" />
           <span className="px-2 py-0.5 rounded border border-white/20 text-[10px] font-bold tracking-wider text-slate-200">
             4K UHD
           </span>
@@ -706,7 +707,7 @@ export default function App() {
                 aria-label="Voltar"
                 className="w-9 h-9 rounded-xl bg-white/10 active:scale-95 text-white flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft size={19} weight="bold" />
               </button>
             )}
 
@@ -716,7 +717,7 @@ export default function App() {
               aria-label="Abrir menu lateral"
               className="w-9 h-9 rounded-xl accent-bg accent-shadow active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <List size={20} weight="bold" />
             </button>
 
             <div className="min-w-0 pl-0.5">
@@ -744,7 +745,7 @@ export default function App() {
                 nav === 'search' ? 'accent-bg' : 'bg-white/10 text-slate-100'
               }`}
             >
-              <Search className="w-4 h-4" />
+              <MagnifyingGlass size={18} weight={nav === 'search' ? 'fill' : 'duotone'} />
             </button>
             <button
               type="button"
@@ -752,7 +753,7 @@ export default function App() {
               aria-label="Nova Lista"
               className="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center active:scale-95 transition cursor-pointer"
             >
-              <Plus className="w-4 h-4 accent-text" />
+              <Plus size={18} weight="bold" className="accent-text" />
             </button>
           </div>
         </div>
@@ -778,7 +779,7 @@ export default function App() {
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    <Icon size={20} weight={active ? 'fill' : 'duotone'} className="shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.id === 'kids' && !active && (
@@ -797,7 +798,7 @@ export default function App() {
               onClick={cycleTheme}
               className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl accent-soft-bg accent-text text-xs font-bold transition cursor-pointer"
             >
-              <Palette className="w-4 h-4 shrink-0" />
+              <Palette size={18} weight="duotone" className="shrink-0" />
               <span className="truncate">
                 {SKELETON_THEMES.find((t) => t.id === accent)?.label || 'Vistuno'}
               </span>
@@ -807,7 +808,7 @@ export default function App() {
               onClick={() => setShowAddModal(true)}
               className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
             >
-              <Plus className="w-4 h-4 accent-text shrink-0" />
+              <Plus size={18} weight="bold" className="accent-text shrink-0" />
               <span className="truncate">Nova Lista</span>
             </button>
           </div>
@@ -817,11 +818,12 @@ export default function App() {
         <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden">
           {loadingCatalog && !catalog ? (
             <div className="flex-1 flex flex-col items-center justify-center text-[#8996A8] gap-3 p-6">
-              <Loader2 className="w-8 h-8 animate-spin accent-text" />
+              <CircleNotch size={34} weight="bold" className="animate-spin accent-text" />
               <p className="text-sm font-semibold text-slate-300">Carregando catálogo VISTUNO...</p>
             </div>
           ) : nav === 'home' && catalog ? (
             <HomeView
+              vodCategories={catalog.vodCategories}
               channels={catalog.liveChannels}
               movies={catalog.vodItems}
               series={catalog.seriesItems}
@@ -1026,7 +1028,7 @@ export default function App() {
                   aria-label="Fechar menu"
                   className="w-9 h-9 rounded-xl bg-white/10 text-slate-200 flex items-center justify-center cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X size={20} weight="bold" />
                 </button>
               </div>
 
@@ -1054,7 +1056,7 @@ export default function App() {
                       }`}
                     >
                       <span className="flex items-center gap-3">
-                        <Icon className="w-5 h-5 shrink-0" />
+                        <Icon size={21} weight={active ? 'fill' : 'duotone'} className="shrink-0" />
                         <span>{item.label}</span>
                       </span>
                       {item.id === 'kids' ? (
@@ -1108,7 +1110,7 @@ export default function App() {
                 }}
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl accent-bg accent-shadow text-sm font-extrabold cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                <Plus size={18} weight="bold" />
                 <span>Adicionar Nova Lista</span>
               </button>
             </div>
@@ -1137,7 +1139,7 @@ export default function App() {
                     active ? 'accent-bg accent-shadow' : ''
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px]" />
+                  <Icon size={20} weight={active ? 'fill' : 'duotone'} />
                 </span>
                 <span className={`text-[10px] leading-none ${active ? 'text-white font-extrabold' : 'font-semibold'}`}>
                   {item.shortLabel}
