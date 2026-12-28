@@ -5,13 +5,14 @@ import {
   Columns2,
   Film,
   Loader2,
+  Palette,
   Plus,
   Search,
   Settings,
   Tv,
 } from 'lucide-react';
 import {
-  ACCENT_THEMES,
+  SKELETON_THEMES,
   type AccentId,
   type LiveChannel,
   type M3uConfig,
@@ -101,15 +102,21 @@ export default function App() {
     }, 3200);
   }, []);
 
-  // Apply CSS accent & ambient glow variables
+  // Apply active Skeleton v5 Theme dynamically via data-theme
   useEffect(() => {
-    const theme = ACCENT_THEMES.find((t) => t.id === accent) || ACCENT_THEMES[0];
-    document.documentElement.style.setProperty('--accent', theme.hex);
-    document.documentElement.style.setProperty('--accent-soft', theme.softHex);
-    document.documentElement.style.setProperty('--accent-glow', theme.glowHex);
-    document.documentElement.style.setProperty('--accent-ring', theme.ring);
-    saveAccent(accent);
+    const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'cerberus';
+    document.documentElement.setAttribute('data-theme', validTheme);
+    saveAccent(validTheme);
   }, [accent]);
+
+  const cycleTheme = useCallback(() => {
+    setAccent((curr) => {
+      const idx = SKELETON_THEMES.findIndex((t) => t.id === curr);
+      const next = SKELETON_THEMES[(idx + 1) % SKELETON_THEMES.length];
+      showToast(`Tema Skeleton: ${next.label}`);
+      return next.id;
+    });
+  }, [showToast]);
 
   // Global keyboard shortcuts (Desktop / Android TV remote)
   useEffect(() => {
@@ -504,10 +511,19 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={cycleTheme}
+              aria-label="Trocar Tema Skeleton"
+              title="Trocar Tema Skeleton"
+              className="w-9 h-9 rounded-xl preset-tonal-primary flex items-center justify-center transition active:scale-95 cursor-pointer"
+            >
+              <Palette className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setNav('search')}
               aria-label="Buscar"
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                nav === 'search' ? 'accent-bg text-white' : 'bg-white/[0.06] text-slate-200'
+                nav === 'search' ? 'preset-filled-primary-500' : 'bg-white/[0.06] text-surface-200'
               }`}
             >
               <Search className="w-4 h-4" />
@@ -516,7 +532,7 @@ export default function App() {
               type="button"
               onClick={() => setShowAddModal(true)}
               aria-label="Nova Lista"
-              className="w-9 h-9 rounded-xl bg-white/[0.06] text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-white/[0.06] text-surface-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 accent-text" />
             </button>
@@ -525,7 +541,7 @@ export default function App() {
               onClick={() => setNav('settings')}
               aria-label="Ajustes"
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                nav === 'settings' ? 'accent-bg text-white' : 'bg-white/[0.06] text-slate-200'
+                nav === 'settings' ? 'preset-filled-primary-500' : 'bg-white/[0.06] text-surface-200'
               }`}
             >
               <Settings className="w-4 h-4" />
@@ -583,13 +599,27 @@ export default function App() {
           </div>
         </div>
 
-        {/* Add Playlist Quick Trigger */}
-        <div>
+        {/* Quick Theme Switcher & Add Playlist Trigger */}
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={cycleTheme}
+            title="Trocar Tema Skeleton v5"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl preset-tonal-primary text-xs font-semibold transition cursor-pointer"
+          >
+            <Palette className="w-[18px] h-[18px] shrink-0" />
+            {railExpanded && (
+              <span className="truncate capitalize">
+                Tema: {SKELETON_THEMES.find((t) => t.id === accent)?.label || accent}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
             title="Adicionar Playlist"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-100 transition cursor-pointer"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-surface-100 transition cursor-pointer"
           >
             <Plus className="w-[18px] h-[18px] accent-text shrink-0" />
             {railExpanded && <span className="truncate">Nova Lista</span>}

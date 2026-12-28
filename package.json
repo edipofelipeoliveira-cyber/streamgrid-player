@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@skeletonlabs/skeleton": "^5.0.7",
     "hls.js": "^1.5.20",
     "lucide-react": "^0.475.0",
     "mpegts.js": "^1.7.3",

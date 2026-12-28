@@ -8,9 +8,10 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { ACCENT_THEMES, type AccentId, type PlaylistSource } from '../types/media';
+import { SKELETON_THEMES, type AccentId, type PlaylistSource } from '../types/media';
 
 interface SettingsViewProps {
   playlists: PlaylistSource[];
@@ -44,25 +45,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="max-w-4xl mx-auto space-y-5 pb-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-lg sm:text-xl font-extrabold text-white">Listas e Aparência</h1>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Gerencie suas fontes (Xtream, M3U ou Demo) e personalize o tema.
+            <h1 className="font-display text-lg sm:text-xl font-extrabold text-surface-50">Listas e Aparência</h1>
+            <p className="text-xs text-surface-400 mt-0.5">
+              Gerencie suas fontes (Xtream, M3U ou Demo) e troque o tema Skeleton v5 ao vivo.
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-slate-950 text-xs font-bold hover:bg-slate-200 active:scale-95 transition cursor-pointer shadow"
+            className="btn preset-filled-primary-500 rounded-xl text-xs font-bold shadow cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
-            Nova Lista
+            <span>Nova Lista</span>
           </button>
         </div>
 
+        {/* Skeleton v5 Live Theme Gallery */}
+        <section className="card glass-surface rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <h2 className="font-display text-sm font-bold text-surface-50 flex items-center gap-2">
+              <Palette className="w-4 h-4 text-primary-400" />
+              Temas Skeleton v5 (OKLCH Adaptativo)
+            </h2>
+            <span className="badge preset-tonal-primary text-[10px] font-bold">
+              <Sparkles className="w-3 h-3" />
+              8 temas
+            </span>
+          </div>
+          <p className="text-xs text-surface-400 mb-4">
+            Cada tema transforma toda a paleta de superfícies, contraste, brilho ambiente e botões do app instantaneamente.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {SKELETON_THEMES.map((theme) => {
+              const selected = theme.id === accent;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => onChangeAccent(theme.id)}
+                  className={`p-3 rounded-2xl border text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    selected
+                      ? 'preset-filled-primary-500 border-transparent shadow-lg'
+                      : 'bg-surface-900/70 border-surface-500/20 text-surface-100 hover:border-primary-400/50 hover:bg-surface-800/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-xs font-bold">{theme.label}</span>
+                    {selected ? (
+                      <Check className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <span className="flex items-center -space-x-1">
+                        {theme.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="w-3.5 h-3.5 rounded-full border border-black/40"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                  <span className={`text-[10px] leading-snug ${selected ? 'opacity-90' : 'text-surface-400'}`}>
+                    {theme.tagline}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Playlists Section */}
-        <section className="glass-surface rounded-2xl p-4 sm:p-5">
-          <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-4">
-            <Server className="w-4 h-4 accent-text" />
+        <section className="card glass-surface rounded-2xl p-4 sm:p-5">
+          <h2 className="font-display text-sm font-bold text-surface-50 flex items-center gap-2 mb-4">
+            <Server className="w-4 h-4 text-primary-400" />
             Minhas Playlists ({playlists.length})
           </h2>
 
@@ -74,22 +130,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div
                   key={pl.id}
                   className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                    isActive ? 'accent-soft-bg accent-border' : 'bg-black/30 border-white/[0.07]'
+                    isActive
+                      ? 'preset-tonal-primary border-primary-500/40'
+                      : 'bg-surface-900/60 border-surface-500/20'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-white truncate">{pl.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold uppercase text-slate-300">
+                      <span className="text-sm font-bold text-surface-50 truncate">{pl.name}</span>
+                      <span className="badge preset-tonal-surface text-[10px] font-bold uppercase">
                         {pl.type === 'xtream' ? 'Xtream API' : pl.type === 'm3u' ? 'M3U / M3U8' : 'Demo'}
                       </span>
                       {isActive && (
-                        <span className="px-2 py-0.5 rounded-md accent-bg text-[10px] font-bold text-white">
+                        <span className="badge preset-filled-primary-500 text-[10px] font-bold">
                           Ativa
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-400 mt-1 truncate">
+                    <p className="text-xs text-surface-400 mt-1 truncate">
                       {pl.type === 'xtream'
                         ? `${pl.xtream?.serverUrl} · usuário: ${pl.xtream?.username}`
                         : pl.type === 'm3u'
@@ -97,7 +155,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           : 'Streams públicos/abertos de demonstração'}
                     </p>
                     {pl.stats && (
-                      <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                      <p className="text-[11px] text-surface-400/80 mt-1 tabular-nums">
                         {pl.stats.live} canais · {pl.stats.movies} filmes · {pl.stats.series} séries
                         {pl.accountInfo?.status ? ` · Status: ${pl.accountInfo.status}` : ''}
                       </p>
@@ -109,7 +167,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectPlaylist(pl.id)}
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
+                        className="btn btn-sm preset-filled-primary-500 rounded-xl text-xs font-semibold cursor-pointer"
                       >
                         Usar
                       </button>
@@ -118,16 +176,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="button"
                       disabled={isSyncing}
                       onClick={() => onRefreshPlaylist(pl)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-xs font-medium text-slate-200 disabled:opacity-50 cursor-pointer"
+                      className="btn btn-sm preset-tonal-surface rounded-xl text-xs font-medium cursor-pointer"
                       title="Atualizar catálogo"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                      Atualizar
+                      <span>Atualizar</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeletePlaylist(pl.id)}
-                      className="p-2 rounded-xl bg-white/[0.06] hover:bg-rose-500/80 text-slate-400 hover:text-white transition cursor-pointer"
+                      className="btn-icon btn-icon-sm preset-tonal-surface hover:preset-filled-error-500 rounded-xl cursor-pointer"
                       title="Remover lista"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -139,54 +197,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* Accent Color Picker */}
-        <section className="glass-surface rounded-2xl p-4 sm:p-5">
-          <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-1">
-            <Palette className="w-4 h-4 accent-text" />
-            Cor de Destaque (Tema)
-          </h2>
-          <p className="text-xs text-slate-400 mb-4">
-            Muda instantaneamente o brilho ambiente OLED, os botões ativos e o foco de navegação.
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {ACCENT_THEMES.map((theme) => {
-              const selected = theme.id === accent;
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  onClick={() => onChangeAccent(theme.id)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition active:scale-95 cursor-pointer ${
-                    selected
-                      ? 'bg-white text-slate-950 border-white shadow'
-                      : 'bg-black/30 border-white/10 text-slate-200 hover:border-white/25'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span
-                      className="w-4 h-4 rounded-full shrink-0 border border-white/25"
-                      style={{ backgroundColor: theme.hex }}
-                    />
-                    {theme.label}
-                  </span>
-                  {selected && <Check className="w-4 h-4" />}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Smart Organization & Shortcuts */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <section className="glass-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <Layers className="w-4 h-4 accent-text" />
+          <section className="card glass-surface rounded-2xl p-4 sm:p-5">
+            <h2 className="font-display text-sm font-bold text-surface-50 flex items-center gap-2 mb-3">
+              <Layers className="w-4 h-4 text-primary-400" />
               Organização Inteligente
             </h2>
             <label className="flex items-start justify-between gap-3 cursor-pointer">
               <div>
-                <p className="text-xs font-semibold text-slate-200">Agrupar filmes duplicados ([4K], [FHD], [L])</p>
-                <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                <p className="text-xs font-semibold text-surface-100">Agrupar filmes duplicados ([4K], [FHD], [L])</p>
+                <p className="text-[11px] text-surface-400 mt-1 leading-relaxed">
                   Combina versões repetidas do mesmo título em um único card limpo com seletor interno de qualidade.
                 </p>
               </div>
@@ -194,48 +215,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="checkbox"
                 checked={groupDuplicates}
                 onChange={onToggleGroupDuplicates}
-                className="mt-1 w-4 h-4 accent-blue-600 cursor-pointer shrink-0"
+                className="checkbox mt-1 cursor-pointer shrink-0"
               />
             </label>
           </section>
 
-          <section className="glass-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <Keyboard className="w-4 h-4 accent-text" />
+          <section className="card glass-surface rounded-2xl p-4 sm:p-5">
+            <h2 className="font-display text-sm font-bold text-surface-50 flex items-center gap-2 mb-3">
+              <Keyboard className="w-4 h-4 text-primary-400" />
               Atalhos (Desktop / Controle TV)
             </h2>
-            <ul className="text-xs text-slate-400 space-y-1.5">
+            <ul className="text-xs text-surface-400 space-y-1.5">
               <li className="flex justify-between">
                 <span>Busca rápida</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">/</kbd>
+                <kbd className="kbd">/</kbd>
               </li>
               <li className="flex justify-between">
                 <span>Tela cheia no player</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">F</kbd>
+                <kbd className="kbd">F</kbd>
               </li>
               <li className="flex justify-between">
                 <span>Canal anterior (Recall)</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">R</kbd>
+                <kbd className="kbd">R</kbd>
               </li>
               <li className="flex justify-between">
                 <span>Trocar canal em tela cheia</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">↑ / ↓</kbd>
+                <kbd className="kbd">↑ / ↓</kbd>
               </li>
               <li className="flex justify-between">
                 <span>Sair do player / modal</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">ESC</kbd>
+                <kbd className="kbd">ESC</kbd>
               </li>
             </ul>
           </section>
         </div>
 
         {/* Privacy Notice */}
-        <div className="p-4 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/20 flex items-start gap-3 text-xs text-slate-300">
-          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+        <div className="card preset-tonal-success border border-success-500/25 rounded-2xl p-4 flex items-start gap-3 text-xs">
+          <ShieldCheck className="w-5 h-5 text-success-400 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-emerald-300">Privacidade 100% Local (v1.0)</p>
-            <p className="text-slate-400 mt-0.5 leading-relaxed">
-              O StreamGrid roda integralmente no seu dispositivo (browser/PWA). Nenhuma credencial, URL de lista ou histórico é enviado para servidores externos.
+            <p className="font-bold text-success-300">Privacidade 100% Local · Powered by Skeleton v5</p>
+            <p className="text-surface-300 mt-0.5 leading-relaxed">
+              O StreamGrid v1.0 roda integralmente no seu dispositivo (browser/PWA). Nenhuma credencial, URL de lista ou histórico é enviado para servidores externos.
             </p>
           </div>
         </div>

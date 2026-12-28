@@ -1,4 +1,4 @@
-import type { AccentId, PlaylistCatalog, PlaylistSource, WatchHistoryEntry } from '../types/media';
+import { SKELETON_THEMES, type AccentId, type PlaylistCatalog, type PlaylistSource, type WatchHistoryEntry } from '../types/media';
 
 const KEYS = {
   playlists: 'streamgrid_playlists_v1',
@@ -92,7 +92,11 @@ export function saveActivePlaylistId(id: string | null): void {
 }
 
 export function loadAccent(): AccentId {
-  return (localStorage.getItem(KEYS.accent) as AccentId) || 'blue';
+  const saved = localStorage.getItem(KEYS.accent) as AccentId | null;
+  if (saved && SKELETON_THEMES.some((t) => t.id === saved)) {
+    return saved;
+  }
+  return 'cerberus';
 }
 
 export function saveAccent(accent: AccentId): void {

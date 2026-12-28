@@ -138,7 +138,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* DESKTOP / TV LEFT COLUMN: Playlists & Categories (>= md) */}
-      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 bg-[#080c15]/90 border-r border-white/[0.06] flex-col min-h-0">
+      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 bg-surface-950/75 border-r border-surface-500/15 flex-col min-h-0">
         <div className="p-3 border-b border-white/[0.06]">
           <button
             type="button"
@@ -246,7 +246,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       {/* MAIN LIVE WORKSPACE (Responsive Mobile + Desktop/TV) */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP PLAYER & NOW PLAYING */}
-        <div className="shrink-0 md:p-4 border-b border-white/[0.07] bg-[#090d17]/90 backdrop-blur-md flex flex-col lg:flex-row gap-3 lg:gap-5">
+        <div className="shrink-0 md:p-4 border-b border-surface-500/15 bg-surface-950/70 backdrop-blur-md flex flex-col lg:flex-row gap-3 lg:gap-5">
           {/* 16:9 Live Preview Window — edge-to-edge on mobile, framed card on desktop */}
           <div
             className="w-full lg:w-[390px] xl:w-[460px] aspect-video max-h-[34dvh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer md:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)]"
@@ -389,7 +389,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
 
         {/* MOBILE HORIZONTAL CATEGORY PILLS + SEARCH (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2.5 bg-[#070a12] border-b border-white/[0.06] space-y-2">
+        <div className="md:hidden shrink-0 px-3 py-2.5 bg-surface-950/85 border-b border-surface-500/15 space-y-2">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
@@ -449,7 +449,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
 
         {/* DESKTOP EPG HEADER BAR (>= md) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-[#090e19] border-b border-white/[0.06] items-center gap-4">
+        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-surface-900/70 border-b border-surface-500/15 items-center gap-4">
           <div className="w-60 lg:w-72 shrink-0 flex items-center gap-2">
             <span className="text-xs font-semibold accent-text capitalize whitespace-nowrap tabular-nums">
               {todayFormatted}

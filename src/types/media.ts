@@ -9,34 +9,34 @@ export type NavSection =
   | 'mylist'
   | 'settings';
 
-export type AccentId =
-  | 'blue'
-  | 'cyan'
-  | 'teal'
-  | 'indigo'
-  | 'purple'
-  | 'pink'
-  | 'emerald'
-  | 'amber';
+export type SkeletonThemeId =
+  | 'cerberus'
+  | 'catppuccin'
+  | 'crimson'
+  | 'dracula'
+  | 'wintry'
+  | 'vox'
+  | 'pine'
+  | 'mona';
 
-export interface AccentTheme {
-  id: AccentId;
+export type AccentId = SkeletonThemeId;
+
+export interface SkeletonThemeOption {
+  id: SkeletonThemeId;
   label: string;
-  hex: string;
-  softHex: string;
-  glowHex: string;
-  ring: string;
+  tagline: string;
+  swatches: [string, string, string]; // primary, secondary, surface
 }
 
-export const ACCENT_THEMES: AccentTheme[] = [
-  { id: 'blue', label: 'Azul Apple', hex: '#0a84ff', softHex: 'rgba(10,132,255,0.16)', glowHex: 'rgba(10,132,255,0.22)', ring: '#60a5fa' },
-  { id: 'cyan', label: 'Ciano', hex: '#06b6d4', softHex: 'rgba(6,182,212,0.16)', glowHex: 'rgba(6,182,212,0.20)', ring: '#22d3ee' },
-  { id: 'teal', label: 'Turquesa', hex: '#14b8a6', softHex: 'rgba(20,184,166,0.16)', glowHex: 'rgba(20,184,166,0.20)', ring: '#2dd4bf' },
-  { id: 'indigo', label: 'Índigo', hex: '#6366f1', softHex: 'rgba(99,102,241,0.18)', glowHex: 'rgba(99,102,241,0.24)', ring: '#818cf8' },
-  { id: 'purple', label: 'Violeta', hex: '#8b5cf6', softHex: 'rgba(139,92,246,0.18)', glowHex: 'rgba(139,92,246,0.24)', ring: '#a78bfa' },
-  { id: 'pink', label: 'Magenta', hex: '#ec4899', softHex: 'rgba(236,72,153,0.16)', glowHex: 'rgba(236,72,153,0.20)', ring: '#f472b6' },
-  { id: 'emerald', label: 'Esmeralda', hex: '#10b981', softHex: 'rgba(16,185,129,0.16)', glowHex: 'rgba(16,185,129,0.20)', ring: '#34d399' },
-  { id: 'amber', label: 'Âmbar', hex: '#f59e0b', softHex: 'rgba(245,158,11,0.16)', glowHex: 'rgba(245,158,11,0.20)', ring: '#fbbf24' },
+export const SKELETON_THEMES: SkeletonThemeOption[] = [
+  { id: 'cerberus', label: 'Cerberus', tagline: 'Safira & Grafite moderno', swatches: ['#0ea5e9', '#a855f7', '#0f172a'] },
+  { id: 'crimson', label: 'Crimson', tagline: 'Cinema & Alto contraste', swatches: ['#e11d48', '#f59e0b', '#140f14'] },
+  { id: 'catppuccin', label: 'Catppuccin', tagline: 'Lavanda & Pastel profundo', swatches: ['#b4befe', '#f5c2e7', '#1e1e2e'] },
+  { id: 'dracula', label: 'Dracula', tagline: 'Roxo vibrante & Neon', swatches: ['#bd93f9', '#ff79c6', '#191a24'] },
+  { id: 'wintry', label: 'Wintry', tagline: 'Ártico & Azul limpo', swatches: ['#38bdf8', '#818cf8', '#0b1120'] },
+  { id: 'vox', label: 'Vox', tagline: 'Cyber Violeta & Elétrico', swatches: ['#8b5cf6', '#06b6d4', '#100c1c'] },
+  { id: 'pine', label: 'Pine', tagline: 'Esmeralda & Sofisticado', swatches: ['#10b981', '#14b8a6', '#0a1412'] },
+  { id: 'mona', label: 'Mona', tagline: 'Âmbar & Editorial escuro', swatches: ['#f59e0b', '#fb7185', '#17120e'] },
 ];
 
 export interface XtreamConfig {
