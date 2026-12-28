@@ -27,13 +27,13 @@ export const VistunoLogo: React.FC<VistunoLogoProps> = ({
       >
         <defs>
           <linearGradient id={`${gradId}-l`} x1="12" y1="12" x2="58" y2="78" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={kidsMode ? '#FF7AC6' : '#25DCC3'} />
-            <stop offset="100%" stopColor={kidsMode ? '#FFB84D' : '#16B5B8'} />
+            <stop offset="0%" stopColor={kidsMode ? '#FF7AC6' : 'var(--accent-primary)'} />
+            <stop offset="100%" stopColor={kidsMode ? '#FFB84D' : 'var(--accent-secondary)'} />
           </linearGradient>
           <linearGradient id={`${gradId}-r`} x1="108" y1="12" x2="48" y2="100" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={kidsMode ? '#25DCC3' : '#25DCC3'} />
-            <stop offset="52%" stopColor={kidsMode ? '#38BDF8' : '#2FAAD8'} />
-            <stop offset="100%" stopColor={kidsMode ? '#7C3AED' : '#477CF5'} />
+            <stop offset="0%" stopColor={kidsMode ? '#25DCC3' : 'var(--accent-primary)'} />
+            <stop offset="52%" stopColor={kidsMode ? '#38BDF8' : 'var(--accent-primary)'} />
+            <stop offset="100%" stopColor={kidsMode ? '#7C3AED' : 'var(--accent-secondary)'} />
           </linearGradient>
         </defs>
         {/* Left ribbon wing */}
@@ -51,17 +51,17 @@ export const VistunoLogo: React.FC<VistunoLogoProps> = ({
       {showWordmark && (
         <div className="min-w-0 leading-none">
           <div className="flex items-center gap-1.5">
-            <span className={`font-display ${textSize} font-extrabold tracking-[0.06em] text-[#F4F7FB]`}>
+            <span className={`font-display ${textSize} font-extrabold tracking-[0.06em] text-ink`}>
               VISTUNO
             </span>
             {kidsMode && (
-              <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#25DCC3] to-[#477CF5] text-[#0b1320] text-[10px] font-extrabold tracking-wider uppercase">
+              <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-accent to-accent-alt text-accent-fg text-[10px] font-extrabold tracking-wider uppercase">
                 KIDS
               </span>
             )}
           </div>
           {subtitle && (
-            <span className="block text-[10px] text-[#8996A8] font-medium mt-0.5 truncate max-w-[150px]">
+            <span className="block text-[10px] text-muted font-medium mt-0.5 truncate max-w-[150px]">
               {subtitle}
             </span>
           )}

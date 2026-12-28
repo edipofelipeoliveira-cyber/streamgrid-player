@@ -199,7 +199,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition cursor-pointer"
             title="Escolher categorias extras para o Infantil"
           >
-            <SlidersHorizontal size={15} weight="duotone" className="text-[#25DCC3]" />
+            <SlidersHorizontal size={15} weight="duotone" className="text-accent" />
             <span className="hidden sm:inline">Categorias</span>
           </button>
 
@@ -209,7 +209,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition active:scale-95 cursor-pointer ${
               kidsLocked
                 ? 'bg-amber-400 text-slate-950 shadow-lg'
-                : 'bg-gradient-to-r from-[#25DCC3] to-[#477CF5] text-[#08131d] shadow-lg'
+                : 'bg-gradient-to-r from-accent to-accent-alt text-accent-fg shadow-lg'
             }`}
           >
             {kidsLocked ? <LockKeyOpen size={15} weight="fill" /> : <LockKey size={15} weight="fill" />}
@@ -238,7 +238,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                 onClick={() => setTab(item.id)}
                 className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition active:scale-95 cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-r from-[#25DCC3] to-[#477CF5] text-[#08131d] shadow-lg'
+                    ? 'bg-gradient-to-r from-accent to-accent-alt text-accent-fg shadow-lg'
                     : 'bg-white/10 text-slate-200 hover:bg-white/15'
                 }`}
               >
@@ -253,7 +253,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <MagnifyingGlass size={16} weight="duotone" className="text-[#25DCC3] absolute left-3 top-2.5" />
+          <MagnifyingGlass size={16} weight="duotone" className="text-accent absolute left-3 top-2.5" />
           <input
             type="text"
             value={query}
@@ -269,7 +269,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
         {totalKidsItems === 0 ? (
           <div className="py-16 text-center max-w-md mx-auto">
             <div className="w-16 h-16 rounded-3xl bg-white/10 border border-white/15 flex items-center justify-center mx-auto mb-4">
-              <Smiley size={34} weight="duotone" className="text-[#25DCC3]" />
+              <Smiley size={34} weight="duotone" className="text-accent" />
             </div>
             <h3 className="font-display text-lg font-extrabold text-white">
               Nenhum conteúdo infantil filtrado ainda
@@ -292,7 +292,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             {(tab === 'all' || tab === 'live') && groupedKidsChannels.length > 0 && (
               <section>
                 <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-white mb-3 flex items-center gap-2">
-                  <Television size={18} weight="duotone" className="text-[#25DCC3]" />
+                  <Television size={18} weight="duotone" className="text-accent" />
                   Canais Infantis ao Vivo ({groupedKidsChannels.length})
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -301,18 +301,18 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       key={g.groupKey}
                       type="button"
                       onClick={() => onPlayChannel(g.variants[0].channel)}
-                      className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 hover:border-[#25DCC3] text-left transition active:scale-95 cursor-pointer"
+                      className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 hover:border-accent text-left transition active:scale-95 cursor-pointer"
                     >
                       <div className="w-12 h-10 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                         {g.logo ? (
                           <img src={g.logo} alt={g.cleanName} className="w-full h-full object-contain p-1" />
                         ) : (
-                          <Television size={20} weight="duotone" className="text-[#25DCC3]" />
+                          <Television size={20} weight="duotone" className="text-accent" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-extrabold text-white truncate">{g.cleanName}</p>
-                        <p className="text-[10px] text-[#25DCC3] truncate mt-0.5">
+                        <p className="text-[10px] text-accent truncate mt-0.5">
                           {g.variants.length > 1 ? `${g.variants.length} sinais` : g.categoryName}
                         </p>
                       </div>
@@ -329,7 +329,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             {(tab === 'all' || tab === 'movies') && groupedKidsMovies.length > 0 && (
               <section>
                 <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-white mb-3 flex items-center gap-2">
-                  <FilmSlate size={18} weight="duotone" className="text-[#25DCC3]" />
+                  <FilmSlate size={18} weight="duotone" className="text-accent" />
                   Filmes & Desenhos ({groupedKidsMovies.length})
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3.5">
@@ -349,7 +349,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                             className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[#25DCC3]">
+                          <div className="w-full h-full flex items-center justify-center text-accent">
                             <Sparkle size={32} weight="duotone" className="opacity-50" />
                           </div>
                         )}
@@ -362,7 +362,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       </div>
                       <div className="p-2.5">
                         <p className="text-xs font-extrabold text-white line-clamp-2">{g.cleanTitle}</p>
-                        <p className="text-[10px] text-[#8996A8] mt-0.5 truncate">{g.year || g.categoryName}</p>
+                        <p className="text-[10px] text-muted mt-0.5 truncate">{g.year || g.categoryName}</p>
                       </div>
                     </button>
                   ))}
@@ -374,7 +374,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             {(tab === 'all' || tab === 'series') && filteredKidsSeries.length > 0 && (
               <section>
                 <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-white mb-3 flex items-center gap-2">
-                  <MonitorPlay size={18} weight="duotone" className="text-[#25DCC3]" />
+                  <MonitorPlay size={18} weight="duotone" className="text-accent" />
                   Séries Infantis ({filteredKidsSeries.length})
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3.5">
@@ -391,14 +391,14 @@ export const KidsView: React.FC<KidsViewProps> = ({
                         {s.poster ? (
                           <img src={s.poster} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[#25DCC3]">
+                          <div className="w-full h-full flex items-center justify-center text-accent">
                             <MonitorPlay size={32} weight="duotone" className="opacity-50" />
                           </div>
                         )}
                       </div>
                       <div className="p-2.5">
                         <p className="text-xs font-extrabold text-white line-clamp-2">{s.name}</p>
-                        <p className="text-[10px] text-[#8996A8] mt-0.5 truncate">{s.year || s.categoryName}</p>
+                        <p className="text-[10px] text-muted mt-0.5 truncate">{s.year || s.categoryName}</p>
                       </div>
                     </button>
                   ))}
@@ -429,7 +429,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                   ? 'Digite o PIN para sair'
                   : 'PIN dos Pais'}
             </h3>
-            <p className="text-xs text-[#8996A8] mt-1">
+            <p className="text-xs text-muted mt-1">
               {pinModal === 'setup_and_lock'
                 ? 'Este código será exigido sempre que alguém tentar sair do VISTUNO KIDS.'
                 : 'Acesso protegido pelo Controle Parental.'}
@@ -512,7 +512,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-white">Categorias liberadas no Infantil</h3>
-                <p className="text-[11px] text-[#8996A8]">
+                <p className="text-[11px] text-muted">
                   Categorias infantis já entram automaticamente. Marque extras se desejar:
                 </p>
               </div>

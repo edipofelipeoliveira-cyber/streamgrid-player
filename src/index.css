@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-accent: var(--accent-primary);
+  --color-accent-fg: var(--accent-contrast);
+  --color-accent-alt: var(--accent-secondary);
+  --color-live: var(--accent-live);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+}
+
 /* ============================================================================
    VISTUNO Smart TV OS — DESIGN.md Canonical Tokens (Pure sRGB HEX/RGBA)
    Canvas: #080D16 | Surface: #101827 | Elevated: #172235
@@ -11,15 +23,21 @@
 :root,
 [data-theme="vistuno"] {
   --bg-canvas: #080d16;
+  --bg-canvas-rgb: 8 13 22;
   --bg-surface: #101827;
+  --bg-surface-rgb: 16 24 39;
   --bg-elevated: #172235;
+  --bg-elevated-rgb: 23 34 53;
   --accent-primary: #25dcc3;
+  --accent-primary-rgb: 37 220 195;
+  --accent-contrast: #080d16;
   --accent-secondary: #477cf5;
   --accent-live: #e5484d;
+  --accent-live-rgb: 229 72 77;
   --text-primary: #f4f7fb;
   --text-secondary: #8996a8;
   --border-subtle: rgba(244, 247, 251, 0.10);
-  --focus-ring: 2px solid #25dcc3;
+  --focus-ring: 2px solid var(--accent-primary);
   --radius-card: 10px;
   --radius-pill: 8px;
 
@@ -27,14 +45,28 @@
   --sg-bg: var(--bg-canvas);
   --sg-panel: var(--bg-surface);
   --sg-surface: var(--bg-elevated);
-  --sg-surface-glass: rgba(16, 24, 39, 0.96);
-  --sg-bar: #101827;
+  --sg-surface-glass: rgb(var(--bg-surface-rgb) / 0.96);
+  --sg-bar: var(--bg-surface);
   --sg-border: var(--border-subtle);
   --sg-accent: var(--accent-primary);
-  --sg-accent-soft: rgba(37, 220, 195, 0.14);
-  --sg-accent-text: #25dcc3;
-  --sg-accent-contrast: #080d16;
+  --sg-accent-soft: rgb(var(--accent-primary-rgb) / 0.14);
+  --sg-accent-text: var(--accent-primary);
+  --sg-accent-contrast: var(--accent-contrast);
   --sg-nav-blue: var(--accent-secondary);
+}
+
+/* Adaptive hairline borders when user chooses a light custom canvas */
+[data-light-canvas="true"] .border-white\/10,
+[data-light-canvas="true"] .border-white\/15,
+[data-light-canvas="true"] .border-white\/\[0\.06\],
+[data-light-canvas="true"] .border-white\/\[0\.07\],
+[data-light-canvas="true"] .border-white\/\[0\.08\] {
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+[data-light-canvas="true"] .hover\:bg-white\/5:hover,
+[data-light-canvas="true"] .hover\:bg-white\/10:hover {
+  background-color: rgba(15, 23, 42, 0.08) !important;
 }
 
 [data-theme="cerberus"] {

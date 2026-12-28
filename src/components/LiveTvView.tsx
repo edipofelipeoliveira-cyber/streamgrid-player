@@ -247,14 +247,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   };
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden bg-[#080D16]">
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* DESKTOP / TV LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-[#101827] border-r border-white/10 flex-col min-h-0">
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/10 flex-col min-h-0">
         <div className="p-3 border-b border-white/10">
           <button
             type="button"
             onClick={() => setPlaylistsOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] transition cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-semibold text-ink transition cursor-pointer"
           >
             <span className="truncate">
               {playlists.find((p) => p.id === activePlaylistId)?.name || 'Playlist ativa'}
@@ -274,8 +274,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   }}
                   className={`w-full text-left px-3 py-1.5 rounded-[6px] text-xs truncate transition cursor-pointer ${
                     pl.id === activePlaylistId
-                      ? 'bg-[#172235] text-[#25DCC3] font-semibold'
-                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                      ? 'bg-elevated text-accent font-semibold'
+                      : 'text-muted hover:text-ink hover:bg-white/5'
                   }`}
                 >
                   {pl.name}
@@ -294,8 +294,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             }}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
               selectedCat === '__all__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span>Todos os canais</span>
@@ -307,12 +307,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             onClick={() => setSelectedCat('__fav__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
               selectedCat === '__fav__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className="text-[#E5484D]" />
+              <Heart size={14} weight="fill" className="text-live" />
               Favoritos
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
@@ -323,12 +323,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             onClick={() => setSelectedCat('__hist__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
               selectedCat === '__hist__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <ClockCounterClockwise size={14} weight="regular" className="text-[#477CF5]" />
+              <ClockCounterClockwise size={14} weight="regular" className="text-accent-alt" />
               Recentes
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{histCount}</span>
@@ -349,12 +349,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] transition cursor-pointer ${
                   active
-                    ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                    : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                    ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/5'
                 }`}
               >
                 <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className="text-[#E5484D] shrink-0" />}
+                  {locked && <LockSimple size={13} weight="fill" className="text-live shrink-0" />}
                   <span className="truncate">{cat.name}</span>
                 </span>
                 <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
@@ -367,7 +367,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       {/* MAIN LIVE WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP PLAYER & NOW PLAYING (compact on mobile so channels fit cleanly below) */}
-        <div className="shrink-0 md:p-4 border-b border-white/10 bg-[#101827] flex flex-col lg:flex-row gap-2.5 lg:gap-5">
+        <div className="shrink-0 md:p-4 border-b border-white/10 bg-surface flex flex-col lg:flex-row gap-2.5 lg:gap-5">
           <div
             className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[22vh] md:max-h-none md:rounded-[10px] overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
@@ -381,8 +381,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   muted={false}
                   autoPlay={prefs.autoPlayLastChannel}
                 />
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#080D16]/85 border border-white/10 text-[10px] font-bold tracking-wider text-[#F4F7FB] pointer-events-none">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D]" />
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-canvas/85 border border-white/10 text-[10px] font-bold tracking-wider text-ink pointer-events-none">
+                  <span className="w-1.5 h-1.5 rounded-full bg-live" />
                   AO VIVO
                 </div>
                 <button
@@ -391,14 +391,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     e.stopPropagation();
                     onOpenFullscreen(activeChannel, activeGroup?.variants);
                   }}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-[8px] bg-[#080D16]/80 hover:bg-[#080D16] text-[#F4F7FB] border border-white/10 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
+                  className="absolute top-2.5 right-2.5 p-2 rounded-[8px] bg-canvas/80 hover:bg-canvas text-ink border border-white/10 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
                   title="Tela cheia"
                 >
                   <ArrowsOutSimple size={16} weight="bold" />
                 </button>
               </>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-[#8996A8] text-xs gap-2">
+              <div className="w-full h-full flex flex-col items-center justify-center text-muted text-xs gap-2">
                 <Television size={28} weight="regular" className="opacity-50" />
                 <span>Selecione um canal abaixo</span>
               </div>
@@ -409,21 +409,21 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             {activeChannel ? (
               <>
                 <div>
-                  <div className="flex items-center gap-2 text-[12px] text-[#8996A8] tabular-nums">
+                  <div className="flex items-center gap-2 text-[12px] text-muted tabular-nums">
                     {prefs.showChannelNumbers && (
-                      <span className="px-2 py-0.5 rounded-[5px] bg-[#172235] text-[#F4F7FB] font-mono">
+                      <span className="px-2 py-0.5 rounded-[5px] bg-elevated text-ink font-mono">
                         CH {activeGroup?.num || activeChannel.num}
                       </span>
                     )}
                     <span className="truncate">{activeChannel.categoryName}</span>
                   </div>
 
-                  <h1 className="mt-1.5 font-display text-base sm:text-lg lg:text-2xl font-bold text-[#F4F7FB] truncate">
+                  <h1 className="mt-1.5 font-display text-base sm:text-lg lg:text-2xl font-bold text-ink truncate">
                     {currentProgram ? currentProgram.title : activeGroup?.cleanName || activeChannel.name}
                   </h1>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] text-[#8996A8] tabular-nums">
-                    <span className="font-semibold text-[#25DCC3]">{activeGroup?.cleanName || activeChannel.name}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] text-muted tabular-nums">
+                    <span className="font-semibold text-accent">{activeGroup?.cleanName || activeChannel.name}</span>
                     {currentProgram && (
                       <>
                         <span>•</span>
@@ -437,14 +437,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
                   {currentProgram && prefs.showEpgProgress && (
                     <div className="mt-2 w-full max-w-md h-[3px] rounded-full bg-white/15 overflow-hidden">
-                      <div className="h-full bg-[#25DCC3]" style={{ width: `${progressPct}%` }} />
+                      <div className="h-full bg-accent" style={{ width: `${progressPct}%` }} />
                     </div>
                   )}
 
                   {activeGroup && activeGroup.variants.length > 1 && (
                     <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#8996A8] shrink-0 mr-1">
-                        <WifiHigh size={13} weight="bold" className="text-[#25DCC3]" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted shrink-0 mr-1">
+                        <WifiHigh size={13} weight="bold" className="text-accent" />
                         Sinais:
                       </span>
                       {activeGroup.variants.map((v) => {
@@ -456,8 +456,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                             onClick={() => onSelectChannel(v.channel)}
                             className={`shrink-0 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold border transition cursor-pointer ${
                               isActiveSignal
-                                ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                                : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                                ? 'bg-accent text-accent-fg border-transparent font-bold'
+                                : 'bg-elevated border-white/10 text-ink'
                             }`}
                             title={v.channel.name}
                           >
@@ -473,7 +473,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenFullscreen(activeChannel, activeGroup?.variants)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer"
                   >
                     <Play size={14} weight="fill" />
                     Tela Cheia
@@ -482,12 +482,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(activeChannel.id)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium bg-[#172235] border border-white/10 text-[#F4F7FB] cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium bg-elevated border border-white/10 text-ink cursor-pointer"
                   >
                     <Heart
                       size={14}
                       weight={favorites.has(activeChannel.id) ? 'fill' : 'regular'}
-                      className={favorites.has(activeChannel.id) ? 'text-[#E5484D]' : ''}
+                      className={favorites.has(activeChannel.id) ? 'text-live' : ''}
                     />
                     {favorites.has(activeChannel.id) ? 'Favorito' : 'Favoritar'}
                   </button>
@@ -495,7 +495,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onAddToMultiview(activeChannel)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-medium text-[#F4F7FB] cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-medium text-ink cursor-pointer"
                   >
                     <Columns size={14} weight="regular" />
                     Multi-Tela
@@ -505,7 +505,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     <button
                       type="button"
                       onClick={onRecallPrevious}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-medium text-[#8996A8] hover:text-[#F4F7FB] cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-medium text-muted hover:text-ink cursor-pointer"
                       title="Atalho: R"
                     >
                       <ClockCounterClockwise size={14} weight="regular" />
@@ -515,18 +515,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 </div>
               </>
             ) : (
-              <div className="text-sm text-[#8996A8]">Selecione um canal livre ou desbloqueie via PIN.</div>
+              <div className="text-sm text-muted">Selecione um canal livre ou desbloqueie via PIN.</div>
             )}
           </div>
         </div>
 
         {/* MOBILE CATEGORIES (< md) — Clean single row without giant counts */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
             className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             Todos
@@ -535,7 +535,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             type="button"
             onClick={() => setSelectedCat('__fav__')}
             className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             Favoritos
@@ -546,7 +546,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
               className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
-                selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
+                selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
               }`}
             >
               {cat.name}
@@ -555,14 +555,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
 
         {/* DESKTOP / TV TOOLBAR + EPG HEADER (>= md only — mobile stays ultra-clean!) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-[#080D16] border-b border-white/10 flex-wrap items-center justify-between gap-2.5">
+        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-canvas border-b border-white/10 flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 flex-1 min-w-[200px]">
             {prefs.viewMode === 'epg' && (
               <div className="hidden lg:flex items-center gap-4 flex-1">
-                <span className="text-xs font-semibold text-[#25DCC3] capitalize whitespace-nowrap tabular-nums w-40 shrink-0">
+                <span className="text-xs font-semibold text-accent capitalize whitespace-nowrap tabular-nums w-40 shrink-0">
                   {todayFormatted}
                 </span>
-                <div className="grid grid-cols-4 flex-1 text-[11px] text-[#8996A8] font-mono tabular-nums">
+                <div className="grid grid-cols-4 flex-1 text-[11px] text-muted font-mono tabular-nums">
                   {timelineTicks.map((tk) => (
                     <span key={tk}>{formatClock(tk)}</span>
                   ))}
@@ -571,13 +571,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             )}
 
             <div className="relative flex-1 lg:flex-none lg:w-52">
-              <MagnifyingGlass size={15} weight="regular" className="text-[#8996A8] absolute left-2.5 top-2" />
+              <MagnifyingGlass size={15} weight="regular" className="text-muted absolute left-2.5 top-2" />
               <input
                 type="text"
                 value={channelQuery}
                 onChange={(e) => setChannelQuery(e.target.value)}
                 placeholder="Filtrar canal..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-[#101827] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs text-ink placeholder-muted"
               />
             </div>
           </div>
@@ -588,24 +588,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               onClick={onToggleGroupDuplicates}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium border cursor-pointer ${
                 groupDuplicates
-                  ? 'bg-[#172235] border-[#25DCC3] text-[#F4F7FB]'
-                  : 'bg-[#101827] border-white/10 text-[#8996A8]'
+                  ? 'bg-elevated border-accent text-ink'
+                  : 'bg-surface border-white/10 text-muted'
               }`}
             >
               <Stack size={14} weight="regular" />
               <span className="hidden sm:inline">Agrupar sinais</span>
               {groupDuplicates && savedRowsCount > 0 && (
-                <span className="text-[11px] text-[#25DCC3] tabular-nums">-{savedRowsCount}</span>
+                <span className="text-[11px] text-accent tabular-nums">-{savedRowsCount}</span>
               )}
             </button>
 
-            <div className="flex items-center rounded-[8px] bg-[#101827] border border-white/10 p-0.5">
+            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
               <button
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'epg' })}
                 title="Guia EPG"
                 className={`px-2 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
-                  prefs.viewMode === 'epg' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                  prefs.viewMode === 'epg' ? 'bg-elevated text-accent' : 'text-muted'
                 }`}
               >
                 EPG
@@ -615,7 +615,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 onClick={() => onUpdatePrefs({ viewMode: 'compact' })}
                 title="Lista compacta"
                 className={`p-1.5 rounded-[6px] cursor-pointer ${
-                  prefs.viewMode === 'compact' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                  prefs.viewMode === 'compact' ? 'bg-elevated text-accent' : 'text-muted'
                 }`}
               >
                 <ListBullets size={14} weight="regular" />
@@ -625,7 +625,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
                 title="Grade de canais"
                 className={`p-1.5 rounded-[6px] cursor-pointer ${
-                  prefs.viewMode === 'grid' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted'
                 }`}
               >
                 <SquaresFour size={14} weight="regular" />
@@ -637,8 +637,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               onClick={() => setPrefsOpen((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-medium cursor-pointer ${
                 prefsOpen
-                  ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                  : 'bg-[#101827] border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
+                  ? 'bg-accent text-accent-fg border-transparent font-bold'
+                  : 'bg-surface border-white/10 text-muted hover:text-ink'
               }`}
             >
               <SlidersHorizontal size={14} weight="regular" />
@@ -649,9 +649,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
         {/* INLINE LIVE TV PREFERENCES */}
         {prefsOpen && (
-          <div className="shrink-0 px-4 py-3 bg-[#101827] border-b border-white/10 flex flex-wrap items-center gap-4 text-xs">
+          <div className="shrink-0 px-4 py-3 bg-surface border-b border-white/10 flex flex-wrap items-center gap-4 text-xs">
             <div className="flex items-center gap-2">
-              <span className="text-[#8996A8]">Qualidade preferida:</span>
+              <span className="text-muted">Qualidade preferida:</span>
               {(['auto', '4k', 'fhd', 'hd', 'sd'] as const).map((q) => (
                 <button
                   key={q}
@@ -659,8 +659,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   onClick={() => onUpdatePrefs({ preferredQuality: q })}
                   className={`px-2 py-1 rounded-[6px] border uppercase cursor-pointer ${
                     prefs.preferredQuality === q
-                      ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                      : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                      ? 'bg-accent text-accent-fg border-transparent font-bold'
+                      : 'bg-elevated border-white/10 text-ink'
                   }`}
                 >
                   {q}
@@ -668,32 +668,32 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               ))}
             </div>
 
-            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={prefs.showChannelNumbers}
                 onChange={(e) => onUpdatePrefs({ showChannelNumbers: e.target.checked })}
-                className="w-3.5 h-3.5 accent-[#25DCC3]"
+                className="w-3.5 h-3.5 accent-accent"
               />
               <span>Número do canal</span>
             </label>
 
-            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={prefs.showEpgProgress}
                 onChange={(e) => onUpdatePrefs({ showEpgProgress: e.target.checked })}
-                className="w-3.5 h-3.5 accent-[#25DCC3]"
+                className="w-3.5 h-3.5 accent-accent"
               />
               <span>Progresso EPG</span>
             </label>
 
-            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={prefs.autoPlayLastChannel}
                 onChange={(e) => onUpdatePrefs({ autoPlayLastChannel: e.target.checked })}
-                className="w-3.5 h-3.5 accent-[#25DCC3]"
+                className="w-3.5 h-3.5 accent-accent"
               />
               <span>Auto-play preview</span>
             </label>
@@ -703,9 +703,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         {/* CHANNEL LIST / GRID */}
         <div className="flex-1 overflow-y-auto relative">
           {groupedChannels.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-[#8996A8] p-8 text-center">
+            <div className="h-full flex flex-col items-center justify-center text-muted p-8 text-center">
               <Broadcast size={34} weight="regular" className="mb-3 opacity-40" />
-              <p className="text-sm font-medium text-[#F4F7FB]">Nenhum canal encontrado</p>
+              <p className="text-sm font-medium text-ink">Nenhum canal encontrado</p>
             </div>
           ) : prefs.viewMode === 'grid' ? (
             /* TILE GRID VIEW */
@@ -725,26 +725,26 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     data-focusable="true"
                     onClick={() => handleGroupClick(group, false)}
                     className={`rounded-[10px] p-4 border text-left flex flex-col justify-between gap-3 cursor-pointer ${
-                      isSelected ? 'bg-[#172235] border-[#25DCC3]' : 'bg-[#101827] border-white/10'
+                      isSelected ? 'bg-elevated border-accent' : 'bg-surface border-white/10'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="w-11 h-11 rounded-[8px] bg-[#080D16] border border-white/10 flex items-center justify-center overflow-hidden">
+                      <div className="w-11 h-11 rounded-[8px] bg-canvas border border-white/10 flex items-center justify-center overflow-hidden">
                         {group.logo && !locked ? (
                           <img src={group.logo} alt={group.cleanName} className="w-full h-full object-contain p-1.5" />
                         ) : locked ? (
-                          <LockSimple size={18} weight="fill" className="text-[#E5484D]" />
+                          <LockSimple size={18} weight="fill" className="text-live" />
                         ) : (
-                          <Television size={18} weight="regular" className="text-[#8996A8]" />
+                          <Television size={18} weight="regular" className="text-muted" />
                         )}
                       </div>
                       {prefs.showChannelNumbers && (
-                        <span className="text-[11px] font-mono tabular-nums text-[#8996A8]">{group.num}</span>
+                        <span className="text-[11px] font-mono tabular-nums text-muted">{group.num}</span>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{group.cleanName}</p>
-                      <p className="text-[12px] text-[#8996A8] truncate mt-0.5">
+                      <p className="text-[14px] font-semibold text-ink truncate">{group.cleanName}</p>
+                      <p className="text-[12px] text-muted truncate mt-0.5">
                         {locked
                           ? 'Protegido por PIN'
                           : group.variants.length > 1
@@ -791,41 +791,41 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                       prefs.viewMode === 'compact' ? 'min-h-[48px]' : 'min-h-[60px]'
                     } px-3.5 md:px-4 transition cursor-pointer ${
                       isSelected
-                        ? 'bg-[#172235] border-l-2 border-[#25DCC3]'
-                        : 'hover:bg-[#101827]'
+                        ? 'bg-elevated border-l-2 border-accent'
+                        : 'hover:bg-surface'
                     }`}
                   >
                     <div className="flex items-center gap-3 flex-1 md:flex-none md:w-72 py-2 pr-3 md:border-r border-white/10 min-w-0">
                       {prefs.showChannelNumbers && (
                         <span
                           className={`text-xs font-mono tabular-nums w-7 text-right shrink-0 ${
-                            isSelected ? 'text-[#25DCC3] font-bold' : 'text-[#8996A8]'
+                            isSelected ? 'text-accent font-bold' : 'text-muted'
                           }`}
                         >
                           {group.num}
                         </span>
                       )}
-                      <div className="w-10 h-8 rounded-[6px] bg-[#080D16] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                      <div className="w-10 h-8 rounded-[6px] bg-canvas border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                         {group.logo && !locked ? (
                           <img src={group.logo} alt={group.cleanName} loading="lazy" className="w-full h-full object-contain p-1" />
                         ) : locked ? (
-                          <LockSimple size={15} weight="fill" className="text-[#E5484D]" />
+                          <LockSimple size={15} weight="fill" className="text-live" />
                         ) : (
-                          <Television size={15} weight="regular" className="text-[#8996A8]" />
+                          <Television size={15} weight="regular" className="text-muted" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className={`text-[13px] font-semibold truncate ${isSelected ? 'text-[#25DCC3]' : 'text-[#F4F7FB]'}`}>
+                          <p className={`text-[13px] font-semibold truncate ${isSelected ? 'text-accent' : 'text-ink'}`}>
                             {group.cleanName}
                           </p>
                           {group.variants.length > 1 && (
-                            <span className="shrink-0 text-[10px] font-semibold text-[#8996A8] tabular-nums">
+                            <span className="shrink-0 text-[10px] font-semibold text-muted tabular-nums">
                               {group.variants.length}x
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#8996A8] truncate">
+                        <p className="text-[11px] text-muted truncate">
                           {locked
                             ? 'Bloqueado por PIN Parental'
                             : liveProg && prefs.viewMode === 'compact'
@@ -834,7 +834,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                         </p>
                         {liveProg && prefs.showEpgProgress && prefs.viewMode === 'compact' && (
                           <div className="mt-1 w-40 h-[2px] bg-white/15 rounded-full overflow-hidden">
-                            <div className="h-full bg-[#25DCC3]" style={{ width: `${livePct}%` }} />
+                            <div className="h-full bg-accent" style={{ width: `${livePct}%` }} />
                           </div>
                         )}
                       </div>
@@ -845,7 +845,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                           handleGroupClick(group, true);
                         }}
                         aria-label={`Assistir ${group.cleanName}`}
-                        className="md:hidden w-8 h-8 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center shrink-0"
+                        className="md:hidden w-8 h-8 rounded-[8px] bg-elevated text-accent flex items-center justify-center shrink-0"
                       >
                         {locked ? <LockSimple size={14} weight="fill" /> : <Play size={14} weight="fill" />}
                       </button>
@@ -854,7 +854,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     {prefs.viewMode === 'epg' && (
                       <div className="hidden md:flex flex-1 relative py-1.5 pl-3 items-center gap-1.5 overflow-hidden">
                         <div
-                          className="absolute top-0 bottom-0 w-px bg-[#25DCC3]/60 pointer-events-none z-10"
+                          className="absolute top-0 bottom-0 w-px bg-accent/60 pointer-events-none z-10"
                           style={{ left: `${nowMarkerPct}%` }}
                         />
                         {chPrograms.length > 0 ? (
@@ -865,8 +865,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                                 key={prog.id}
                                 className={`flex-1 min-w-[140px] px-3 py-1.5 rounded-[8px] border text-left truncate ${
                                   isNow
-                                    ? 'bg-[#172235] border-white/15 text-[#F4F7FB]'
-                                    : 'bg-[#101827] border-white/[0.06] text-[#8996A8]'
+                                    ? 'bg-elevated border-white/15 text-ink'
+                                    : 'bg-surface border-white/[0.06] text-muted'
                                 }`}
                               >
                                 <p className="text-xs font-medium truncate">{prog.title}</p>
@@ -877,7 +877,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                             );
                           })
                         ) : (
-                          <div className="flex-1 px-3 py-1.5 rounded-[8px] bg-[#101827] border border-white/[0.06] text-xs text-[#8996A8] flex items-center justify-between">
+                          <div className="flex-1 px-3 py-1.5 rounded-[8px] bg-surface border border-white/[0.06] text-xs text-muted flex items-center justify-between">
                             <span className="truncate">{locked ? 'Conteúdo protegido por PIN' : 'Sem guia EPG carregado'}</span>
                           </div>
                         )}
@@ -894,7 +894,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleLimit((n) => n + 100)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
               >
                 Carregar mais canais ({groupedChannels.length - visibleLimit} restantes)
               </button>

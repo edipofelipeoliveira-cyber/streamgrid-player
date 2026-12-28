@@ -450,9 +450,9 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
 
       {loading && !errorDiag && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 pointer-events-none">
-          <CircleNotch size={30} weight="bold" className="animate-spin text-[#25DCC3]" />
+          <CircleNotch size={30} weight="bold" className="animate-spin text-accent" />
           {!compactError && (
-            <span className="mt-2 text-xs text-[#F4F7FB] tabular-nums">
+            <span className="mt-2 text-xs text-ink tabular-nums">
               {reconnectAttempt > 0 ? `Reconectando (${reconnectAttempt}/${BACKOFF_MS.length})...` : 'Carregando stream...'}
             </span>
           )}
@@ -469,7 +469,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
               setLocalMuted(false);
             }
           }}
-          className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#101827]/90 hover:bg-[#172235] text-xs text-[#F4F7FB] border border-white/10 transition cursor-pointer"
+          className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-surface/90 hover:bg-elevated text-xs text-ink border border-white/10 transition cursor-pointer"
           title="Ativar som"
         >
           <SpeakerSlash size={14} weight="fill" className="text-amber-400" />
@@ -487,7 +487,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
               setLocalMuted(true);
             }
           }}
-          className="absolute bottom-3 right-3 z-10 p-2 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] text-[#F4F7FB] border border-white/10 opacity-0 hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+          className="absolute bottom-3 right-3 z-10 p-2 rounded-[8px] bg-surface/85 hover:bg-elevated text-ink border border-white/10 opacity-0 hover:opacity-100 focus:opacity-100 transition cursor-pointer"
           title="Silenciar"
         >
           <SpeakerHigh size={15} weight="regular" />
@@ -495,14 +495,14 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       )}
 
       {errorDiag && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center bg-[#080D16]/95 px-5 py-8 pb-16 text-center overflow-y-auto">
+        <div className="absolute inset-0 z-10 flex flex-col items-center bg-canvas/95 px-5 py-8 pb-16 text-center overflow-y-auto">
           <div className="my-auto w-full max-w-md flex flex-col items-center">
-            <WarningCircle size={32} weight="regular" className="text-[#E5484D] mb-2.5 shrink-0" />
-            <p className={`text-[#F4F7FB] font-semibold leading-snug ${compactError ? 'text-xs' : 'text-base'}`}>
+            <WarningCircle size={32} weight="regular" className="text-live mb-2.5 shrink-0" />
+            <p className={`text-ink font-semibold leading-snug ${compactError ? 'text-xs' : 'text-base'}`}>
               {errorDiag.title}
             </p>
             {!compactError && (
-              <p className="text-[13px] text-[#8996A8] mt-2 leading-relaxed">{errorDiag.detail}</p>
+              <p className="text-[13px] text-muted mt-2 leading-relaxed">{errorDiag.detail}</p>
             )}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               {!compactError && errorDiag.directUrl && (
@@ -511,7 +511,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold hover:brightness-105 transition"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-accent text-accent-fg text-xs font-bold hover:brightness-105 transition"
                   title="Rodar em reprodutor/aba externa"
                 >
                   <ArrowSquareOut size={15} weight="bold" />
@@ -529,8 +529,8 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] text-xs font-semibold transition cursor-pointer ${
                   !compactError && errorDiag.directUrl
-                    ? 'bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-[#F4F7FB]'
-                    : 'bg-[#25DCC3] text-[#080D16] font-bold'
+                    ? 'bg-elevated hover:bg-elevated/80 border border-white/10 text-ink'
+                    : 'bg-accent text-accent-fg font-bold'
                 }`}
               >
                 <ArrowClockwise size={14} weight="bold" />
@@ -541,10 +541,10 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-xs font-medium text-ink transition cursor-pointer"
                   title="Copiar link direto"
                 >
-                  {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
+                  {copied ? <Check size={14} weight="bold" className="text-accent" /> : <Copy size={14} weight="regular" />}
                   {copied ? 'Link copiado' : 'Copiar link'}
                 </button>
               )}

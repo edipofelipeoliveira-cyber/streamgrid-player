@@ -13,6 +13,7 @@ export type NavSection =
 
 export type SkeletonThemeId =
   | 'vistuno'
+  | 'oled'
   | 'cerberus'
   | 'crimson'
   | 'catppuccin'
@@ -23,6 +24,17 @@ export type SkeletonThemeId =
 
 export type AccentId = SkeletonThemeId;
 
+export interface CustomThemePalette {
+  bgCanvas: string;
+  bgSurface: string;
+  bgElevated: string;
+  accentPrimary: string;
+  accentSecondary: string;
+  accentLive: string;
+  textPrimary: string;
+  textSecondary: string;
+}
+
 export interface SkeletonThemeOption {
   id: SkeletonThemeId;
   label: string;
@@ -32,13 +44,14 @@ export interface SkeletonThemeOption {
 
 export const SKELETON_THEMES: SkeletonThemeOption[] = [
   { id: 'vistuno', label: 'Vistuno Oficial', tagline: 'Midnight Navy & Electric Turquoise', swatches: ['#25DCC3', '#477CF5', '#101827'] },
-  { id: 'cerberus', label: 'Digital Blue', tagline: 'Azul Digital & Grafite', swatches: ['#477CF5', '#25DCC3', '#0d1322'] },
-  { id: 'crimson', label: 'Crimson', tagline: 'Cinema & Alto contraste', swatches: ['#e11d48', '#f59e0b', '#170d12'] },
-  { id: 'catppuccin', label: 'Catppuccin', tagline: 'Lavanda & Pastel profundo', swatches: ['#89b4fa', '#cba6f7', '#1e1e2e'] },
-  { id: 'dracula', label: 'Dracula', tagline: 'Roxo vibrante & Neon', swatches: ['#bd93f9', '#ff79c6', '#191a26'] },
-  { id: 'wintry', label: 'Wintry', tagline: 'Ártico & Azul limpo', swatches: ['#38bdf8', '#818cf8', '#0b1526'] },
-  { id: 'pine', label: 'Pine', tagline: 'Esmeralda & Sofisticado', swatches: ['#10b981', '#14b8a6', '#0b1b17'] },
-  { id: 'mona', label: 'Mona', tagline: 'Âmbar & Editorial escuro', swatches: ['#f59e0b', '#fb7185', '#1a140e'] },
+  { id: 'oled', label: 'OLED Puro', tagline: 'Preto absoluto & Turquesa', swatches: ['#25DCC3', '#477CF5', '#000000'] },
+  { id: 'cerberus', label: 'Digital Blue', tagline: 'Azul Digital & Grafite', swatches: ['#477CF5', '#25DCC3', '#0E1526'] },
+  { id: 'crimson', label: 'Crimson', tagline: 'Cinema & Alto contraste', swatches: ['#E5484D', '#F59E0B', '#150D11'] },
+  { id: 'catppuccin', label: 'Catppuccin', tagline: 'Lavanda & Pastel profundo', swatches: ['#89B4FA', '#CBA6F7', '#181825'] },
+  { id: 'dracula', label: 'Dracula', tagline: 'Roxo vibrante & Editorial', swatches: ['#BD93F9', '#FF79C6', '#171824'] },
+  { id: 'wintry', label: 'Wintry', tagline: 'Ártico & Azul limpo', swatches: ['#38BDF8', '#818CF8', '#0C1626'] },
+  { id: 'pine', label: 'Pine', tagline: 'Esmeralda & Sofisticado', swatches: ['#10B981', '#14B8A6', '#0C1A16'] },
+  { id: 'mona', label: 'Mona', tagline: 'Âmbar & Editorial escuro', swatches: ['#F59E0B', '#FB7185', '#17130E'] },
 ];
 
 export interface XtreamConfig {

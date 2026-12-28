@@ -42,15 +42,15 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
   const gridCols = slots.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#080D16]">
-      <div className="shrink-0 px-5 sm:px-8 py-3.5 border-b border-white/10 bg-[#101827] flex items-center justify-between gap-3">
+    <div className="flex-1 flex flex-col min-h-0 bg-canvas">
+      <div className="shrink-0 px-5 sm:px-8 py-3.5 border-b border-white/10 bg-surface flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <Columns size={20} weight="regular" className="text-[#25DCC3] shrink-0" />
+          <Columns size={20} weight="regular" className="text-accent shrink-0" />
           <div className="min-w-0">
-            <h1 className="font-display text-sm sm:text-base font-semibold text-[#F4F7FB] truncate">
+            <h1 className="font-display text-sm sm:text-base font-semibold text-ink truncate">
               Multi-Tela (até 4 canais)
             </h1>
-            <p className="text-xs text-[#8996A8] truncate">Clique em uma tela para ativar o áudio exclusivo.</p>
+            <p className="text-xs text-muted truncate">Clique em uma tela para ativar o áudio exclusivo.</p>
           </div>
         </div>
 
@@ -58,7 +58,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
           <button
             type="button"
             onClick={onAddSlot}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer"
           >
             <Plus size={15} weight="bold" />
             <span className="hidden sm:inline">Adicionar Tela</span>
@@ -74,8 +74,8 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
             <div
               key={slot.slotId}
               onClick={() => setAudioSlotId(slot.slotId)}
-              className={`relative rounded-[10px] overflow-hidden bg-[#101827] border-2 transition flex flex-col min-h-[220px] ${
-                isAudioActive ? 'border-[#25DCC3]' : 'border-white/10'
+              className={`relative rounded-[10px] overflow-hidden bg-surface border-2 transition flex flex-col min-h-[220px] ${
+                isAudioActive ? 'border-accent' : 'border-white/10'
               }`}
             >
               {slot.channel ? (
@@ -91,12 +91,12 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                     />
                   </div>
 
-                  <div className="px-3.5 py-2.5 bg-[#101827] border-t border-white/10 flex items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 bg-surface border-t border-white/10 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-1.5 py-0.5 rounded-[5px] bg-[#172235] text-[10px] font-mono tabular-nums text-[#8996A8]">
+                      <span className="px-1.5 py-0.5 rounded-[5px] bg-elevated text-[10px] font-mono tabular-nums text-muted">
                         T{idx + 1}
                       </span>
-                      <span className="text-xs font-semibold text-[#F4F7FB] truncate">{slot.channel.name}</span>
+                      <span className="text-xs font-semibold text-ink truncate">{slot.channel.name}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -107,7 +107,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                           setAudioSlotId(slot.slotId);
                         }}
                         className={`p-1.5 rounded-[6px] cursor-pointer ${
-                          isAudioActive ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+                          isAudioActive ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
                         }`}
                         title={isAudioActive ? 'Áudio ativo' : 'Ativar áudio'}
                       >
@@ -121,7 +121,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                           setPickingSlotId(slot.slotId);
                           setPickerQuery('');
                         }}
-                        className="px-2.5 py-1.5 rounded-[6px] bg-[#172235] hover:bg-[#1e2d45] text-[11px] font-medium text-[#F4F7FB] cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-[6px] bg-elevated hover:bg-elevated/80 text-[11px] font-medium text-ink cursor-pointer"
                       >
                         Trocar
                       </button>
@@ -132,7 +132,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                           e.stopPropagation();
                           if (slot.channel) onOpenFullscreen(slot.channel);
                         }}
-                        className="p-1.5 rounded-[6px] bg-[#172235] hover:bg-[#1e2d45] text-[#F4F7FB] cursor-pointer"
+                        className="p-1.5 rounded-[6px] bg-elevated hover:bg-elevated/80 text-ink cursor-pointer"
                         title="Tela Cheia"
                       >
                         <ArrowsOutSimple size={15} weight="bold" />
@@ -145,7 +145,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                             e.stopPropagation();
                             onRemoveSlot(slot.slotId);
                           }}
-                          className="p-1.5 rounded-[6px] bg-[#172235] hover:bg-[#E5484D] text-[#F4F7FB] cursor-pointer"
+                          className="p-1.5 rounded-[6px] bg-elevated hover:bg-live text-ink cursor-pointer"
                           title="Remover tela"
                         >
                           <Trash size={15} weight="regular" />
@@ -156,12 +156,12 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                 </>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
-                  <div className="w-12 h-12 rounded-[10px] bg-[#172235] border border-white/10 flex items-center justify-center text-[#8996A8]">
+                  <div className="w-12 h-12 rounded-[10px] bg-elevated border border-white/10 flex items-center justify-center text-muted">
                     <Plus size={22} weight="bold" />
                   </div>
                   <div>
-                    <p className="font-display text-sm font-semibold text-[#F4F7FB]">Tela {idx + 1} vazia</p>
-                    <p className="text-xs text-[#8996A8] mt-0.5">Escolha um canal ao vivo para exibir aqui</p>
+                    <p className="font-display text-sm font-semibold text-ink">Tela {idx + 1} vazia</p>
+                    <p className="text-xs text-muted mt-0.5">Escolha um canal ao vivo para exibir aqui</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -171,7 +171,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                         setPickingSlotId(slot.slotId);
                         setPickerQuery('');
                       }}
-                      className="px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
+                      className="px-4 py-2 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer"
                     >
                       Selecionar Canal
                     </button>
@@ -182,7 +182,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                           e.stopPropagation();
                           onRemoveSlot(slot.slotId);
                         }}
-                        className="px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs text-[#F4F7FB] cursor-pointer"
+                        className="px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs text-ink cursor-pointer"
                       >
                         Remover
                       </button>
@@ -202,28 +202,28 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[85vh] bg-[#101827] border border-white/10 rounded-t-[16px] sm:rounded-[12px] overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
+            className="w-full sm:max-w-lg max-h-[85vh] bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
           >
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-[#F4F7FB]">Escolher canal para Multi-Tela</h3>
+              <h3 className="font-display text-sm font-bold text-ink">Escolher canal para Multi-Tela</h3>
               <button
                 type="button"
                 onClick={() => setPickingSlotId(null)}
-                className="p-1.5 rounded-[8px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
               >
                 <X size={16} weight="bold" />
               </button>
             </div>
             <div className="p-3 border-b border-white/10">
               <div className="relative">
-                <MagnifyingGlass size={15} weight="regular" className="text-[#8996A8] absolute left-3 top-2.5" />
+                <MagnifyingGlass size={15} weight="regular" className="text-muted absolute left-3 top-2.5" />
                 <input
                   type="text"
                   autoFocus
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
                   placeholder="Buscar canal..."
-                  className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
+                  className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink placeholder-muted"
                 />
               </div>
             </div>
@@ -236,16 +236,16 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
                     onUpdateSlot(pickingSlotId, ch);
                     setPickingSlotId(null);
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-[8px] hover:bg-[#172235] text-left cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-[8px] hover:bg-elevated text-left cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#F4F7FB] truncate">
-                      <span className="font-mono tabular-nums text-[#8996A8] mr-2">{ch.num}</span>
+                    <p className="text-xs font-semibold text-ink truncate">
+                      <span className="font-mono tabular-nums text-muted mr-2">{ch.num}</span>
                       {ch.name}
                     </p>
-                    <p className="text-[11px] text-[#8996A8] truncate">{ch.categoryName}</p>
+                    <p className="text-[11px] text-muted truncate">{ch.categoryName}</p>
                   </div>
-                  <span className="text-xs text-[#25DCC3] font-semibold shrink-0 ml-2">Adicionar</span>
+                  <span className="text-xs text-accent font-semibold shrink-0 ml-2">Adicionar</span>
                 </button>
               ))}
             </div>

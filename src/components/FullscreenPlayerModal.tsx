@@ -125,7 +125,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     >
       {/* Top Overlay Bar */}
       <div
-        className={`absolute top-0 inset-x-0 z-20 pt-safe bg-gradient-to-b from-[#080D16]/95 via-[#080D16]/60 to-transparent transition-opacity duration-300 ${
+        className={`absolute top-0 inset-x-0 z-20 pt-safe bg-gradient-to-b from-canvas/95 via-canvas/60 to-transparent transition-opacity duration-300 ${
           showChrome || showChannelDrawer || showOptionsMenu ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
@@ -134,7 +134,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-10 h-10 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink flex items-center justify-center shrink-0 cursor-pointer"
               title="Voltar (Esc)"
             >
               <ArrowLeft size={19} weight="bold" />
@@ -142,13 +142,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 {target.mediaType === 'live' && (
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-[#E5484D] text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-live text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
                     AO VIVO
                   </span>
                 )}
-                <h2 className="font-display text-sm sm:text-base font-bold text-[#F4F7FB] truncate">{target.title}</h2>
+                <h2 className="font-display text-sm sm:text-base font-bold text-ink truncate">{target.title}</h2>
               </div>
-              {target.subtitle && <p className="text-xs text-[#8996A8] truncate mt-0.5">{target.subtitle}</p>}
+              {target.subtitle && <p className="text-xs text-muted truncate mt-0.5">{target.subtitle}</p>}
             </div>
           </div>
 
@@ -157,7 +157,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
               <button
                 type="button"
                 onClick={onRecallPrevious}
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] border border-white/10 text-xs text-[#F4F7FB] cursor-pointer"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-xs text-ink cursor-pointer"
                 title={`Voltar para ${previousChannel.name} (Tecla R)`}
               >
                 <ClockCounterClockwise size={15} weight="regular" />
@@ -174,8 +174,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-semibold border cursor-pointer ${
                   showChannelDrawer
-                    ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                    : 'bg-[#101827]/85 border-white/10 text-[#F4F7FB]'
+                    ? 'bg-accent text-accent-fg border-transparent font-bold'
+                    : 'bg-surface/85 border-white/10 text-ink'
                 }`}
               >
                 <ListBullets size={16} weight="regular" />
@@ -192,8 +192,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
               }}
               className={`w-10 h-10 rounded-[8px] border flex items-center justify-center cursor-pointer ${
                 showOptionsMenu
-                  ? 'bg-[#25DCC3] text-[#080D16] border-transparent'
-                  : 'bg-[#101827]/85 hover:bg-[#172235] border-white/10 text-[#F4F7FB]'
+                  ? 'bg-accent text-accent-fg border-transparent'
+                  : 'bg-surface/85 hover:bg-elevated border-white/10 text-ink'
               }`}
               title="Proporção, velocidade, áudio e legendas"
             >
@@ -203,20 +203,20 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             <button
               type="button"
               onClick={onToggleFavorite}
-              className="w-10 h-10 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink flex items-center justify-center cursor-pointer"
               title="Favoritar"
             >
               <Heart
                 size={18}
                 weight={isFavorite ? 'fill' : 'regular'}
-                className={isFavorite ? 'text-[#E5484D]' : ''}
+                className={isFavorite ? 'text-live' : ''}
               />
             </button>
 
             <button
               type="button"
               onClick={togglePiP}
-              className="hidden sm:flex w-10 h-10 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] border border-white/10 text-[#F4F7FB] items-center justify-center cursor-pointer"
+              className="hidden sm:flex w-10 h-10 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink items-center justify-center cursor-pointer"
               title="Picture-in-Picture"
             >
               <PictureInPicture size={18} weight="regular" />
@@ -225,7 +225,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             <button
               type="button"
               onClick={toggleBrowserFullscreen}
-              className="w-10 h-10 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink flex items-center justify-center cursor-pointer"
               title="Tela Cheia (F)"
             >
               <ArrowsOutSimple size={18} weight="bold" />
@@ -266,7 +266,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   onClick={() =>
                     onSwitchChannel(liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length])
                   }
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[8px] bg-[#101827]/90 hover:bg-[#172235] text-xs font-medium text-[#F4F7FB] border border-white/10 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[8px] bg-surface/90 hover:bg-elevated text-xs font-medium text-ink border border-white/10 cursor-pointer"
                 >
                   <CaretLeft size={14} weight="bold" />
                   <span className="hidden sm:inline">Canal Anterior</span>
@@ -275,7 +275,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[8px] bg-[#101827]/90 hover:bg-[#172235] text-xs font-medium text-[#F4F7FB] border border-white/10 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-[8px] bg-surface/90 hover:bg-elevated text-xs font-medium text-ink border border-white/10 cursor-pointer"
                 >
                   <span className="hidden sm:inline">Próximo Canal</span>
                   <span className="sm:hidden">Próx</span>
@@ -285,7 +285,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             )}
 
             {channelVariants.length > 1 && (
-              <div className="flex items-center gap-1.5 bg-[#101827]/90 border border-white/10 p-1 rounded-[8px] pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
+              <div className="flex items-center gap-1.5 bg-surface/90 border border-white/10 p-1 rounded-[8px] pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
                 {channelVariants.map((v) => {
                   const active = v.channel.id === target.id;
                   return (
@@ -294,7 +294,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                       type="button"
                       onClick={() => onSwitchChannel(v.channel)}
                       className={`px-2.5 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer shrink-0 ${
-                        active ? 'bg-[#25DCC3] text-[#080D16] font-bold' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                        active ? 'bg-accent text-accent-fg font-bold' : 'text-muted hover:text-ink'
                       }`}
                     >
                       {v.label}
@@ -309,15 +309,15 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
 
       {/* Player Options Popover (Aspect, Speed, Audio Tracks, Subtitles) */}
       {showOptionsMenu && (
-        <div className="absolute top-16 right-4 sm:right-6 z-30 w-72 rounded-[10px] bg-[#101827] border border-white/10 p-4 shadow-2xl space-y-4">
+        <div className="absolute top-16 right-4 sm:right-6 z-30 w-72 rounded-[10px] bg-surface border border-white/10 p-4 shadow-2xl space-y-4">
           <div className="flex items-center justify-between">
-            <span className="font-display text-xs font-bold uppercase tracking-wider text-[#8996A8]">
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-muted">
               Controles do Player
             </span>
             <button
               type="button"
               onClick={() => setShowOptionsMenu(false)}
-              className="p-1 rounded-[6px] text-[#8996A8] hover:text-[#F4F7FB] cursor-pointer"
+              className="p-1 rounded-[6px] text-muted hover:text-ink cursor-pointer"
             >
               <X size={14} weight="bold" />
             </button>
@@ -325,8 +325,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
 
           {/* Aspect Ratio */}
           <div>
-            <p className="text-xs font-semibold text-[#F4F7FB] flex items-center gap-1.5 mb-2">
-              <CornersOut size={14} weight="regular" className="text-[#25DCC3]" />
+            <p className="text-xs font-semibold text-ink flex items-center gap-1.5 mb-2">
+              <CornersOut size={14} weight="regular" className="text-accent" />
               Proporção de imagem
             </p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -341,8 +341,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   onClick={() => setAspectMode(m.id)}
                   className={`py-1.5 rounded-[6px] text-xs font-semibold border cursor-pointer ${
                     aspectMode === m.id
-                      ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                      : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                      ? 'bg-accent text-accent-fg border-transparent font-bold'
+                      : 'bg-elevated border-white/10 text-ink'
                   }`}
                 >
                   {m.label}
@@ -354,8 +354,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           {/* Playback Speed (VOD only) */}
           {target.mediaType !== 'live' && (
             <div>
-              <p className="text-xs font-semibold text-[#F4F7FB] flex items-center gap-1.5 mb-2">
-                <Gauge size={14} weight="regular" className="text-[#25DCC3]" />
+              <p className="text-xs font-semibold text-ink flex items-center gap-1.5 mb-2">
+                <Gauge size={14} weight="regular" className="text-accent" />
                 Velocidade
               </p>
               <div className="grid grid-cols-5 gap-1">
@@ -366,8 +366,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     onClick={() => setPlaybackRate(r)}
                     className={`py-1.5 rounded-[6px] text-[11px] font-semibold tabular-nums border cursor-pointer ${
                       playbackRate === r
-                        ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                        : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                        ? 'bg-accent text-accent-fg border-transparent font-bold'
+                        : 'bg-elevated border-white/10 text-ink'
                     }`}
                   >
                     {r}x
@@ -380,8 +380,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           {/* Audio Tracks (when stream exposes multiple tracks) */}
           {audioTracks.length > 1 && (
             <div>
-              <p className="text-xs font-semibold text-[#F4F7FB] flex items-center gap-1.5 mb-2">
-                <SpeakerHigh size={14} weight="regular" className="text-[#25DCC3]" />
+              <p className="text-xs font-semibold text-ink flex items-center gap-1.5 mb-2">
+                <SpeakerHigh size={14} weight="regular" className="text-accent" />
                 Faixa de Áudio
               </p>
               <div className="space-y-1 max-h-28 overflow-y-auto">
@@ -391,7 +391,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     type="button"
                     onClick={() => setSelectedAudio(t.id)}
                     className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs cursor-pointer ${
-                      selectedAudio === t.id ? 'bg-[#25DCC3] text-[#080D16] font-bold' : 'bg-[#172235] text-[#F4F7FB]'
+                      selectedAudio === t.id ? 'bg-accent text-accent-fg font-bold' : 'bg-elevated text-ink'
                     }`}
                   >
                     {t.label}
@@ -404,8 +404,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           {/* Subtitle Tracks */}
           {subtitleTracks.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-[#F4F7FB] flex items-center gap-1.5 mb-2">
-                <ClosedCaptioning size={14} weight="regular" className="text-[#25DCC3]" />
+              <p className="text-xs font-semibold text-ink flex items-center gap-1.5 mb-2">
+                <ClosedCaptioning size={14} weight="regular" className="text-accent" />
                 Legendas
               </p>
               <div className="space-y-1 max-h-28 overflow-y-auto">
@@ -413,7 +413,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   type="button"
                   onClick={() => setSelectedSubtitle(-1)}
                   className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs cursor-pointer ${
-                    selectedSubtitle === -1 ? 'bg-[#25DCC3] text-[#080D16] font-bold' : 'bg-[#172235] text-[#F4F7FB]'
+                    selectedSubtitle === -1 ? 'bg-accent text-accent-fg font-bold' : 'bg-elevated text-ink'
                   }`}
                 >
                   Desativadas
@@ -424,7 +424,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     type="button"
                     onClick={() => setSelectedSubtitle(t.id)}
                     className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs cursor-pointer ${
-                      selectedSubtitle === t.id ? 'bg-[#25DCC3] text-[#080D16] font-bold' : 'bg-[#172235] text-[#F4F7FB]'
+                      selectedSubtitle === t.id ? 'bg-accent text-accent-fg font-bold' : 'bg-elevated text-ink'
                     }`}
                   >
                     {t.label}
@@ -438,15 +438,15 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
 
       {/* Slide-out Live Channel Switcher */}
       {showChannelDrawer && target.mediaType === 'live' && onSwitchChannel && (
-        <div className="absolute top-0 right-0 bottom-0 z-30 w-80 max-w-[88vw] bg-[#101827] border-l border-white/10 flex flex-col pt-safe pb-safe">
+        <div className="absolute top-0 right-0 bottom-0 z-30 w-80 max-w-[88vw] bg-surface border-l border-white/10 flex flex-col pt-safe pb-safe">
           <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
-            <span className="font-display text-sm font-bold text-[#F4F7FB]">
+            <span className="font-display text-sm font-bold text-ink">
               Guia Rápido ({liveChannels.length})
             </span>
             <button
               type="button"
               onClick={() => setShowChannelDrawer(false)}
-              className="p-2 rounded-[8px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+              className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
             >
               <X size={16} weight="bold" />
             </button>
@@ -460,13 +460,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   type="button"
                   onClick={() => onSwitchChannel(ch)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-left transition cursor-pointer ${
-                    active ? 'bg-[#172235] border-l-2 border-[#25DCC3] text-[#F4F7FB]' : 'hover:bg-white/5 text-[#8996A8]'
+                    active ? 'bg-elevated border-l-2 border-accent text-ink' : 'hover:bg-white/5 text-muted'
                   }`}
                 >
                   <span className="text-xs font-mono tabular-nums opacity-70 w-7">{ch.num}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[#F4F7FB] truncate">{ch.name}</p>
-                    <p className="text-[11px] text-[#8996A8] truncate">{ch.categoryName}</p>
+                    <p className="text-xs font-semibold text-ink truncate">{ch.name}</p>
+                    <p className="text-[11px] text-muted truncate">{ch.categoryName}</p>
                   </div>
                 </button>
               );

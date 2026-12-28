@@ -140,8 +140,8 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   };
 
   const content = (
-    <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-[#101827] border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl overflow-hidden">
-      <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-[#080D16]/60 shrink-0">
+    <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl overflow-hidden">
+      <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-canvas/60 shrink-0">
         <VistunoLogo
           size="md"
           subtitle={isWelcome ? 'Reprodutor multimídia independente' : 'Adicionar nova fonte de mídia'}
@@ -150,7 +150,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-[8px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+            className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
           >
             <X size={18} weight="bold" />
           </button>
@@ -158,7 +158,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
       </div>
 
       {/* 3 Mode Tabs */}
-      <div className="grid grid-cols-3 gap-2 p-4 bg-[#080D16]/40 border-b border-white/10 shrink-0">
+      <div className="grid grid-cols-3 gap-2 p-4 bg-canvas/40 border-b border-white/10 shrink-0">
         {[
           { id: 'xtream' as const, label: 'Xtream API', sub: 'URL + Usuário + Senha', icon: Key },
           { id: 'm3u' as const, label: 'M3U / M3U8', sub: 'URL ou Arquivo Local', icon: FileText },
@@ -176,13 +176,13 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               }}
               className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
                 active
-                  ? 'bg-[#172235] border-[#25DCC3] text-[#F4F7FB]'
-                  : 'bg-[#080D16]/50 border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
+                  ? 'bg-elevated border-accent text-ink'
+                  : 'bg-canvas/50 border-white/10 text-muted hover:text-ink'
               }`}
             >
-              <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-[#25DCC3]' : ''} />
+              <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
               <span>{item.label}</span>
-              <span className="hidden sm:inline text-[10px] font-normal text-[#8996A8]">{item.sub}</span>
+              <span className="hidden sm:inline text-[10px] font-normal text-muted">{item.sub}</span>
             </button>
           );
         })}
@@ -190,7 +190,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
       <div className="flex-1 overflow-y-auto p-6">
         {error && (
-          <div className="mb-4 p-3.5 rounded-[8px] bg-[#E5484D]/15 border border-[#E5484D]/40 text-[#F4F7FB] text-xs leading-relaxed">
+          <div className="mb-4 p-3.5 rounded-[8px] bg-live/15 border border-live/40 text-ink text-xs leading-relaxed">
             {error}
           </div>
         )}
@@ -198,20 +198,20 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
         {tab === 'xtream' && (
           <form onSubmit={handleSubmitXtream} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">Nome da lista</label>
+              <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
               <input
                 type="text"
                 value={xtName}
                 onChange={(e) => setXtName(e.target.value)}
                 placeholder="Ex.: Minha TV Sala"
-                className="w-full px-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB] placeholder-[#8996A8]"
+                className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">URL do Servidor</label>
+              <label className="block text-xs font-semibold text-muted mb-1.5">URL do Servidor</label>
               <div className="relative">
-                <HardDrives size={16} weight="regular" className="text-[#8996A8] absolute left-3.5 top-3" />
+                <HardDrives size={16} weight="regular" className="text-muted absolute left-3.5 top-3" />
                 <input
                   type="text"
                   inputMode="url"
@@ -220,7 +220,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                   value={xtUrl}
                   onChange={(e) => setXtUrl(e.target.value)}
                   placeholder="http://servidor.exemplo:8080"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB] placeholder-[#8996A8]"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
                   required
                 />
               </div>
@@ -228,7 +228,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">Usuário</label>
+                <label className="block text-xs font-semibold text-muted mb-1.5">Usuário</label>
                 <input
                   type="text"
                   autoCapitalize="none"
@@ -236,25 +236,25 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                   value={xtUser}
                   onChange={(e) => setXtUser(e.target.value)}
                   placeholder="Seu usuário"
-                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB] placeholder-[#8996A8]"
+                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">Senha</label>
+                <label className="block text-xs font-semibold text-muted mb-1.5">Senha</label>
                 <input
                   type="password"
                   value={xtPass}
                   onChange={(e) => setXtPass(e.target.value)}
                   placeholder="Sua senha"
-                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB] placeholder-[#8996A8]"
+                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
                   required
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-[#25DCC3] font-medium">
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-accent font-medium">
                 <CheckCircle size={15} weight="fill" className="shrink-0" />
                 <span>
                   {isNativeAndroidApp()
@@ -267,16 +267,16 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAdvanced((v) => !v)}
-                className="text-xs font-medium text-[#8996A8] hover:text-[#F4F7FB] cursor-pointer"
+                className="text-xs font-medium text-muted hover:text-ink cursor-pointer"
               >
                 {showAdvanced ? 'Ocultar avançado' : 'Avançado'}
               </button>
             </div>
 
             {showAdvanced && (
-              <div className="p-4 rounded-[8px] bg-[#080D16] border border-white/10 space-y-3">
+              <div className="p-4 rounded-[8px] bg-canvas border border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-[#8996A8]">Formato preferido (Ao Vivo)</span>
+                  <span className="text-xs text-muted">Formato preferido (Ao Vivo)</span>
                   <div className="flex gap-2">
                     {(['m3u8', 'ts'] as const).map((fmt) => (
                       <button
@@ -285,8 +285,8 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                         onClick={() => setXtFormat(fmt)}
                         className={`px-3 py-1 rounded-[6px] text-xs font-semibold border cursor-pointer ${
                           xtFormat === fmt
-                            ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                            : 'border-white/10 text-[#8996A8]'
+                            ? 'bg-accent text-accent-fg border-transparent font-bold'
+                            : 'border-white/10 text-muted'
                         }`}
                       >
                         .{fmt.toUpperCase()}
@@ -295,16 +295,16 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs text-[#8996A8] mb-1">CORS Proxy URL (opcional)</label>
+                  <label className="block text-xs text-muted mb-1">CORS Proxy URL (opcional)</label>
                   <input
                     type="text"
                     value={xtProxy}
                     onChange={(e) => setXtProxy(e.target.value)}
                     placeholder="https://seu-proxy.workers.dev/?url={url}"
-                    className="w-full px-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-xs text-[#F4F7FB]"
+                    className="w-full px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-xs text-ink"
                   />
-                  <p className="text-[11px] text-[#8996A8] mt-1.5 flex items-start gap-1.5">
-                    <Info size={14} weight="regular" className="shrink-0 mt-0.5 text-[#477CF5]" />
+                  <p className="text-[11px] text-muted mt-1.5 flex items-start gap-1.5">
+                    <Info size={14} weight="regular" className="shrink-0 mt-0.5 text-accent-alt" />
                     <span>Suas credenciais ficam salvas apenas no seu dispositivo.</span>
                   </p>
                 </div>
@@ -315,7 +315,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
                 {busy ? 'Conectando...' : 'Conectar e Carregar'}
@@ -327,20 +327,20 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
         {tab === 'm3u' && (
           <form onSubmit={handleSubmitM3u} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">Nome da lista</label>
+              <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
               <input
                 type="text"
                 value={m3uName}
                 onChange={(e) => setM3uName(e.target.value)}
                 placeholder="Ex.: Canais Abertos"
-                className="w-full px-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB]"
+                className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">URL da playlist (.m3u / .m3u8)</label>
+              <label className="block text-xs font-semibold text-muted mb-1.5">URL da playlist (.m3u / .m3u8)</label>
               <div className="relative">
-                <Globe size={16} weight="regular" className="text-[#8996A8] absolute left-3.5 top-3" />
+                <Globe size={16} weight="regular" className="text-muted absolute left-3.5 top-3" />
                 <input
                   type="text"
                   inputMode="url"
@@ -348,18 +348,18 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                   value={m3uUrl}
                   onChange={(e) => setM3uUrl(e.target.value)}
                   placeholder="https://exemplo.com/lista.m3u8"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB]"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-[#080D16] hover:border-[#25DCC3] cursor-pointer transition text-center">
-                <UploadSimple size={20} weight="regular" className="text-[#25DCC3] mb-1.5" />
-                <span className="text-xs font-semibold text-[#F4F7FB] truncate max-w-full">
+              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition text-center">
+                <UploadSimple size={20} weight="regular" className="text-accent mb-1.5" />
+                <span className="text-xs font-semibold text-ink truncate max-w-full">
                   {m3uFileName || 'Selecionar .M3U / .M3U8'}
                 </span>
-                <span className="text-[10px] text-[#8996A8] mt-0.5">Processado localmente (máx. 25 MB)</span>
+                <span className="text-[10px] text-muted mt-0.5">Processado localmente (máx. 25 MB)</span>
                 <input
                   type="file"
                   accept=".m3u,.m3u8,.txt"
@@ -371,12 +371,12 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 />
               </label>
 
-              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-[#080D16] hover:border-[#25DCC3] cursor-pointer transition text-center">
-                <FileText size={20} weight="regular" className="text-[#8996A8] mb-1.5" />
-                <span className="text-xs font-semibold text-[#F4F7FB] truncate max-w-full">
+              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition text-center">
+                <FileText size={20} weight="regular" className="text-muted mb-1.5" />
+                <span className="text-xs font-semibold text-ink truncate max-w-full">
                   {epgFileName || 'EPG XMLTV local (opcional)'}
                 </span>
-                <span className="text-[10px] text-[#8996A8] mt-0.5">Arquivo .xml de programação</span>
+                <span className="text-[10px] text-muted mt-0.5">Arquivo .xml de programação</span>
                 <input
                   type="file"
                   accept=".xml"
@@ -391,23 +391,23 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">URL do EPG XMLTV (opcional)</label>
+                <label className="block text-xs font-semibold text-muted mb-1.5">URL do EPG XMLTV (opcional)</label>
                 <input
                   type="text"
                   value={m3uEpgUrl}
                   onChange={(e) => setM3uEpgUrl(e.target.value)}
                   placeholder="https://exemplo.com/epg.xml"
-                  className="w-full px-3.5 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB]"
+                  className="w-full px-3.5 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#8996A8] mb-1.5">CORS Proxy (opcional)</label>
+                <label className="block text-xs font-semibold text-muted mb-1.5">CORS Proxy (opcional)</label>
                 <input
                   type="text"
                   value={m3uProxy}
                   onChange={(e) => setM3uProxy(e.target.value)}
                   placeholder="https://proxy.exemplo/?url={url}"
-                  className="w-full px-3.5 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB]"
+                  className="w-full px-3.5 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink"
                 />
               </div>
             </div>
@@ -416,7 +416,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
                 {busy ? 'Importando...' : 'Importar Lista'}
@@ -427,9 +427,9 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
         {tab === 'demo' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-[10px] bg-[#080D16] border border-white/10 space-y-2">
-              <p className="text-sm font-semibold text-[#F4F7FB]">Catálogo Público de Demonstração</p>
-              <p className="text-xs text-[#8996A8] leading-relaxed">
+            <div className="p-4 rounded-[10px] bg-canvas border border-white/10 space-y-2">
+              <p className="text-sm font-semibold text-ink">Catálogo Público de Demonstração</p>
+              <p className="text-xs text-muted leading-relaxed">
                 Explore toda a interface com streams abertos (Blender Foundation / Apple / Mux) sem precisar cadastrar uma lista.
               </p>
             </div>
@@ -438,7 +438,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               type="button"
               onClick={handleDemo}
               disabled={busy}
-              className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold disabled:opacity-60 cursor-pointer"
+              className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
             >
               {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
               Iniciar Demonstração
@@ -447,7 +447,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
         )}
       </div>
 
-      <div className="px-6 py-3 bg-[#080D16]/70 border-t border-white/10 text-[11px] text-[#8996A8] flex items-center justify-between gap-2 pb-safe sm:pb-3 shrink-0">
+      <div className="px-6 py-3 bg-canvas/70 border-t border-white/10 text-[11px] text-muted flex items-center justify-between gap-2 pb-safe sm:pb-3 shrink-0">
         <span>O VISTUNO é apenas um reprodutor e não fornece listas nem conteúdo.</span>
         <span>v1.0</span>
       </div>
@@ -456,7 +456,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   if (isWelcome) {
     return (
-      <div className="fixed inset-0 w-full h-full flex items-end sm:items-center justify-center sm:p-4 bg-[#080D16] overflow-y-auto">
+      <div className="fixed inset-0 w-full h-full flex items-end sm:items-center justify-center sm:p-4 bg-canvas overflow-y-auto">
         {content}
       </div>
     );

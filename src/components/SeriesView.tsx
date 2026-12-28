@@ -160,12 +160,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden bg-[#080D16]">
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-[#101827] border-r border-white/10 flex-col min-h-0">
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/10 flex-col min-h-0">
         <div className="px-4 py-4 border-b border-white/10">
-          <h1 className="font-display text-[15px] font-semibold text-[#F4F7FB]">Séries</h1>
-          <p className="text-[12px] text-[#8996A8] tabular-nums mt-0.5">{series.length} títulos</p>
+          <h1 className="font-display text-[15px] font-semibold text-ink">Séries</h1>
+          <p className="text-[12px] text-muted tabular-nums mt-0.5">{series.length} títulos</p>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           <button
@@ -176,8 +176,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             }}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
               selectedCat === '__all__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span>Todas as séries</span>
@@ -189,12 +189,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             onClick={() => setSelectedCat('__fav__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
               selectedCat === '__fav__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className="text-[#E5484D]" />
+              <Heart size={14} weight="fill" className="text-live" />
               Favoritos
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
@@ -214,12 +214,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] cursor-pointer transition ${
                   selectedCat === cat.id
-                    ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                    : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                    ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/5'
                 }`}
               >
                 <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className="text-[#E5484D] shrink-0" />}
+                  {locked && <LockSimple size={13} weight="fill" className="text-live shrink-0" />}
                   <span className="truncate">{cat.name}</span>
                 </span>
                 <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
@@ -232,12 +232,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       {/* MAIN SERIES WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE CATEGORIES (< md) — Clean single row, zero toolbar clutter */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
             className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             Todas
@@ -246,10 +246,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             type="button"
             onClick={() => setSelectedCat('__fav__')}
             className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
-            <Heart size={11} weight="fill" className="text-[#E5484D]" />
+            <Heart size={11} weight="fill" className="text-live" />
             Favoritos
           </button>
           {categories.map((cat) => (
@@ -258,7 +258,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
               className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
-                selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
+                selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
               }`}
             >
               {cat.name}
@@ -267,23 +267,23 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         </div>
 
         {/* DESKTOP / TV TOOLBAR (>= md only) */}
-        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-[#080D16] items-center justify-between gap-3">
+        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-canvas items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-[200px]">
             <div className="relative flex-1 max-w-xs">
-              <MagnifyingGlass size={16} weight="regular" className="text-[#8996A8] absolute left-3 top-2.5" />
+              <MagnifyingGlass size={16} weight="regular" className="text-muted absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar série..."
-                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-[13px] text-[#F4F7FB] placeholder-[#8996A8]"
+                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink placeholder-muted"
               />
             </div>
 
             <select
               value={prefs.defaultSort}
               onChange={(e) => onUpdatePrefs({ defaultSort: e.target.value as SeriesPreferences['defaultSort'] })}
-              className="px-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-[13px] text-[#F4F7FB] cursor-pointer shrink-0"
+              className="px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink cursor-pointer shrink-0"
               aria-label="Ordenar séries"
             >
               <option value="default">Ordem da lista</option>
@@ -294,13 +294,13 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center rounded-[8px] bg-[#101827] border border-white/10 p-0.5">
+            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
               <button
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
                 aria-label="Grade"
                 className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'grid' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 <SquaresFour size={16} weight="regular" />
@@ -310,7 +310,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 onClick={() => onUpdatePrefs({ viewMode: 'list' })}
                 aria-label="Lista"
                 className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'list' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                  prefs.viewMode === 'list' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 <ListBullets size={16} weight="regular" />
@@ -321,9 +321,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
         <div className="flex-1 overflow-y-auto px-3 md:px-7 py-3.5 md:py-5">
           {filteredSeries.length === 0 ? (
-            <div className="py-16 flex flex-col items-center justify-center text-[#8996A8] text-center">
+            <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
               <MonitorPlay size={36} weight="regular" className="mb-3 opacity-40" />
-              <p className="text-sm font-medium text-[#F4F7FB]">Nenhuma série encontrada</p>
+              <p className="text-sm font-medium text-ink">Nenhuma série encontrada</p>
             </div>
           ) : prefs.viewMode === 'list' ? (
             <div className="space-y-2 max-w-4xl">
@@ -338,26 +338,26 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     onClick={() => openSeries(item)}
-                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-left cursor-pointer"
+                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-left cursor-pointer"
                   >
-                    <div className="w-12 h-16 rounded-[6px] bg-[#172235] overflow-hidden shrink-0">
+                    <div className="w-12 h-16 rounded-[6px] bg-elevated overflow-hidden shrink-0">
                       {item.poster && !locked ? (
                         <img src={item.poster} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[#8996A8]">
+                        <div className="w-full h-full flex items-center justify-center text-muted">
                           {locked ? <LockSimple size={18} weight="fill" /> : <MonitorPlay size={18} weight="regular" />}
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-[#F4F7FB] truncate">{item.name}</p>
-                      <p className="text-[12px] text-[#8996A8] mt-0.5 tabular-nums truncate">
+                      <p className="text-[15px] font-semibold text-ink truncate">{item.name}</p>
+                      <p className="text-[12px] text-muted mt-0.5 tabular-nums truncate">
                         {item.year ? `${item.year} • ` : ''}
                         {item.genre || item.categoryName}
                       </p>
                     </div>
                     {item.rating && parseFloat(item.rating) > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F4F7FB] tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums shrink-0">
                         <Star size={12} weight="fill" className="text-amber-400" />
                         {parseFloat(item.rating).toFixed(1)}
                       </span>
@@ -381,7 +381,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     onClick={() => openSeries(item)}
                     className="text-left rounded-[10px] cursor-pointer flex flex-col"
                   >
-                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
                       {item.poster ? (
                         <img
                           src={item.poster}
@@ -390,27 +390,27 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                           className={`w-full h-full object-cover ${locked ? 'blur-lg opacity-35' : ''}`}
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-[#8996A8] bg-[#172235]">
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-muted bg-elevated">
                           <MonitorPlay size={26} weight="regular" className="opacity-50 mb-2" />
                           <span className="text-[12px] line-clamp-3">{item.name}</span>
                         </div>
                       )}
                       {locked && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-[#F4F7FB]">
-                          <LockSimple size={24} weight="fill" className="text-[#E5484D]" />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-ink">
+                          <LockSimple size={24} weight="fill" className="text-live" />
                           <span className="text-[11px] font-semibold">PIN</span>
                         </div>
                       )}
                       {!locked && item.rating && parseFloat(item.rating) > 0 && (
-                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
                           <Star size={9} weight="fill" className="text-amber-400" />
                           {parseFloat(item.rating).toFixed(1)}
                         </span>
                       )}
                     </div>
                     <div className="pt-1.5 sm:pt-2.5 px-0.5">
-                      <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">{item.name}</p>
-                      <p className="text-[10px] sm:text-[12px] text-[#8996A8] mt-0.5 truncate tabular-nums">
+                      <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug">{item.name}</p>
+                      <p className="text-[10px] sm:text-[12px] text-muted mt-0.5 truncate tabular-nums">
                         {item.year || item.categoryName}
                       </p>
                     </div>
@@ -425,7 +425,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleLimit((n) => n + 60)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
               >
                 Carregar mais séries ({filteredSeries.length - visibleLimit} restantes)
               </button>
@@ -442,9 +442,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-3xl max-h-[88vh] bg-[#080D16] border border-white/10 rounded-t-[16px] sm:rounded-[12px] overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
+            className="w-full sm:max-w-3xl max-h-[88vh] bg-canvas border border-white/10 rounded-t-[16px] sm:rounded-[12px] overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
           >
-            <div className="p-5 border-b border-white/10 bg-[#101827] flex items-start justify-between gap-3">
+            <div className="p-5 border-b border-white/10 bg-surface flex items-start justify-between gap-3">
               <div className="flex items-start gap-4 min-w-0">
                 {activeSeries.poster && (
                   <img
@@ -454,17 +454,17 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   />
                 )}
                 <div className="min-w-0">
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#F4F7FB] truncate">
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-ink truncate">
                     {activeSeries.name}
                   </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-[#8996A8] tabular-nums">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted tabular-nums">
                     {activeSeries.year && <span>{activeSeries.year}</span>}
                     {activeSeries.year && <span>•</span>}
                     <span>{activeSeries.genre || activeSeries.categoryName}</span>
                     {activeSeries.rating && parseFloat(activeSeries.rating) > 0 && (
                       <>
                         <span>•</span>
-                        <span className="inline-flex items-center gap-1 text-[#F4F7FB] font-semibold">
+                        <span className="inline-flex items-center gap-1 text-ink font-semibold">
                           <Star size={12} weight="fill" className="text-amber-400" />
                           {parseFloat(activeSeries.rating).toFixed(1)}
                         </span>
@@ -474,7 +474,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   {activeSeries.plot && (
                     <div className="mt-2.5">
                       <p
-                        className={`text-[13px] text-[#cbd5e1] leading-relaxed ${
+                        className={`text-[13px] text-ink/85 leading-relaxed ${
                           expandSeriesPlot ? '' : 'line-clamp-3'
                         }`}
                       >
@@ -484,7 +484,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setExpandSeriesPlot((v) => !v)}
-                          className="mt-1 text-[12px] font-semibold text-[#25DCC3] hover:underline cursor-pointer"
+                          className="mt-1 text-[12px] font-semibold text-accent hover:underline cursor-pointer"
                         >
                           {expandSeriesPlot ? 'Ver menos' : 'Ler sinopse completa'}
                         </button>
@@ -498,18 +498,18 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleFavorite(activeSeries.id)}
-                  className="p-2 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] cursor-pointer"
+                  className="p-2 rounded-[8px] bg-elevated border border-white/10 text-ink cursor-pointer"
                 >
                   <Heart
                     size={16}
                     weight={favorites.has(activeSeries.id) ? 'fill' : 'regular'}
-                    className={favorites.has(activeSeries.id) ? 'text-[#E5484D]' : ''}
+                    className={favorites.has(activeSeries.id) ? 'text-live' : ''}
                   />
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveSeries(null)}
-                  className="p-2 rounded-[8px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+                  className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
                 >
                   <X size={18} weight="bold" />
                 </button>
@@ -517,7 +517,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             </div>
 
             {seasonNumbers.length > 0 && (
-              <div className="px-5 py-3 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar bg-[#101827]/60">
+              <div className="px-5 py-3 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar bg-surface/60">
                 {seasonNumbers.map((sn) => (
                   <button
                     key={sn}
@@ -525,8 +525,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     onClick={() => setSelectedSeason(sn)}
                     className={`px-3.5 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer tabular-nums transition ${
                       selectedSeason === sn
-                        ? 'bg-[#25DCC3] text-[#080D16] font-bold'
-                        : 'bg-[#172235] text-[#8996A8] hover:text-[#F4F7FB]'
+                        ? 'bg-accent text-accent-fg font-bold'
+                        : 'bg-elevated text-muted hover:text-ink'
                     }`}
                   >
                     Temporada {sn}
@@ -537,12 +537,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
             <div className="flex-1 overflow-y-auto p-5 space-y-2">
               {loadingEpisodes ? (
-                <div className="py-12 flex flex-col items-center justify-center text-[#8996A8] text-xs gap-2">
-                  <CircleNotch size={24} weight="bold" className="animate-spin text-[#25DCC3]" />
+                <div className="py-12 flex flex-col items-center justify-center text-muted text-xs gap-2">
+                  <CircleNotch size={24} weight="bold" className="animate-spin text-accent" />
                   <span>Carregando episódios...</span>
                 </div>
               ) : (seasonsMap[selectedSeason] || []).length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#8996A8]">
+                <div className="py-10 text-center text-xs text-muted">
                   Nenhum episódio disponível para esta temporada.
                 </div>
               ) : (
@@ -553,7 +553,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   return (
                     <div
                       key={ep.id}
-                      className="w-full rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 hover:border-[#25DCC3]/70 transition overflow-hidden"
+                      className="w-full rounded-[10px] bg-surface hover:bg-elevated border border-white/10 hover:border-accent/70 transition overflow-hidden"
                     >
                       <div className="flex items-start gap-3.5 p-3.5 sm:p-4">
                         <button
@@ -562,7 +562,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                             onPlayEpisode(activeSeries, ep);
                             setActiveSeries(null);
                           }}
-                          className="relative w-24 sm:w-32 aspect-video rounded-[8px] bg-[#172235] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center group cursor-pointer"
+                          className="relative w-24 sm:w-32 aspect-video rounded-[8px] bg-elevated border border-white/10 overflow-hidden shrink-0 flex items-center justify-center group cursor-pointer"
                           aria-label={`Assistir T${ep.season}:E${ep.episodeNum}`}
                         >
                           {ep.thumbnail ? (
@@ -573,7 +573,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                               className="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition"
                             />
                           ) : null}
-                          <span className="absolute w-9 h-9 rounded-full bg-[#25DCC3] text-[#080D16] flex items-center justify-center shadow-lg">
+                          <span className="absolute w-9 h-9 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg">
                             <Play size={15} weight="fill" className="ml-0.5" />
                           </span>
                         </button>
@@ -589,16 +589,16 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                               className="text-left min-w-0 flex-1 cursor-pointer group"
                             >
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-1.5 py-0.5 rounded-[5px] bg-[#172235] border border-white/10 text-[11px] font-semibold text-[#25DCC3] tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-[5px] bg-elevated border border-white/10 text-[11px] font-semibold text-accent tabular-nums">
                                   T{ep.season}:E{String(ep.episodeNum).padStart(2, '0')}
                                 </span>
-                                <span className="text-[14px] sm:text-[15px] font-semibold text-[#F4F7FB] group-hover:text-[#25DCC3] transition">
+                                <span className="text-[14px] sm:text-[15px] font-semibold text-ink group-hover:text-accent transition">
                                   {cleanEpTitle}
                                 </span>
                               </div>
                             </button>
                             {ep.duration && (
-                              <span className="text-xs font-mono tabular-nums text-[#8996A8] shrink-0 pt-0.5">
+                              <span className="text-xs font-mono tabular-nums text-muted shrink-0 pt-0.5">
                                 {ep.duration}
                               </span>
                             )}
@@ -607,7 +607,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                           {ep.plot && (
                             <div className="mt-1.5">
                               <p
-                                className={`text-[13px] text-[#9aa7b8] leading-relaxed ${
+                                className={`text-[13px] text-muted leading-relaxed ${
                                   isExpanded ? '' : 'line-clamp-3'
                                 }`}
                               >
@@ -620,7 +620,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                                     e.stopPropagation();
                                     setExpandedEpisodeIds((prev) => ({ ...prev, [ep.id]: !prev[ep.id] }));
                                   }}
-                                  className="mt-1 text-[11px] font-semibold text-[#25DCC3] hover:underline cursor-pointer"
+                                  className="mt-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
                                 >
                                   {isExpanded ? 'Recolher resumo' : 'Ver resumo completo'}
                                 </button>

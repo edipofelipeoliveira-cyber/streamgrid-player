@@ -5,6 +5,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   SKELETON_THEMES,
   type AccentId,
+  type CustomThemePalette,
   type HomeSectionId,
   type MetadataSettings,
   type ParentalConfig,
@@ -28,6 +29,7 @@ const KEYS = {
   userPreferences: 'vistuno_user_prefs_v1',
   parentalConfig: 'vistuno_parental_config_v1',
   metadataSettings: 'vistuno_metadata_settings_v1',
+  customPalette: 'vistuno_custom_palette_v1',
 };
 
 const DB_NAME = 'streamgrid_idb_v1';
@@ -121,6 +123,25 @@ export function loadAccent(): AccentId {
 
 export function saveAccent(accent: AccentId): void {
   localStorage.setItem(KEYS.accent, accent);
+}
+
+export function loadCustomPalette(): Partial<CustomThemePalette> | null {
+  try {
+    const raw = localStorage.getItem(KEYS.customPalette);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CustomThemePalette>;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomPalette(palette: Partial<CustomThemePalette> | null): void {
+  if (!palette || Object.keys(palette).length === 0) {
+    localStorage.removeItem(KEYS.customPalette);
+    return;
+  }
+  localStorage.setItem(KEYS.customPalette, JSON.stringify(palette));
 }
 
 export function loadFavorites(): string[] {

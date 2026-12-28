@@ -27,18 +27,18 @@ export const Top10Rank: React.FC<Top10RankProps> = ({ rank }) => {
       } h-[90px] sm:h-[112px] shrink-0 select-none overflow-visible`}
     >
       <defs>
-        {/* 100% opaque Midnight Navy fill so zero internal glyph seams ever show through */}
+        {/* 100% opaque theme-matched fill so zero internal glyph seams ever show through */}
         <linearGradient id={`${uid}-fill`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#162238" />
-          <stop offset="55%" stopColor="#0E1728" />
-          <stop offset="100%" stopColor="#080D16" />
+          <stop offset="0%" stopColor="var(--bg-elevated)" />
+          <stop offset="55%" stopColor="var(--bg-surface)" />
+          <stop offset="100%" stopColor="var(--bg-canvas)" />
         </linearGradient>
 
-        {/* Crisp metallic rim stroke (subtle Electric Turquoise accent on #1, clean silver-slate on #2-#10) */}
+        {/* Crisp metallic rim stroke (uses active theme accent on #1, clean slate on #2-#10) */}
         <linearGradient id={`${uid}-stroke`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={isFirst ? '#25DCC3' : '#DCE4F0'} stopOpacity={isFirst ? '0.95' : '0.78'} />
-          <stop offset="55%" stopColor={isFirst ? '#477CF5' : '#8996A8'} stopOpacity={isFirst ? '0.8' : '0.52'} />
-          <stop offset="100%" stopColor={isFirst ? '#25DCC3' : '#52627A'} stopOpacity="0.38" />
+          <stop offset="0%" stopColor={isFirst ? 'var(--accent-primary)' : 'var(--text-primary)'} stopOpacity={isFirst ? '0.95' : '0.78'} />
+          <stop offset="55%" stopColor={isFirst ? 'var(--accent-secondary)' : 'var(--text-secondary)'} stopOpacity={isFirst ? '0.8' : '0.52'} />
+          <stop offset="100%" stopColor={isFirst ? 'var(--accent-primary)' : 'var(--text-secondary)'} stopOpacity="0.35" />
         </linearGradient>
 
         <filter id={`${uid}-shadow`} x="-20%" y="-15%" width="145%" height="145%">

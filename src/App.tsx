@@ -22,6 +22,7 @@ import {
 import {
   SKELETON_THEMES,
   type AccentId,
+  type CustomThemePalette,
   type GroupedLiveVariant,
   type GroupedVod,
   type LiveChannel,
@@ -45,6 +46,7 @@ import {
   loadAccent,
   loadActivePlaylistId,
   loadCatalogCache,
+  loadCustomPalette,
   loadFavorites,
   loadGroupDuplicates,
   loadHistory,
@@ -58,6 +60,7 @@ import {
   saveAccent,
   saveActivePlaylistId,
   saveCatalogCache,
+  saveCustomPalette,
   saveFavorites,
   saveGroupDuplicates,
   saveHistory,
@@ -73,6 +76,7 @@ import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
+import { applyThemeToDocument } from './utils/themeEngine';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { PlaylistModal } from './components/PlaylistModal';
@@ -143,6 +147,7 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
 
   const [accent, setAccent] = useState<AccentId>(() => loadAccent());
+  const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() => loadCustomPalette());
   const [groupDuplicates, setGroupDuplicates] = useState<boolean>(() => loadGroupDuplicates());
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
   const [history, setHistory] = useState<WatchHistoryEntry[]>(() => loadHistory());
@@ -321,9 +326,10 @@ export default function App() {
 
   useEffect(() => {
     const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'vistuno';
-    document.documentElement.setAttribute('data-theme', validTheme);
+    applyThemeToDocument(validTheme, customPalette);
     saveAccent(validTheme);
-  }, [accent]);
+    saveCustomPalette(customPalette);
+  }, [accent, customPalette]);
 
   // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
@@ -860,7 +866,7 @@ export default function App() {
   // ISOLATED KIDS LOCKED MODE
   if (kidsLocked && catalog) {
     return (
-      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#080D16]">
+      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-canvas">
         <KidsView
           liveCategories={catalog.liveCategories}
           vodCategories={catalog.vodCategories}
@@ -893,7 +899,7 @@ export default function App() {
         )}
 
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[8px] bg-[#101827] border border-white/10 text-xs font-semibold text-[#F4F7FB] shadow-2xl">
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/10 text-xs font-semibold text-ink shadow-2xl">
             {toast}
           </div>
         )}
@@ -902,9 +908,9 @@ export default function App() {
   }
 
   return (
-    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row bg-[#080D16] text-[#F4F7FB]">
+    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row bg-canvas text-ink">
       {/* MOBILE TOP BAR (< md) — Ultra-clean, compact, zero clutter */}
-      <header className="md:hidden shrink-0 pt-safe bg-[#101827] border-b border-white/10 z-30">
+      <header className="md:hidden shrink-0 pt-safe bg-surface border-b border-white/10 z-30">
         <div className="h-12 px-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             {canGoBack ? (
@@ -912,7 +918,7 @@ export default function App() {
                 type="button"
                 onClick={handleGoBack}
                 aria-label="Voltar"
-                className="w-8 h-8 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-[8px] bg-elevated border border-white/10 text-ink flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <ArrowLeft size={16} weight="bold" />
               </button>
@@ -922,7 +928,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Abrir menu"
-              className="w-8 h-8 rounded-[8px] text-[#F4F7FB] hover:bg-white/5 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-[8px] text-ink hover:bg-white/5 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <List size={20} weight="bold" />
             </button>
@@ -931,7 +937,7 @@ export default function App() {
               {nav === 'home' ? (
                 <VistunoLogo size="sm" />
               ) : (
-                <p className="font-display text-[14px] font-bold text-[#F4F7FB] truncate">{ALL_NAV_LABELS[nav]}</p>
+                <p className="font-display text-[14px] font-bold text-ink truncate">{ALL_NAV_LABELS[nav]}</p>
               )}
             </div>
           </div>
@@ -941,7 +947,7 @@ export default function App() {
             onClick={() => navigateTo('search')}
             aria-label="Buscar"
             className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
-              nav === 'search' ? 'bg-[#25DCC3] text-[#080D16]' : 'text-[#F4F7FB] hover:bg-white/5'
+              nav === 'search' ? 'bg-accent text-accent-fg' : 'text-ink hover:bg-white/5'
             }`}
           >
             <MagnifyingGlass size={19} weight="regular" />
@@ -950,7 +956,7 @@ export default function App() {
       </header>
 
       {/* DESKTOP / SMART TV COLLAPSED NARROW RAIL (76px–80px) — Exact DESIGN.md & Reference Mockup */}
-      <aside className="hidden md:flex w-[80px] shrink-0 bg-[#101827] border-r border-white/10 flex-col items-center justify-between py-6 z-20 select-none">
+      <aside className="hidden md:flex w-[80px] shrink-0 bg-surface border-r border-white/10 flex-col items-center justify-between py-6 z-20 select-none">
         {/* Top: Isolated V Symbol only */}
         <button
           type="button"
@@ -969,7 +975,7 @@ export default function App() {
             return (
               <div key={item.id} className="relative w-full flex items-center justify-center">
                 {active && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-[#25DCC3]" />
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-accent" />
                 )}
                 <button
                   type="button"
@@ -978,8 +984,8 @@ export default function App() {
                   aria-label={item.label}
                   className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
                     active
-                      ? 'bg-[#172235] text-[#F4F7FB]'
-                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
+                      ? 'bg-elevated text-ink'
+                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
                   }`}
                 >
                   <Icon size={22} weight={active ? 'fill' : 'regular'} />
@@ -1006,8 +1012,8 @@ export default function App() {
               aria-label="Status do Controle Parental"
               className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
                 parentalUnlocked
-                  ? 'text-[#25DCC3] bg-[#172235]'
-                  : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
+                  ? 'text-accent bg-elevated'
+                  : 'text-muted hover:text-ink hover:bg-white/[0.05]'
               }`}
             >
               {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
@@ -1019,14 +1025,14 @@ export default function App() {
             onClick={() => setShowAddModal(true)}
             title={`${profileName} • Adicionar playlist`}
             aria-label="Perfil e playlists"
-            className="w-11 h-11 rounded-[10px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+            className="w-11 h-11 rounded-[10px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
           >
             <UserCircle size={22} weight="regular" />
           </button>
 
           <div className="relative w-full flex items-center justify-center">
             {nav === 'settings' && (
-              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-[#25DCC3]" />
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-accent" />
             )}
             <button
               type="button"
@@ -1035,8 +1041,8 @@ export default function App() {
               aria-label="Configurações"
               className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
                 nav === 'settings'
-                  ? 'bg-[#172235] text-[#F4F7FB]'
-                  : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
+                  ? 'bg-elevated text-ink'
+                  : 'text-muted hover:text-ink hover:bg-white/[0.05]'
               }`}
             >
               <Gear size={22} weight={nav === 'settings' ? 'fill' : 'regular'} />
@@ -1046,11 +1052,11 @@ export default function App() {
       </aside>
 
       {/* MAIN CONTENT VIEWPORT */}
-      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-[#080D16]">
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-canvas">
         {loadingCatalog && !catalog ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-[#8996A8] gap-3 p-6">
-            <CircleNotch size={32} weight="bold" className="animate-spin text-[#25DCC3]" />
-            <p className="text-sm font-medium text-[#F4F7FB]">Carregando catálogo VISTUNO...</p>
+          <div className="flex-1 flex flex-col items-center justify-center text-muted gap-3 p-6">
+            <CircleNotch size={32} weight="bold" className="animate-spin text-accent" />
+            <p className="text-sm font-medium text-ink">Carregando catálogo VISTUNO...</p>
           </div>
         ) : nav === 'home' && catalog && filteredCatalog ? (
           <HomeView
@@ -1251,6 +1257,7 @@ export default function App() {
             activePlaylistId={activePlaylist?.id || null}
             syncingId={syncingId}
             accent={accent}
+            customPalette={customPalette}
             groupDuplicates={groupDuplicates}
             profileName={profileName}
             hasParentalPin={Boolean(parentalPin)}
@@ -1277,7 +1284,17 @@ export default function App() {
             }}
             onChangeProfileName={handleSaveProfileName}
             onOpenKidsMode={() => navigateTo('kids')}
-            onChangeAccent={setAccent}
+            onChangeAccent={(nextTheme) => {
+              setAccent(nextTheme);
+              setCustomPalette(null);
+            }}
+            onUpdateCustomPalette={(patch) => {
+              setCustomPalette((prev) => ({ ...(prev || {}), ...patch }));
+            }}
+            onResetCustomPalette={() => {
+              setCustomPalette(null);
+              showToast('Cores restauradas para o padrão do tema.');
+            }}
             onToggleGroupDuplicates={() => {
               setGroupDuplicates((v) => {
                 saveGroupDuplicates(!v);
@@ -1305,7 +1322,7 @@ export default function App() {
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] h-full bg-[#101827] border-r border-white/10 flex flex-col justify-between pt-safe pb-safe shadow-2xl"
+            className="w-72 max-w-[82vw] h-full bg-surface border-r border-white/10 flex flex-col justify-between pt-safe pb-safe shadow-2xl"
           >
             <div className="flex flex-col min-h-0 flex-1">
               <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
@@ -1314,7 +1331,7 @@ export default function App() {
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="Fechar menu"
-                  className="w-9 h-9 rounded-[8px] bg-[#172235] text-[#F4F7FB] flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-[8px] bg-elevated text-ink flex items-center justify-center cursor-pointer"
                 >
                   <X size={18} weight="bold" />
                 </button>
@@ -1332,8 +1349,8 @@ export default function App() {
                         onClick={() => navigateTo(item.id)}
                         className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-sm font-semibold transition cursor-pointer ${
                           active
-                            ? 'bg-[#172235] text-[#F4F7FB] border-l-2 border-[#25DCC3]'
-                            : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                            ? 'bg-elevated text-ink border-l-2 border-accent'
+                            : 'text-muted hover:text-ink hover:bg-white/5'
                         }`}
                       >
                         <Icon size={20} weight={active ? 'fill' : 'regular'} className="shrink-0" />
@@ -1352,7 +1369,7 @@ export default function App() {
                   setMobileDrawerOpen(false);
                   setShowAddModal(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
               >
                 <Plus size={17} weight="bold" />
                 <span>Nova Lista</span>
@@ -1363,7 +1380,7 @@ export default function App() {
       )}
 
       {/* MOBILE BOTTOM NAVIGATION (< md) */}
-      <nav className="md:hidden shrink-0 bg-[#101827] border-t border-white/10 pb-safe z-30">
+      <nav className="md:hidden shrink-0 bg-surface border-t border-white/10 pb-safe z-30">
         <div className="grid grid-cols-5 px-1.5 pt-1.5 pb-1">
           {MOBILE_BOTTOM_NAV.map((id) => {
             const item = RAIL_PRIMARY_ITEMS.find((n) => n.id === id)!;
@@ -1375,11 +1392,11 @@ export default function App() {
                 type="button"
                 onClick={() => navigateTo(id)}
                 className={`flex flex-col items-center justify-center gap-1 py-1 rounded-[8px] transition cursor-pointer ${
-                  active ? 'text-[#25DCC3]' : 'text-[#8996A8]'
+                  active ? 'text-accent' : 'text-muted'
                 }`}
               >
                 <Icon size={21} weight={active ? 'fill' : 'regular'} />
-                <span className={`text-[10px] leading-none ${active ? 'font-bold text-[#F4F7FB]' : 'font-medium'}`}>
+                <span className={`text-[10px] leading-none ${active ? 'font-bold text-ink' : 'font-medium'}`}>
                   {item.shortLabel}
                 </span>
               </button>
@@ -1428,7 +1445,7 @@ export default function App() {
 
       {/* Clean Toast */}
       {toast && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 z-50 px-4 py-2.5 rounded-[8px] bg-[#101827] border border-white/15 text-xs font-semibold text-[#F4F7FB] shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/15 text-xs font-semibold text-ink shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
           {toast}
         </div>
       )}

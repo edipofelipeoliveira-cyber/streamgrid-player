@@ -144,12 +144,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden bg-[#080D16]">
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-[#101827] border-r border-white/10 flex-col min-h-0">
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/10 flex-col min-h-0">
         <div className="px-4 py-4 border-b border-white/10">
-          <h1 className="font-display text-[15px] font-semibold text-[#F4F7FB]">Filmes</h1>
-          <p className="text-[12px] text-[#8996A8] tabular-nums mt-0.5">{movies.length} itens na lista</p>
+          <h1 className="font-display text-[15px] font-semibold text-ink">Filmes</h1>
+          <p className="text-[12px] text-muted tabular-nums mt-0.5">{movies.length} itens na lista</p>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           <button
@@ -160,8 +160,8 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
             }}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
               selectedCat === '__all__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span>Todos os filmes</span>
@@ -173,12 +173,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
             onClick={() => setSelectedCat('__fav__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
               selectedCat === '__fav__'
-                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className="text-[#E5484D]" />
+              <Heart size={14} weight="fill" className="text-live" />
               Favoritos
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
@@ -198,12 +198,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] cursor-pointer transition ${
                   selectedCat === cat.id
-                    ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
-                    : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
+                    ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/5'
                 }`}
               >
                 <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className="text-[#E5484D] shrink-0" />}
+                  {locked && <LockSimple size={13} weight="fill" className="text-live shrink-0" />}
                   <span className="truncate">{cat.name}</span>
                 </span>
                 <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
@@ -216,12 +216,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
       {/* MAIN CONTENT */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE CATEGORY TABS (< md) — Clean single row, zero redundant search/filter clutter */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
             className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             Todos
@@ -230,10 +230,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
             type="button"
             onClick={() => setSelectedCat('__fav__')}
             className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+              selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
-            <Heart size={11} weight="fill" className="text-[#E5484D]" />
+            <Heart size={11} weight="fill" className="text-live" />
             Favoritos
           </button>
           {categories.map((cat) => {
@@ -247,7 +247,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                 type="button"
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
                 className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
-                  selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
+                  selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
                 }`}
               >
                 {locked && <LockSimple size={11} weight="fill" />}
@@ -258,23 +258,23 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         </div>
 
         {/* DESKTOP / TV TOOLBAR (>= md only — mobile stays ultra-clean!) */}
-        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-[#080D16] items-center justify-between gap-3">
+        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-canvas items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-[200px]">
             <div className="relative flex-1 max-w-xs">
-              <MagnifyingGlass size={16} weight="regular" className="text-[#8996A8] absolute left-3 top-2.5" />
+              <MagnifyingGlass size={16} weight="regular" className="text-muted absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar filme..."
-                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-[13px] text-[#F4F7FB] placeholder-[#8996A8]"
+                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink placeholder-muted"
               />
             </div>
 
             <select
               value={prefs.defaultSort}
               onChange={(e) => onUpdatePrefs({ defaultSort: e.target.value as MoviesPreferences['defaultSort'] })}
-              className="px-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-[13px] text-[#F4F7FB] cursor-pointer shrink-0"
+              className="px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink cursor-pointer shrink-0"
               aria-label="Ordenar filmes"
             >
               <option value="default">Ordem da lista</option>
@@ -291,25 +291,25 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               onClick={onToggleGroupDuplicates}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium border transition cursor-pointer ${
                 groupDuplicates
-                  ? 'bg-[#172235] border-[#25DCC3] text-[#F4F7FB]'
-                  : 'bg-[#101827] border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
+                  ? 'bg-elevated border-accent text-ink'
+                  : 'bg-surface border-white/10 text-muted hover:text-ink'
               }`}
               title="Agrupa versões [4K], [FHD] e [L] do mesmo filme"
             >
               <Stack size={15} weight="regular" />
               <span>Agrupar versões</span>
               {groupDuplicates && savedCardsCount > 0 && (
-                <span className="text-[11px] text-[#25DCC3] tabular-nums">-{savedCardsCount}</span>
+                <span className="text-[11px] text-accent tabular-nums">-{savedCardsCount}</span>
               )}
             </button>
 
-            <div className="flex items-center rounded-[8px] bg-[#101827] border border-white/10 p-0.5">
+            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
               <button
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
                 aria-label="Visualização em grade"
                 className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'grid' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 <SquaresFour size={16} weight="regular" />
@@ -319,7 +319,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                 onClick={() => onUpdatePrefs({ viewMode: 'list' })}
                 aria-label="Visualização em lista"
                 className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'list' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                  prefs.viewMode === 'list' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
                 }`}
               >
                 <ListBullets size={16} weight="regular" />
@@ -331,9 +331,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         {/* SCROLLABLE CATALOG */}
         <div className="flex-1 overflow-y-auto px-3 md:px-7 py-3.5 md:py-5">
           {groupedMovies.length === 0 ? (
-            <div className="py-16 flex flex-col items-center justify-center text-[#8996A8] text-center">
+            <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
               <FilmSlate size={36} weight="regular" className="mb-3 opacity-40" />
-              <p className="text-sm font-medium text-[#F4F7FB]">Nenhum filme disponível nesta seleção</p>
+              <p className="text-sm font-medium text-ink">Nenhum filme disponível nesta seleção</p>
               <p className="text-xs mt-1">Tente outra categoria ou limpe o campo de busca.</p>
             </div>
           ) : prefs.viewMode === 'list' ? (
@@ -350,32 +350,32 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     onClick={() => openDetail(g)}
-                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-left cursor-pointer"
+                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-left cursor-pointer"
                   >
-                    <div className="w-12 h-16 rounded-[6px] bg-[#172235] overflow-hidden shrink-0">
+                    <div className="w-12 h-16 rounded-[6px] bg-elevated overflow-hidden shrink-0">
                       {g.poster && !locked ? (
                         <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[#8996A8]">
+                        <div className="w-full h-full flex items-center justify-center text-muted">
                           {locked ? <LockSimple size={18} weight="fill" /> : <FilmSlate size={18} weight="regular" />}
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-[#F4F7FB] truncate">{g.cleanTitle}</p>
-                      <p className="text-[12px] text-[#8996A8] mt-0.5 tabular-nums truncate">
+                      <p className="text-[15px] font-semibold text-ink truncate">{g.cleanTitle}</p>
+                      <p className="text-[12px] text-muted mt-0.5 tabular-nums truncate">
                         {g.year ? `${g.year} • ` : ''}
                         {g.categoryName}
                         {g.variants.length > 1 ? ` • ${g.variants.length} versões` : ''}
                       </p>
                     </div>
                     {g.rating && parseFloat(g.rating) > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F4F7FB] tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums shrink-0">
                         <Star size={12} weight="fill" className="text-amber-400" />
                         {parseFloat(g.rating).toFixed(1)}
                       </span>
                     )}
-                    <span className="w-9 h-9 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-[8px] bg-elevated text-accent flex items-center justify-center shrink-0">
                       {locked ? <LockSimple size={16} weight="fill" /> : <Play size={16} weight="fill" />}
                     </span>
                   </button>
@@ -398,7 +398,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     onClick={() => openDetail(g)}
                     className="text-left rounded-[10px] cursor-pointer flex flex-col"
                   >
-                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
                       {g.poster ? (
                         <img
                           src={g.poster}
@@ -410,27 +410,27 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                           }}
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-[#8996A8] bg-[#172235]">
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-muted bg-elevated">
                           <FilmSlate size={26} weight="regular" className="opacity-50 mb-2" />
                           <span className="text-[12px] line-clamp-3">{g.cleanTitle}</span>
                         </div>
                       )}
 
                       {locked && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-[#F4F7FB]">
-                          <LockSimple size={24} weight="fill" className="text-[#E5484D]" />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-ink">
+                          <LockSimple size={24} weight="fill" className="text-live" />
                           <span className="text-[11px] font-semibold">PIN</span>
                         </div>
                       )}
 
                       {!locked && g.variants.length > 1 && (
-                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[10px] font-semibold text-[#25DCC3] tabular-nums">
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-[10px] font-semibold text-accent tabular-nums">
                           {g.variants.length}x
                         </span>
                       )}
 
                       {!locked && g.rating && parseFloat(g.rating) > 0 && (
-                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
                           <Star size={9} weight="fill" className="text-amber-400" />
                           {parseFloat(g.rating).toFixed(1)}
                         </span>
@@ -438,10 +438,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     </div>
 
                     <div className="pt-1.5 sm:pt-2.5 px-0.5">
-                      <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">
+                      <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug">
                         {g.cleanTitle}
                       </p>
-                      <p className="text-[10px] sm:text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">
+                      <p className="text-[10px] sm:text-[12px] text-muted truncate mt-0.5 tabular-nums">
                         {g.year ? `${g.year}` : g.categoryName}
                         {g.variants.length > 1 ? ` • ${g.variants.length}v` : ''}
                       </p>
@@ -457,7 +457,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleLimit((n) => n + 60)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
               >
                 Carregar mais filmes ({groupedMovies.length - visibleLimit} restantes)
               </button>
@@ -474,9 +474,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-[#101827] border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
+            className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
           >
-            <div className="sm:w-56 bg-[#0b1220] shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
+            <div className="sm:w-56 bg-canvas shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
               {detailItem.poster ? (
                 <>
                   {/* Blurred atmospheric backdrop on mobile so full 2:3 poster fits 100% uncropped */}
@@ -486,7 +486,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     aria-hidden="true"
                     className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-110 pointer-events-none"
                   />
-                  <div className="sm:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-[#101827] pointer-events-none" />
+                  <div className="sm:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-surface pointer-events-none" />
                   <img
                     src={detailItem.poster}
                     alt={detailItem.cleanTitle}
@@ -494,7 +494,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                   />
                 </>
               ) : (
-                <div className="w-full h-44 sm:h-full flex items-center justify-center text-[#8996A8]">
+                <div className="w-full h-44 sm:h-full flex items-center justify-center text-muted">
                   <FilmSlate size={42} weight="regular" />
                 </div>
               )}
@@ -511,17 +511,17 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-[#F4F7FB] leading-tight">
+                    <h2 className="font-display text-lg sm:text-xl font-bold text-ink leading-tight">
                       {detailItem.cleanTitle}
                     </h2>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-[#8996A8] tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted tabular-nums">
                       {detailItem.year && <span>{detailItem.year}</span>}
                       {detailItem.year && <span>•</span>}
                       <span>{detailItem.categoryName}</span>
                       {detailItem.rating && parseFloat(detailItem.rating) > 0 && (
                         <>
                           <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-[#F4F7FB] font-semibold">
+                          <span className="inline-flex items-center gap-1 text-ink font-semibold">
                             <Star size={13} weight="fill" className="text-amber-400" />
                             {parseFloat(detailItem.rating).toFixed(1)}
                           </span>
@@ -532,18 +532,18 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setDetailItem(null)}
-                    className="hidden sm:block p-1.5 rounded-[8px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+                    className="hidden sm:block p-1.5 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
                   >
                     <X size={18} weight="bold" />
                   </button>
                 </div>
 
                 {detailItem.plot && (
-                  <p className="mt-3.5 text-[14px] text-[#cbd5e1] leading-relaxed">{detailItem.plot}</p>
+                  <p className="mt-3.5 text-[14px] text-ink/85 leading-relaxed">{detailItem.plot}</p>
                 )}
 
                 <div className="mt-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8996A8] mb-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted mb-2">
                     {detailItem.variants.length > 1
                       ? `Escolha a versão (${detailItem.variants.length} disponíveis)`
                       : 'Versão disponível'}
@@ -556,8 +556,8 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                         onClick={() => setSelectedVariantIdx(idx)}
                         className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
                           selectedVariantIdx === idx
-                            ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                            : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                            ? 'bg-accent text-accent-fg border-transparent font-bold'
+                            : 'bg-elevated border-white/10 text-ink'
                         }`}
                       >
                         {v.label}
@@ -575,7 +575,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     onPlayMovie(chosen.item, chosen.label);
                     setDetailItem(null);
                   }}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold cursor-pointer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
                 >
                   <Play size={16} weight="fill" />
                   Assistir
@@ -587,7 +587,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     const chosen = detailItem.variants[selectedVariantIdx] || detailItem.variants[0];
                     onToggleFavorite(chosen.item.id);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
                 >
                   <Heart
                     size={16}
@@ -598,7 +598,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     }
                     className={
                       favorites.has((detailItem.variants[selectedVariantIdx] || detailItem.variants[0]).item.id)
-                        ? 'text-[#E5484D]'
+                        ? 'text-live'
                         : ''
                     }
                   />

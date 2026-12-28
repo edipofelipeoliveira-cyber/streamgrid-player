@@ -104,22 +104,22 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[12px] bg-[#101827] border border-white/10 p-6 shadow-2xl"
+        className="w-full max-w-sm rounded-[12px] bg-surface border border-white/10 p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[10px] bg-[#172235] border border-white/10 flex items-center justify-center text-[#25DCC3] shrink-0">
+            <div className="w-10 h-10 rounded-[10px] bg-elevated border border-white/10 flex items-center justify-center text-accent shrink-0">
               {mode === 'verify' ? <LockSimple size={20} weight="fill" /> : <ShieldCheck size={20} weight="fill" />}
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-[#F4F7FB]">{heading}</h2>
-              <p className="text-xs text-[#8996A8] mt-0.5 leading-snug">{description}</p>
+              <h2 className="font-display text-base font-bold text-ink">{heading}</h2>
+              <p className="text-xs text-muted mt-0.5 leading-snug">{description}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
           >
             <X size={18} weight="bold" />
           </button>
@@ -134,8 +134,8 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
                 key={i}
                 className={`w-12 h-14 rounded-[10px] border flex items-center justify-center text-xl font-bold tabular-nums transition ${
                   filled
-                    ? 'bg-[#172235] border-[#25DCC3] text-[#F4F7FB]'
-                    : 'bg-[#080D16] border-white/10 text-[#8996A8]'
+                    ? 'bg-elevated border-accent text-ink'
+                    : 'bg-canvas border-white/10 text-muted'
                 }`}
               >
                 {filled ? '•' : ''}
@@ -145,7 +145,7 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
         </div>
 
         {error && (
-          <p className="mt-3 text-center text-xs font-semibold text-[#E5484D]">{error}</p>
+          <p className="mt-3 text-center text-xs font-semibold text-live">{error}</p>
         )}
 
         {/* TV / Touch Numeric Keypad */}
@@ -155,7 +155,7 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
               key={n}
               type="button"
               onClick={() => pushDigit(n)}
-              className="h-12 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-base font-bold text-[#F4F7FB] tabular-nums active:scale-95 transition cursor-pointer"
+              className="h-12 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-base font-bold text-ink tabular-nums active:scale-95 transition cursor-pointer"
             >
               {n}
             </button>
@@ -163,14 +163,14 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="h-12 rounded-[8px] bg-transparent hover:bg-white/5 text-xs font-semibold text-[#8996A8] hover:text-[#F4F7FB] transition cursor-pointer"
+            className="h-12 rounded-[8px] bg-transparent hover:bg-white/5 text-xs font-semibold text-muted hover:text-ink transition cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="button"
             onClick={() => pushDigit('0')}
-            className="h-12 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-base font-bold text-[#F4F7FB] tabular-nums active:scale-95 transition cursor-pointer"
+            className="h-12 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-base font-bold text-ink tabular-nums active:scale-95 transition cursor-pointer"
           >
             0
           </button>
@@ -178,7 +178,7 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
             type="button"
             onClick={popDigit}
             aria-label="Apagar dígito"
-            className="h-12 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-[#F4F7FB] flex items-center justify-center active:scale-95 transition cursor-pointer"
+            className="h-12 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-ink flex items-center justify-center active:scale-95 transition cursor-pointer"
           >
             <Backspace size={20} weight="regular" />
           </button>
