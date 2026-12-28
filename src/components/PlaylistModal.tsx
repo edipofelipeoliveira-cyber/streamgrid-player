@@ -13,14 +13,20 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { VistunoLogo } from './VistunoLogo';
-import type { M3uConfig, PlaylistType, XtreamConfig } from '../types/media';
+import type { M3uConfig, PlaylistSource, PlaylistType, XtreamConfig } from '../types/media';
 import { DEFAULT_CLOUDFLARE_PROXY, isNativeAndroidApp } from '../config/proxy';
 
 interface PlaylistModalProps {
   isWelcome?: boolean;
+  editingPlaylist?: PlaylistSource | null;
   onClose?: () => void;
   onAddXtream: (name: string, config: XtreamConfig) => Promise<void>;
   onAddM3u: (name: string, config: M3uConfig) => Promise<void>;
+  onUpdatePlaylist?: (
+    id: string,
+    name: string,
+    updates: { xtream?: XtreamConfig; m3u?: M3uConfig }
+  ) => Promise<void>;
   onLoadDemo: () => Promise<void>;
 }
 
@@ -28,31 +34,47 @@ const MAX_LOCAL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety limit per SRC-15
 
 export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   isWelcome = false,
+  editingPlaylist = null,
   onClose,
   onAddXtream,
   onAddM3u,
+  onUpdatePlaylist,
   onLoadDemo,
 }) => {
-  const [tab, setTab] = useState<PlaylistType>('xtream');
+  const isEditing = Boolean(editingPlaylist);
+  const [tab, setTab] = useState<PlaylistType>(() => editingPlaylist?.type || 'xtream');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [xtName, setXtName] = useState('Minha Lista IPTV');
-  const [xtUrl, setXtUrl] = useState('');
-  const [xtUser, setXtUser] = useState('');
-  const [xtPass, setXtPass] = useState('');
-  const [xtProxy, setXtProxy] = useState(DEFAULT_CLOUDFLARE_PROXY);
-  const [xtFormat, setXtFormat] = useState<'m3u8' | 'ts'>('m3u8');
+  const [xtName, setXtName] = useState(() =>
+    editingPlaylist?.type === 'xtream' ? editingPlaylist.name : 'Minha Lista IPTV'
+  );
+  const [xtUrl, setXtUrl] = useState(() => editingPlaylist?.xtream?.serverUrl || '');
+  const [xtUser, setXtUser] = useState(() => editingPlaylist?.xtream?.username || '');
+  const [xtPass, setXtPass] = useState(() => editingPlaylist?.xtream?.password || '');
+  const [xtProxy, setXtProxy] = useState(() =>
+    editingPlaylist?.type === 'xtream' ? editingPlaylist.xtream?.proxyUrl || '' : DEFAULT_CLOUDFLARE_PROXY
+  );
+  const [xtFormat, setXtFormat] = useState<'m3u8' | 'ts'>(
+    () => editingPlaylist?.xtream?.streamFormat || 'm3u8'
+  );
 
-  const [m3uName, setM3uName] = useState('Lista M3U');
-  const [m3uUrl, setM3uUrl] = useState('');
-  const [m3uEpgUrl, setM3uEpgUrl] = useState('');
-  const [m3uProxy, setM3uProxy] = useState(DEFAULT_CLOUDFLARE_PROXY);
-  const [m3uFileName, setM3uFileName] = useState<string | undefined>(undefined);
+  const [m3uName, setM3uName] = useState(() =>
+    editingPlaylist?.type === 'm3u' ? editingPlaylist.name : 'Lista M3U'
+  );
+  const [m3uUrl, setM3uUrl] = useState(() => editingPlaylist?.m3u?.url || '');
+  const [m3uEpgUrl, setM3uEpgUrl] = useState(() => editingPlaylist?.m3u?.epgUrl || '');
+  const [m3uProxy, setM3uProxy] = useState(() =>
+    editingPlaylist?.type === 'm3u' ? editingPlaylist.m3u?.proxyUrl || '' : DEFAULT_CLOUDFLARE_PROXY
+  );
+  const [m3uFileName, setM3uFileName] = useState<string | undefined>(() => editingPlaylist?.m3u?.fileName);
   const [m3uRaw, setM3uRaw] = useState<string | undefined>(undefined);
   const [epgRaw, setEpgRaw] = useState<string | undefined>(undefined);
   const [epgFileName, setEpgFileName] = useState<string | undefined>(undefined);
+  const [demoName, setDemoName] = useState(() =>
+    editingPlaylist?.type === 'demo' ? editingPlaylist.name : 'Catálogo Demonstração'
+  );
 
   const handleFileRead = (file: File, target: 'm3u' | 'epg') => {
     setError(null);
@@ -86,13 +108,18 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
     }
     setBusy(true);
     try {
-      await onAddXtream(xtName.trim() || 'Lista Xtream', {
+      const nextConfig: XtreamConfig = {
         serverUrl: xtUrl.trim(),
         username: xtUser.trim(),
         password: xtPass.trim(),
         proxyUrl: xtProxy.trim() || undefined,
         streamFormat: xtFormat,
-      });
+      };
+      if (editingPlaylist && onUpdatePlaylist) {
+        await onUpdatePlaylist(editingPlaylist.id, xtName.trim() || 'Lista Xtream', { xtream: nextConfig });
+      } else {
+        await onAddXtream(xtName.trim() || 'Lista Xtream', nextConfig);
+      }
       onClose?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao conectar na lista Xtream.');
@@ -104,20 +131,25 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const handleSubmitM3u = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!m3uUrl.trim() && !m3uRaw) {
+    if (!m3uUrl.trim() && !m3uRaw && !editingPlaylist?.m3u?.fileName) {
       setError('Informe uma URL M3U/M3U8 ou selecione um arquivo local.');
       return;
     }
     setBusy(true);
     try {
-      await onAddM3u(m3uName.trim() || 'Lista M3U', {
+      const nextConfig: M3uConfig = {
         url: m3uUrl.trim() || undefined,
         epgUrl: m3uEpgUrl.trim() || undefined,
         proxyUrl: m3uProxy.trim() || undefined,
         fileName: m3uFileName,
         rawContent: m3uRaw,
         rawEpgContent: epgRaw,
-      });
+      };
+      if (editingPlaylist && onUpdatePlaylist) {
+        await onUpdatePlaylist(editingPlaylist.id, m3uName.trim() || 'Lista M3U', { m3u: nextConfig });
+      } else {
+        await onAddM3u(m3uName.trim() || 'Lista M3U', nextConfig);
+      }
       onClose?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao importar lista M3U.');
@@ -130,7 +162,11 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
     setError(null);
     setBusy(true);
     try {
-      await onLoadDemo();
+      if (editingPlaylist && onUpdatePlaylist) {
+        await onUpdatePlaylist(editingPlaylist.id, demoName.trim() || 'Catálogo Demonstração', {});
+      } else {
+        await onLoadDemo();
+      }
       onClose?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar demonstração.');
@@ -144,7 +180,13 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
       <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-canvas/60 shrink-0">
         <VistunoLogo
           size="md"
-          subtitle={isWelcome ? 'Reprodutor multimídia independente' : 'Adicionar nova fonte de mídia'}
+          subtitle={
+            isEditing
+              ? `Editar lista: ${editingPlaylist?.name}`
+              : isWelcome
+                ? 'Reprodutor multimídia independente'
+                : 'Adicionar nova fonte de mídia'
+          }
         />
         {!isWelcome && onClose && (
           <button
@@ -157,36 +199,38 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
         )}
       </div>
 
-      {/* 3 Mode Tabs */}
-      <div className="grid grid-cols-3 gap-2 p-4 bg-canvas/40 border-b border-white/10 shrink-0">
-        {[
-          { id: 'xtream' as const, label: 'Xtream API', sub: 'URL + Usuário + Senha', icon: Key },
-          { id: 'm3u' as const, label: 'M3U / M3U8', sub: 'URL ou Arquivo Local', icon: FileText },
-          { id: 'demo' as const, label: 'Demonstração', sub: 'Streams Públicos', icon: Sparkle },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setTab(item.id);
-                setError(null);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
-                active
-                  ? 'bg-elevated border-accent text-ink'
-                  : 'bg-canvas/50 border-white/10 text-muted hover:text-ink'
-              }`}
-            >
-              <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
-              <span>{item.label}</span>
-              <span className="hidden sm:inline text-[10px] font-normal text-muted">{item.sub}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 3 Mode Tabs (hidden while editing an existing playlist's type) */}
+      {!isEditing && (
+        <div className="grid grid-cols-3 gap-2 p-4 bg-canvas/40 border-b border-white/10 shrink-0">
+          {[
+            { id: 'xtream' as const, label: 'Xtream API', sub: 'URL + Usuário + Senha', icon: Key },
+            { id: 'm3u' as const, label: 'M3U / M3U8', sub: 'URL ou Arquivo Local', icon: FileText },
+            { id: 'demo' as const, label: 'Demonstração', sub: 'Streams Públicos', icon: Sparkle },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  setError(null);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
+                  active
+                    ? 'bg-elevated border-accent text-ink'
+                    : 'bg-canvas/50 border-white/10 text-muted hover:text-ink'
+                }`}
+              >
+                <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                <span>{item.label}</span>
+                <span className="hidden sm:inline text-[10px] font-normal text-muted">{item.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto p-6">
         {error && (
@@ -318,7 +362,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-                {busy ? 'Conectando...' : 'Conectar e Carregar'}
+                {busy ? (isEditing ? 'Salvando...' : 'Conectando...') : isEditing ? 'Salvar Alterações' : 'Conectar e Carregar'}
               </button>
             </div>
           </form>
@@ -419,7 +463,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-                {busy ? 'Importando...' : 'Importar Lista'}
+                {busy ? (isEditing ? 'Salvando...' : 'Importando...') : isEditing ? 'Salvar Alterações' : 'Importar Lista'}
               </button>
             </div>
           </form>
@@ -427,12 +471,24 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
         {tab === 'demo' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-[10px] bg-canvas border border-white/10 space-y-2">
-              <p className="text-sm font-semibold text-ink">Catálogo Público de Demonstração</p>
-              <p className="text-xs text-muted leading-relaxed">
-                Explore toda a interface com streams abertos (Blender Foundation / Apple / Mux) sem precisar cadastrar uma lista.
-              </p>
-            </div>
+            {isEditing ? (
+              <div>
+                <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
+                <input
+                  type="text"
+                  value={demoName}
+                  onChange={(e) => setDemoName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
+                />
+              </div>
+            ) : (
+              <div className="p-4 rounded-[10px] bg-canvas border border-white/10 space-y-2">
+                <p className="text-sm font-semibold text-ink">Catálogo Público de Demonstração</p>
+                <p className="text-xs text-muted leading-relaxed">
+                  Explore toda a interface com streams abertos (Blender Foundation / Apple / Mux) sem precisar cadastrar uma lista.
+                </p>
+              </div>
+            )}
 
             <button
               type="button"
@@ -441,7 +497,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
             >
               {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-              Iniciar Demonstração
+              {isEditing ? 'Salvar Nome' : 'Iniciar Demonstração'}
             </button>
           </div>
         )}

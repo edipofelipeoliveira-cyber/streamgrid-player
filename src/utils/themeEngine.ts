@@ -1,6 +1,6 @@
 import type { CustomThemePalette, SkeletonThemeId } from '../types/media';
 
-export const PRESET_PALETTES: Record<SkeletonThemeId, CustomThemePalette> = {
+export const PRESET_PALETTES: Record<Exclude<SkeletonThemeId, 'custom'>, CustomThemePalette> = {
   vistuno: {
     bgCanvas: '#080D16',
     bgSurface: '#101827',
@@ -144,30 +144,29 @@ export function resolveActivePalette(
   themeId: SkeletonThemeId,
   customOverrides?: Partial<CustomThemePalette> | null
 ): CustomThemePalette {
+  if (themeId === 'custom') {
+    const base = PRESET_PALETTES.vistuno;
+    if (!customOverrides) return { ...base };
+    return {
+      bgCanvas: normalizeHex(customOverrides.bgCanvas || base.bgCanvas, base.bgCanvas),
+      bgSurface: normalizeHex(customOverrides.bgSurface || base.bgSurface, base.bgSurface),
+      bgElevated: normalizeHex(customOverrides.bgElevated || base.bgElevated, base.bgElevated),
+      accentPrimary: normalizeHex(customOverrides.accentPrimary || base.accentPrimary, base.accentPrimary),
+      accentSecondary: normalizeHex(customOverrides.accentSecondary || base.accentSecondary, base.accentSecondary),
+      accentLive: normalizeHex(customOverrides.accentLive || base.accentLive, base.accentLive),
+      textPrimary: normalizeHex(customOverrides.textPrimary || base.textPrimary, base.textPrimary),
+      textSecondary: normalizeHex(customOverrides.textSecondary || base.textSecondary, base.textSecondary),
+    };
+  }
   const base = PRESET_PALETTES[themeId] || PRESET_PALETTES.vistuno;
-  if (!customOverrides) return { ...base };
-  return {
-    bgCanvas: normalizeHex(customOverrides.bgCanvas || base.bgCanvas, base.bgCanvas),
-    bgSurface: normalizeHex(customOverrides.bgSurface || base.bgSurface, base.bgSurface),
-    bgElevated: normalizeHex(customOverrides.bgElevated || base.bgElevated, base.bgElevated),
-    accentPrimary: normalizeHex(customOverrides.accentPrimary || base.accentPrimary, base.accentPrimary),
-    accentSecondary: normalizeHex(customOverrides.accentSecondary || base.accentSecondary, base.accentSecondary),
-    accentLive: normalizeHex(customOverrides.accentLive || base.accentLive, base.accentLive),
-    textPrimary: normalizeHex(customOverrides.textPrimary || base.textPrimary, base.textPrimary),
-    textSecondary: normalizeHex(customOverrides.textSecondary || base.textSecondary, base.textSecondary),
-  };
+  return { ...base };
 }
 
 export function hasCustomPaletteOverrides(
-  themeId: SkeletonThemeId,
+  _themeId: SkeletonThemeId,
   customOverrides?: Partial<CustomThemePalette> | null
 ): boolean {
-  if (!customOverrides) return false;
-  const base = PRESET_PALETTES[themeId] || PRESET_PALETTES.vistuno;
-  const resolved = resolveActivePalette(themeId, customOverrides);
-  return (Object.keys(base) as (keyof CustomThemePalette)[]).some(
-    (k) => resolved[k].toUpperCase() !== base[k].toUpperCase()
-  );
+  return Boolean(customOverrides && Object.keys(customOverrides).length > 0);
 }
 
 /**

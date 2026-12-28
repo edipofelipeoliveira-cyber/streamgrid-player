@@ -250,7 +250,7 @@ export function saveMetadataSettings(settings: MetadataSettings): void {
 
 export function loadAccent(profileId: string = DEFAULT_PROFILE_ID): AccentId {
   const saved = readScopedRaw(profileId, 'accent', KEYS.legacyAccent) as AccentId | null;
-  if (saved && SKELETON_THEMES.some((t) => t.id === saved)) {
+  if (saved === 'custom' || (saved && SKELETON_THEMES.some((t) => t.id === saved))) {
     return saved;
   }
   return 'vistuno';

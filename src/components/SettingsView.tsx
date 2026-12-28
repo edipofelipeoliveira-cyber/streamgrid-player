@@ -10,6 +10,7 @@ import {
   LockSimple,
   MonitorPlay,
   Palette,
+  PencilSimple,
   Plus,
   ShieldCheck,
   Smiley,
@@ -79,6 +80,7 @@ interface SettingsViewProps {
   onResetCustomPalette: () => void;
   onToggleGroupDuplicates: () => void;
   onSelectPlaylist: (id: string) => void;
+  onEditPlaylist: (pl: PlaylistSource) => void;
   onRefreshPlaylist: (pl: PlaylistSource) => void;
   onDeletePlaylist: (id: string) => void;
   onOpenAddModal: () => void;
@@ -202,6 +204,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetCustomPalette,
   onToggleGroupDuplicates,
   onSelectPlaylist,
+  onEditPlaylist,
   onRefreshPlaylist,
   onDeletePlaylist,
   onOpenAddModal,
@@ -604,6 +607,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </button>
                     );
                   })}
+
+                  {/* Dynamic "Personalizado" theme card — appears automatically when user customizes any color */}
+                  {hasCustomPaletteOverrides(accent, customPalette) && (() => {
+                    const customPreview = resolveActivePalette('custom', customPalette);
+                    const selected = accent === 'custom';
+                    const swatches = [
+                      customPreview.accentPrimary,
+                      customPreview.bgSurface,
+                      customPreview.bgCanvas,
+                    ];
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onChangeAccent('custom')}
+                        className={`px-3 py-2.5 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                          selected
+                            ? 'bg-elevated border-accent'
+                            : 'bg-canvas border-white/10 hover:bg-elevated'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display text-xs font-semibold text-ink truncate">Personalizado</p>
+                          <p className="text-[10px] text-muted truncate">Suas cores escolhidas</p>
+                        </div>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span className="flex items-center -space-x-1">
+                            {swatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="w-3 h-3 rounded-full border border-black/50"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                          {selected && <Check size={13} weight="bold" className="text-accent" />}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </section>
 
@@ -682,7 +724,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-[11px] font-semibold text-ink cursor-pointer"
                         >
                           <ArrowClockwise size={12} weight="bold" />
-                          Voltar às cores do tema
+                          Remover personalizado
                         </button>
                       )}
                     </div>
@@ -1432,6 +1474,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             Usar
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => onEditPlaylist(pl)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-xs font-semibold text-ink cursor-pointer"
+                          title="Editar dados da lista"
+                        >
+                          <PencilSimple size={13} weight="bold" />
+                          Editar
+                        </button>
                         <button
                           type="button"
                           disabled={isSyncing}

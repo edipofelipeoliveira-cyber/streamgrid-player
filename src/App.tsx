@@ -85,7 +85,7 @@ import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
-import { applyThemeToDocument } from './utils/themeEngine';
+import { applyThemeToDocument, resolveActivePalette } from './utils/themeEngine';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { ProfileAvatar } from './components/ProfileAvatar';
@@ -192,6 +192,7 @@ export default function App() {
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
 
   const [accent, setAccent] = useState<AccentId>(() => loadAccent(activeProfileId));
   const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() =>
@@ -479,8 +480,9 @@ export default function App() {
       setFullscreenTarget(null);
       return;
     }
-    if (showAddModal) {
+    if (showAddModal || editingPlaylist) {
       setShowAddModal(false);
+      setEditingPlaylist(null);
       return;
     }
     if (mobileDrawerOpen) {
@@ -505,6 +507,7 @@ export default function App() {
     profileGateDismissable,
     fullscreenTarget,
     showAddModal,
+    editingPlaylist,
     mobileDrawerOpen,
     kidsLocked,
     navHistory,
@@ -518,7 +521,8 @@ export default function App() {
   }, [handleGoBack]);
 
   useEffect(() => {
-    const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'vistuno';
+    const validTheme: AccentId =
+      accent === 'custom' || SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'vistuno';
     applyThemeToDocument(validTheme, customPalette);
     saveAccent(validTheme, activeProfileId);
     saveCustomPalette(customPalette, activeProfileId);
@@ -819,6 +823,118 @@ export default function App() {
     setSelectedChannel(newCat.liveChannels[0] || null);
     setNav('home');
     showToast(`Lista M3U "${name}" importada.`);
+  };
+
+  const handleUpdatePlaylist = async (
+    id: string,
+    name: string,
+    updates: { xtream?: XtreamConfig; m3u?: M3uConfig }
+  ) => {
+    const existing = playlists.find((p) => p.id === id);
+    if (!existing) throw new Error('Playlist não encontrada.');
+
+    if (existing.type === 'xtream' && updates.xtream) {
+      const prev = existing.xtream;
+      const next = updates.xtream;
+      const connChanged =
+        !prev ||
+        prev.serverUrl !== next.serverUrl ||
+        prev.username !== next.username ||
+        prev.password !== next.password ||
+        (prev.proxyUrl || '') !== (next.proxyUrl || '') ||
+        (prev.streamFormat || 'm3u8') !== (next.streamFormat || 'm3u8');
+
+      if (!connChanged) {
+        const nextList = playlists.map((p) => (p.id === id ? { ...p, name } : p));
+        setPlaylists(nextList);
+        savePlaylists(nextList);
+        showToast(`Nome da lista atualizado para "${name}".`);
+        return;
+      }
+
+      const { catalog: newCat, accountInfo } = await fetchXtreamCatalog(id, next);
+      await saveCatalogCache(newCat);
+      const nextList = playlists.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              name,
+              xtream: next,
+              lastSyncedAt: Date.now(),
+              accountInfo,
+              stats: {
+                live: newCat.liveChannels.length,
+                movies: newCat.vodItems.length,
+                series: newCat.seriesItems.length,
+              },
+            }
+          : p
+      );
+      setPlaylists(nextList);
+      savePlaylists(nextList);
+      if (activePlaylist?.id === id) {
+        setCatalog(newCat);
+        setSelectedChannel(newCat.liveChannels[0] || null);
+      }
+      showToast(`Lista "${name}" atualizada e sincronizada.`);
+      return;
+    }
+
+    if (existing.type === 'm3u' && updates.m3u) {
+      const prev = existing.m3u;
+      const next = updates.m3u;
+      const connChanged =
+        Boolean(next.rawContent || next.rawEpgContent) ||
+        !prev ||
+        (prev.url || '') !== (next.url || '') ||
+        (prev.epgUrl || '') !== (next.epgUrl || '') ||
+        (prev.proxyUrl || '') !== (next.proxyUrl || '');
+
+      if (!connChanged) {
+        const nextList = playlists.map((p) => (p.id === id ? { ...p, name } : p));
+        setPlaylists(nextList);
+        savePlaylists(nextList);
+        showToast(`Nome da lista atualizado para "${name}".`);
+        return;
+      }
+
+      const newCat = await fetchM3uCatalog(id, next);
+      await saveCatalogCache(newCat);
+      const storedConfig: M3uConfig = {
+        url: next.url,
+        epgUrl: next.epgUrl,
+        proxyUrl: next.proxyUrl,
+        fileName: next.fileName,
+      };
+      const nextList = playlists.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              name,
+              m3u: storedConfig,
+              lastSyncedAt: Date.now(),
+              stats: {
+                live: newCat.liveChannels.length,
+                movies: newCat.vodItems.length,
+                series: newCat.seriesItems.length,
+              },
+            }
+          : p
+      );
+      setPlaylists(nextList);
+      savePlaylists(nextList);
+      if (activePlaylist?.id === id) {
+        setCatalog(newCat);
+        setSelectedChannel(newCat.liveChannels[0] || null);
+      }
+      showToast(`Lista M3U "${name}" atualizada.`);
+      return;
+    }
+
+    const nextList = playlists.map((p) => (p.id === id ? { ...p, name } : p));
+    setPlaylists(nextList);
+    savePlaylists(nextList);
+    showToast(`Lista "${name}" atualizada.`);
   };
 
   const handleLoadDemo = async () => {
@@ -1798,14 +1914,16 @@ export default function App() {
             onOpenKidsMode={() => navigateTo('kids')}
             onChangeAccent={(nextTheme) => {
               setAccent(nextTheme);
-              setCustomPalette(null);
             }}
             onUpdateCustomPalette={(patch) => {
-              setCustomPalette((prev) => ({ ...(prev || {}), ...patch }));
+              const base = resolveActivePalette(accent, customPalette);
+              setCustomPalette({ ...base, ...patch });
+              setAccent('custom');
             }}
             onResetCustomPalette={() => {
               setCustomPalette(null);
-              showToast('Cores restauradas para o padrão do tema.');
+              if (accent === 'custom') setAccent('vistuno');
+              showToast('Tema personalizado removido.');
             }}
             onToggleGroupDuplicates={() => {
               setGroupDuplicates((v) => {
@@ -1818,6 +1936,7 @@ export default function App() {
               saveActivePlaylistId(id);
               navigateTo('home');
             }}
+            onEditPlaylist={(pl) => setEditingPlaylist(pl)}
             onRefreshPlaylist={syncPlaylistSource}
             onDeletePlaylist={handleDeletePlaylist}
             onOpenAddModal={() => setShowAddModal(true)}
@@ -1946,12 +2065,18 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Add Playlist Modal */}
-      {showAddModal && (
+      {/* Add / Edit Playlist Modal */}
+      {(showAddModal || editingPlaylist) && (
         <PlaylistModal
-          onClose={() => setShowAddModal(false)}
+          key={editingPlaylist ? `edit-${editingPlaylist.id}` : 'create-new'}
+          editingPlaylist={editingPlaylist}
+          onClose={() => {
+            setShowAddModal(false);
+            setEditingPlaylist(null);
+          }}
           onAddXtream={handleAddXtream}
           onAddM3u={handleAddM3u}
+          onUpdatePlaylist={handleUpdatePlaylist}
           onLoadDemo={handleLoadDemo}
         />
       )}

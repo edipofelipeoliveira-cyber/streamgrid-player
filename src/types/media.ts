@@ -20,7 +20,8 @@ export type SkeletonThemeId =
   | 'dracula'
   | 'wintry'
   | 'pine'
-  | 'mona';
+  | 'mona'
+  | 'custom';
 
 export type AccentId = SkeletonThemeId;
 
