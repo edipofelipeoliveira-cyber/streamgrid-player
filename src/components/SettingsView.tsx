@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   Smiley,
   Sparkle,
+  SpeakerHigh,
+  SpeakerSlash,
   Television,
   Trash,
   User,
@@ -41,6 +43,7 @@ import {
   hasCustomPaletteOverrides,
   resolveActivePalette,
 } from '../utils/themeEngine';
+import { configureSfx, playSfx } from '../utils/sfxEngine';
 
 export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'playlists';
 
@@ -569,6 +572,92 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                   />
                 </div>
+              </section>
+
+              {/* UI SFX / Tactile Navigation Audio */}
+              <section className="vistuno-card-surface rounded-[14px] bg-surface border border-white/[0.08] p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-[13px] font-semibold text-ink flex items-center gap-2">
+                      {userPrefs.sfxEnabled ? (
+                        <SpeakerHigh size={15} weight="fill" className="text-accent" />
+                      ) : (
+                        <SpeakerSlash size={15} weight="regular" className="text-muted" />
+                      )}
+                      Sons de Navegação (SFX)
+                    </h3>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Efeitos táteis sutis ao navegar pelos menus, confirmar seleção e abrir o VISTUNO KIDS.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={userPrefs.sfxEnabled}
+                    data-sfx="none"
+                    onClick={() => {
+                      const nextEnabled = !userPrefs.sfxEnabled;
+                      configureSfx(nextEnabled, userPrefs.sfxVolume);
+                      onUpdateUserPrefs({ ...userPrefs, sfxEnabled: nextEnabled });
+                      if (nextEnabled) playSfx('toggleOn', true);
+                    }}
+                    className={`relative w-11 h-6 rounded-full shrink-0 transition-colors cursor-pointer ${
+                      userPrefs.sfxEnabled ? 'bg-accent' : 'bg-elevated border border-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform shadow ${
+                        userPrefs.sfxEnabled ? 'translate-x-5 bg-accent-fg' : 'translate-x-0 bg-muted'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {userPrefs.sfxEnabled && (
+                  <>
+                    <div className="pt-2 border-t border-white/[0.07]">
+                      <TvPillGroup
+                        label="Volume dos efeitos"
+                        hint="Ajuste a intensidade dos sons de navegação."
+                        value={userPrefs.sfxVolume}
+                        options={[
+                          { value: 'soft', label: 'Suave' },
+                          { value: 'medium', label: 'Médio' },
+                          { value: 'crisp', label: 'Nítido' },
+                        ]}
+                        onChange={(sfxVolume) => {
+                          configureSfx(true, sfxVolume);
+                          onUpdateUserPrefs({ ...userPrefs, sfxVolume });
+                          playSfx('select', true);
+                        }}
+                      />
+                    </div>
+
+                    <div className="pt-2 border-t border-white/[0.07] flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-muted mr-1">Testar sons:</span>
+                      {(
+                        [
+                          { id: 'focus', label: 'Foco TV' },
+                          { id: 'nav', label: 'Menu' },
+                          { id: 'select', label: 'Confirmar' },
+                          { id: 'back', label: 'Voltar' },
+                          { id: 'kidsEnter', label: 'Entrada Kids' },
+                        ] as const
+                      ).map((demo) => (
+                        <button
+                          key={demo.id}
+                          type="button"
+                          data-sfx="none"
+                          onClick={() => playSfx(demo.id, true)}
+                          className="px-2.5 py-1.5 rounded-[8px] bg-canvas hover:bg-elevated border border-white/[0.09] text-[11px] font-semibold text-ink hover:text-accent transition cursor-pointer"
+                        >
+                          {demo.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </section>
               <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">

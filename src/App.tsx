@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookmarkSimple,
@@ -86,6 +86,7 @@ import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
 import { applyThemeToDocument, resolveActivePalette } from './utils/themeEngine';
+import { configureSfx, playSfx } from './utils/sfxEngine';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { VistunoKidsLogo } from './components/VistunoKidsLogo';
@@ -195,6 +196,7 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
   const [kidsPortal, setKidsPortal] = useState<'entering' | 'exiting' | null>(null);
+  const kidsPortalTimersRef = useRef<number[]>([]);
 
   const [accent, setAccent] = useState<AccentId>(() => loadAccent(activeProfileId));
   const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() =>
@@ -432,6 +434,7 @@ export default function App() {
   const handleSelectSettingsTab = useCallback(
     (nextTab: SettingsTab) => {
       if (nextTab === settingsTab) return;
+      playSfx('nav');
       const currIdx = SETTINGS_SUB_ITEMS.findIndex((i) => i.id === settingsTab);
       const nextIdx = SETTINGS_SUB_ITEMS.findIndex((i) => i.id === nextTab);
       setSettingsDir(nextIdx >= currIdx ? 'fwd' : 'back');
@@ -441,13 +444,18 @@ export default function App() {
   );
 
   const triggerKidsTransition = useCallback((mode: 'entering' | 'exiting', onMidpoint: () => void) => {
+    kidsPortalTimersRef.current.forEach((id) => window.clearTimeout(id));
+    kidsPortalTimersRef.current = [];
+    playSfx(mode === 'entering' ? 'kidsEnter' : 'kidsExit');
     setKidsPortal(mode);
-    window.setTimeout(() => {
+    const t1 = window.setTimeout(() => {
       onMidpoint();
-    }, mode === 'entering' ? 760 : 540);
-    window.setTimeout(() => {
+    }, mode === 'entering' ? 1150 : 780);
+    const t2 = window.setTimeout(() => {
       setKidsPortal(null);
-    }, mode === 'entering' ? 1950 : 1350);
+      kidsPortalTimersRef.current = [];
+    }, mode === 'entering' ? 2800 : 1800);
+    kidsPortalTimersRef.current = [t1, t2];
   }, []);
 
   const navigateTo = useCallback(
@@ -493,6 +501,7 @@ export default function App() {
 
       setNavDir(dir);
       setNavHistory((prev) => [...prev.slice(-15), nav]);
+      playSfx('nav');
       setNav(next);
       try {
         window.history.pushState({ nav: next }, '');
@@ -504,6 +513,7 @@ export default function App() {
   );
 
   const handleGoBack = useCallback(() => {
+    playSfx('back');
     if (pinRequest) {
       setPinRequest(null);
       return;
@@ -570,6 +580,41 @@ export default function App() {
       `${userPrefs.pageTransitionDurationMs || 550}ms`
     );
   }, [userPrefs.pageTransitionDurationMs]);
+
+  // Sync per-profile UI SFX settings & attach global tactile navigation audio listeners
+  useEffect(() => {
+    configureSfx(userPrefs.sfxEnabled, userPrefs.sfxVolume);
+  }, [userPrefs.sfxEnabled, userPrefs.sfxVolume]);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.matches('[data-focusable="true"], [data-focusable]')) {
+        playSfx('focus');
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest('button, [role="switch"], [role="checkbox"]');
+      if (!target) return;
+      if (target.getAttribute('data-sfx') === 'none') return;
+      const role = target.getAttribute('role');
+      if (role === 'switch' || role === 'checkbox') {
+        const wasChecked = target.getAttribute('aria-checked') === 'true';
+        playSfx(wasChecked ? 'toggleOff' : 'toggleOn');
+        return;
+      }
+      if (target.hasAttribute('data-focusable')) {
+        playSfx('select');
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, []);
 
   // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
@@ -1374,85 +1419,82 @@ export default function App() {
     </div>
   ) : null;
 
-  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Hides ALL adult navigation bars completely + 100% isolated memory!)
-  if ((nav === 'kids' || kidsLocked) && catalog && filteredCatalog) {
-    const kidsFavSet = new Set(kidsFavoriteIds);
-    return (
-      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#0e1535]">
-        <KidsView
-          channels={filteredCatalog.liveChannels}
-          movies={filteredCatalog.vodItems}
-          series={filteredCatalog.seriesItems}
-          kidsHistory={kidsHistory}
-          groupDuplicates={groupDuplicates}
-          parentalPin={parentalPin}
-          kidsLocked={kidsLocked}
-          isKidsProfile={Boolean(activeProfile?.isKids)}
-          onSaveParentalPin={handleSaveParentalPin}
-          onSetKidsLocked={handleSetKidsLocked}
-          onExitKids={() => {
-            triggerKidsTransition('exiting', () => {
-              setNav('home');
-            });
-          }}
-          onSwitchProfile={() => {
-            triggerKidsTransition('exiting', () => {
-              setNav('home');
-              setProfileGateDismissable(false);
-              setShowProfileGate(true);
-            });
-          }}
-          onPlayChannel={handleKidsPlayChannel}
-          onPlayMovie={handleKidsPlayMovie}
-          onLoadSeasons={handleLoadSeriesSeasons}
-          onPlayEpisode={handleKidsPlayEpisode}
-          onPlayHistoryEntry={(entry) =>
-            setFullscreenTarget({
-              id: entry.id,
-              mediaType: entry.mediaType,
-              playlistId: entry.playlistId,
-              title: entry.title,
-              subtitle: entry.subtitle,
-              poster: entry.poster,
-              streamUrl: entry.streamUrl,
-              fallbackUrl: entry.fallbackUrl,
-              initialTimeSec: entry.progressSec || 0,
-            })
-          }
-        />
-
-        {fullscreenTarget && (
-          <FullscreenPlayerModal
-            target={fullscreenTarget}
-            liveChannels={[]}
-            channelVariants={[]}
-            previousChannel={null}
-            isFavorite={kidsFavSet.has(fullscreenTarget.id)}
-            onToggleFavorite={() => toggleKidsFavorite(fullscreenTarget.id)}
-            onProgress={(sec, dur) => updateKidsHistoryProgress(fullscreenTarget.id, sec, dur)}
-            onClose={() => setFullscreenTarget(null)}
-          />
-        )}
-
-        {kidsPortalOverlay}
-
-        {toast && (
-          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#141c44] border border-white/12 text-xs font-semibold text-white shadow-2xl">
-            {toast}
-          </div>
-        )}
-      </div>
-    );
-  }
-
+  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Rendered in unified root tree so kidsPortalOverlay NEVER remounts/glitches!)
+  const isStandaloneKids = Boolean((nav === 'kids' || kidsLocked) && catalog && filteredCatalog);
+  const kidsFavSet = isStandaloneKids ? new Set(kidsFavoriteIds) : null;
   const isTopNav = userPrefs.navLayout === 'top';
 
   return (
-    <div
-      className={`fixed inset-0 w-full h-full overflow-hidden flex flex-col ${
-        isTopNav ? '' : 'md:flex-row'
-      } bg-canvas text-ink`}
-    >
+    <>
+      {isStandaloneKids && catalog && filteredCatalog && kidsFavSet ? (
+        <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#0e1535]">
+          <KidsView
+            channels={filteredCatalog.liveChannels}
+            movies={filteredCatalog.vodItems}
+            series={filteredCatalog.seriesItems}
+            kidsHistory={kidsHistory}
+            groupDuplicates={groupDuplicates}
+            parentalPin={parentalPin}
+            kidsLocked={kidsLocked}
+            isKidsProfile={Boolean(activeProfile?.isKids)}
+            onSaveParentalPin={handleSaveParentalPin}
+            onSetKidsLocked={handleSetKidsLocked}
+            onExitKids={() => {
+              triggerKidsTransition('exiting', () => {
+                setNav('home');
+              });
+            }}
+            onSwitchProfile={() => {
+              triggerKidsTransition('exiting', () => {
+                setNav('home');
+                setProfileGateDismissable(false);
+                setShowProfileGate(true);
+              });
+            }}
+            onPlayChannel={handleKidsPlayChannel}
+            onPlayMovie={handleKidsPlayMovie}
+            onLoadSeasons={handleLoadSeriesSeasons}
+            onPlayEpisode={handleKidsPlayEpisode}
+            onPlayHistoryEntry={(entry) =>
+              setFullscreenTarget({
+                id: entry.id,
+                mediaType: entry.mediaType,
+                playlistId: entry.playlistId,
+                title: entry.title,
+                subtitle: entry.subtitle,
+                poster: entry.poster,
+                streamUrl: entry.streamUrl,
+                fallbackUrl: entry.fallbackUrl,
+                initialTimeSec: entry.progressSec || 0,
+              })
+            }
+          />
+
+          {fullscreenTarget && (
+            <FullscreenPlayerModal
+              target={fullscreenTarget}
+              liveChannels={[]}
+              channelVariants={[]}
+              previousChannel={null}
+              isFavorite={kidsFavSet.has(fullscreenTarget.id)}
+              onToggleFavorite={() => toggleKidsFavorite(fullscreenTarget.id)}
+              onProgress={(sec, dur) => updateKidsHistoryProgress(fullscreenTarget.id, sec, dur)}
+              onClose={() => setFullscreenTarget(null)}
+            />
+          )}
+
+          {toast && (
+            <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#141c44] border border-white/12 text-xs font-semibold text-white shadow-2xl">
+              {toast}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className={`fixed inset-0 w-full h-full overflow-hidden flex flex-col ${
+            isTopNav ? '' : 'md:flex-row'
+          } bg-canvas text-ink`}
+        >
       {/* MOBILE TOP BAR (< md) — Ultra-clean, compact, zero clutter */}
       <header className="md:hidden shrink-0 pt-safe bg-surface border-b border-white/10 z-30">
         <div className="h-12 px-3 flex items-center justify-between gap-2">
@@ -1522,7 +1564,7 @@ export default function App() {
       {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Sub-menu smoothly unfolds FROM INSIDE the main bar (Top OR Side) */}
       {isTopNav ? (
         <div className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
-          <header className="w-full max-w-6xl rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden select-none">
+          <header className="vistuno-dock-surface w-full max-w-6xl rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden select-none">
             {/* Primary Top Row */}
             <div className="h-14 px-3.5 flex items-center justify-between gap-3">
               <button
@@ -1689,7 +1731,7 @@ export default function App() {
           </header>
         </div>
       ) : (
-        <aside className="hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.48)] overflow-hidden z-20 select-none">
+        <aside className="vistuno-dock-surface hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden z-20 select-none">
           {/* Primary Vertical Icon Rail */}
           <div className="w-[72px] shrink-0 flex flex-col items-center justify-between py-5">
             <button
@@ -2325,8 +2367,6 @@ export default function App() {
         />
       )}
 
-      {kidsPortalOverlay}
-
       {/* Clean Toast */}
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/15 text-xs font-semibold text-ink shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
@@ -2334,5 +2374,10 @@ export default function App() {
         </div>
       )}
     </div>
+      )}
+
+      {/* Persistent Root-Level Kids Portal Overlay — NEVER remounts during nav switch (100% glitch-free!) */}
+      {kidsPortalOverlay}
+    </>
   );
 }

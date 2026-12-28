@@ -231,13 +231,13 @@ export const KidsView: React.FC<KidsViewProps> = ({
         railMode ? 'shrink-0 w-[138px] sm:w-[162px] lg:w-[176px]' : 'w-full'
       }`}
     >
-      <div className="relative aspect-[2/3] w-full rounded-[14px] bg-[#161f4c] overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
+      <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[14px] bg-[#161f4c]">
         {g.poster ? (
           <img
             src={g.poster}
             alt={g.cleanTitle}
             loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-500"
+            className="w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-white/25">
@@ -246,7 +246,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
         )}
 
         {g.rating && parseFloat(g.rating) > 0 && (
-          <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] bg-black/75 text-amber-300 text-[10px] font-bold tabular-nums">
+          <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] bg-black/75 backdrop-blur-sm text-amber-300 text-[10px] font-bold font-mono-meta">
             <Star size={10} weight="fill" />
             {parseFloat(g.rating).toFixed(1)}
           </span>
@@ -272,13 +272,13 @@ export const KidsView: React.FC<KidsViewProps> = ({
         railMode ? 'shrink-0 w-[138px] sm:w-[162px] lg:w-[176px]' : 'w-full'
       }`}
     >
-      <div className="relative aspect-[2/3] w-full rounded-[14px] bg-[#161f4c] overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
+      <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[14px] bg-[#161f4c]">
         {s.poster ? (
           <img
             src={s.poster}
             alt={s.name}
             loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-[1.04] transition duration-500"
+            className="w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-white/25">
@@ -330,7 +330,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
     <div className="flex-1 flex flex-col min-h-0 kids-universe-bg overflow-hidden text-white relative">
       {/* FLOATING ROUNDED VISTUNO KIDS BAR — Same clean floating dock architecture as VISTUNO main */}
       <div className="shrink-0 px-3 sm:px-6 pt-3 pb-2 pt-safe z-20">
-        <header className="rounded-[20px] bg-[#141c44]/95 backdrop-blur-xl border border-white/[0.09] shadow-[0_12px_32px_rgba(0,0,0,0.45)] px-4 sm:px-5 py-2.5 flex flex-col gap-2.5">
+        <header className="vistuno-dock-surface rounded-[20px] bg-[#141c44]/92 backdrop-blur-2xl border border-white/[0.09] px-4 sm:px-5 py-2.5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3">
             {/* Official 3D VISTUNO KIDS Logo */}
             <div className="flex items-center gap-3 min-w-0">
@@ -518,35 +518,38 @@ export const KidsView: React.FC<KidsViewProps> = ({
                   }}
                 />
 
-                <div className="relative z-10 p-6 sm:p-8 lg:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div key={activeSpotlight.groupKey} className="relative z-10 p-6 sm:p-8 lg:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
                   <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
-                    <div className="flex items-center justify-center sm:justify-start gap-2.5 text-xs font-semibold text-white/70">
-                      <span className="px-2.5 py-0.5 rounded-[6px] bg-[#25DCC3]/15 text-[#25DCC3] text-[11px] font-bold uppercase tracking-wider">
+                    <div className="vistuno-hero-item vistuno-hero-item-1 flex items-center justify-center sm:justify-start gap-2.5 text-xs font-semibold text-white/70 font-mono-meta">
+                      <span className="px-2.5 py-0.5 rounded-[6px] bg-[#25DCC3]/15 text-[#25DCC3] text-[10px] font-bold uppercase tracking-[0.12em]">
                         Destaque Kids
                       </span>
                       {activeSpotlight.year && <span>{activeSpotlight.year}</span>}
                       {activeSpotlight.rating && parseFloat(activeSpotlight.rating) > 0 && (
-                        <span className="inline-flex items-center gap-1 text-amber-300 font-bold tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
                           <Star size={12} weight="fill" />
                           {parseFloat(activeSpotlight.rating).toFixed(1)}
                         </span>
                       )}
                     </div>
 
-                    <h2 className="font-display text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-white leading-[1.08] tracking-tight">
+                    <h2
+                      className="vistuno-hero-item vistuno-hero-item-2 font-display font-bold text-white leading-[1.04] tracking-[-0.03em]"
+                      style={{ fontSize: 'clamp(1.65rem, 3.8vw, 3.1rem)' }}
+                    >
                       {activeSpotlight.cleanTitle}
                     </h2>
 
-                    <p className="text-xs sm:text-sm text-white/60 font-medium">{activeSpotlight.categoryName}</p>
+                    <p className="vistuno-hero-item vistuno-hero-item-3 text-xs sm:text-sm text-white/60 font-medium">{activeSpotlight.categoryName}</p>
 
-                    <div className="pt-2 flex items-center justify-center sm:justify-start gap-4 flex-wrap">
+                    <div className="vistuno-hero-item vistuno-hero-item-4 pt-2 flex items-center justify-center sm:justify-start gap-4 flex-wrap">
                       <button
                         type="button"
                         data-focusable="true"
                         onClick={() =>
                           onPlayMovie(activeSpotlight.variants[0].item, activeSpotlight.variants[0].label)
                         }
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[#25DCC3] hover:brightness-105 text-[#0b122e] font-display text-sm font-bold shadow-lg transition cursor-pointer"
+                        className="vistuno-btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[#25DCC3] hover:brightness-105 text-[#0b122e] font-display text-sm font-bold shadow-lg cursor-pointer"
                       >
                         <Play size={16} weight="fill" />
                         Assistir

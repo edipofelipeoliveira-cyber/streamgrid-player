@@ -146,10 +146,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/10 flex-col min-h-0">
-        <div className="px-4 py-4 border-b border-white/10">
-          <h1 className="font-display text-[15px] font-semibold text-ink">Filmes</h1>
-          <p className="text-[12px] text-muted tabular-nums mt-0.5">{movies.length} itens na lista</p>
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/[0.07] flex-col min-h-0">
+        <div className="px-4 py-4 border-b border-white/[0.07]">
+          <h1 className="font-display text-[16px] font-bold text-ink">Filmes</h1>
+          <p className="text-[11px] text-muted font-mono-meta mt-0.5">{movies.length} itens na lista</p>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           <button
@@ -396,9 +396,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     onClick={() => openDetail(g)}
-                    className="text-left rounded-[10px] cursor-pointer flex flex-col"
+                    className="group text-left rounded-[12px] cursor-pointer flex flex-col"
                   >
-                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                    <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                       {g.poster ? (
                         <img
                           src={g.poster}
@@ -469,12 +469,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
       {/* DETAIL MODAL */}
       {detailItem && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
           onClick={() => setDetailItem(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
+            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
           >
             <div className="sm:w-56 bg-canvas shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
               {detailItem.poster ? (

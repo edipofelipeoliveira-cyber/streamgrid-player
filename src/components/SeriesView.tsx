@@ -162,10 +162,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/10 flex-col min-h-0">
-        <div className="px-4 py-4 border-b border-white/10">
-          <h1 className="font-display text-[15px] font-semibold text-ink">Séries</h1>
-          <p className="text-[12px] text-muted tabular-nums mt-0.5">{series.length} títulos</p>
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/[0.07] flex-col min-h-0">
+        <div className="px-4 py-4 border-b border-white/[0.07]">
+          <h1 className="font-display text-[16px] font-bold text-ink">Séries</h1>
+          <p className="text-[11px] text-muted font-mono-meta mt-0.5">{series.length} títulos</p>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           <button
@@ -379,9 +379,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     onClick={() => openSeries(item)}
-                    className="text-left rounded-[10px] cursor-pointer flex flex-col"
+                    className="group text-left rounded-[12px] cursor-pointer flex flex-col"
                   >
-                    <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                    <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                       {item.poster ? (
                         <img
                           src={item.poster}
@@ -437,12 +437,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       {/* EPISODES PANEL (DESIGN.md #080D16 surface with tabular-nums) */}
       {activeSeries && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
           onClick={() => setActiveSeries(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-3xl max-h-[88vh] bg-canvas border border-white/10 rounded-t-[16px] sm:rounded-[12px] overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
+            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-3xl max-h-[88vh] bg-canvas border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] overflow-hidden flex flex-col pb-safe sm:pb-0"
           >
             <div className="p-5 border-b border-white/10 bg-surface flex items-start justify-between gap-3">
               <div className="flex items-start gap-4 min-w-0">

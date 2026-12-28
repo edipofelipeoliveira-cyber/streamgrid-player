@@ -29,7 +29,7 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
     <section className="relative group/rail">
       <div className="flex items-end justify-between gap-4 mb-3.5">
         <div className="min-w-0">
-          <h2 className="font-display text-[18px] sm:text-[20px] font-semibold leading-[1.25] tracking-[-0.015em] text-ink truncate">
+          <h2 className="font-display text-[19px] sm:text-[22px] font-bold leading-[1.18] tracking-[-0.02em] text-ink truncate">
             {title}
           </h2>
           {subtitle && <p className="text-[13px] text-muted mt-0.5 truncate">{subtitle}</p>}
@@ -40,19 +40,23 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
             <button
               type="button"
               onClick={onAction}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-muted hover:text-ink transition cursor-pointer"
+              className="group/act inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-ink transition-colors cursor-pointer"
             >
               <span>{actionLabel}</span>
-              <CaretRight size={14} weight="bold" />
+              <CaretRight
+                size={14}
+                weight="bold"
+                className="transition-transform duration-200 group-hover/act:translate-x-0.5 text-accent"
+              />
             </button>
           )}
 
-          <div className="hidden md:flex items-center gap-1.5 opacity-0 group-hover/rail:opacity-100 focus-within:opacity-100 transition-opacity">
+          <div className="hidden md:flex items-center gap-1.5 opacity-0 group-hover/rail:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
             <button
               type="button"
               onClick={() => scrollByDir(-1)}
               aria-label={`Rolar ${title} para esquerda`}
-              className="w-8 h-8 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-ink flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center backdrop-blur-md transition cursor-pointer"
             >
               <CaretLeft size={15} weight="bold" />
             </button>
@@ -60,7 +64,7 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
               type="button"
               onClick={() => scrollByDir(1)}
               aria-label={`Rolar ${title} para direita`}
-              className="w-8 h-8 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-ink flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center backdrop-blur-md transition cursor-pointer"
             >
               <CaretRight size={15} weight="bold" />
             </button>

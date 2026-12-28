@@ -315,11 +315,14 @@ export interface LivePreferences {
 
 export type PageTransitionStyle = 'slide' | 'zoom' | 'fade';
 export type PageTransitionDurationMs = 550 | 750 | 1000;
+export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
 
 export interface UserPreferences {
   navLayout: 'side' | 'top';
   pageTransition: PageTransitionStyle;
   pageTransitionDurationMs: PageTransitionDurationMs;
+  sfxEnabled: boolean;
+  sfxVolume: SfxVolumeLevel;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -330,6 +333,8 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   navLayout: 'side',
   pageTransition: 'slide',
   pageTransitionDurationMs: 550,
+  sfxEnabled: true,
+  sfxVolume: 'medium',
   home: {
     carouselIntervalSec: 12,
     heroSource: 'all',

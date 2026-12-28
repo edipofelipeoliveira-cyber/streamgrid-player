@@ -47,6 +47,7 @@ import {
 } from '../services/metadataEnricher';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
+import { VistunoKidsLogo } from './VistunoKidsLogo';
 
 interface HomeViewProps {
   activePlaylist: PlaylistSource | null;
@@ -540,7 +541,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   onClick={() => onPlayHistoryEntry(entry)}
                   className="snap-start w-48 sm:w-72 shrink-0 text-left cursor-pointer rounded-[10px] group"
                 >
-                  <div className="aspect-video w-full rounded-[10px] bg-surface relative overflow-hidden border border-white/[0.06]">
+                  <div className="vistuno-poster-frame aspect-video w-full rounded-[12px] bg-surface relative overflow-hidden">
                     {entry.poster ? (
                       <img
                         src={entry.poster}
@@ -557,16 +558,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <Television size={28} weight="regular" />
                       </div>
                     )}
-                    <span className="absolute bottom-2.5 left-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-accent text-accent-fg flex items-center justify-center">
+                    <span className="absolute bottom-2.5 left-2.5 w-7 h-7 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-110">
                       <Play size={12} weight="fill" className="ml-0.5" />
                     </span>
-                    <div className="absolute bottom-0 inset-x-0 h-[3px] bg-white/20">
+                    <div className="absolute bottom-0 inset-x-0 h-[3px] bg-white/15">
                       <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                  <div className="pt-2 px-0.5">
-                    <p className="text-[13px] sm:text-[15px] font-semibold text-ink truncate leading-snug">{entry.title}</p>
-                    <p className="text-[11px] sm:text-[13px] text-muted truncate mt-0.5 tabular-nums">{formatRemaining(entry)}</p>
+                  <div className="pt-2.5 px-0.5">
+                    <p className="text-[13px] sm:text-[15px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">{entry.title}</p>
+                    <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">{formatRemaining(entry)}</p>
                   </div>
                 </button>
               );
@@ -584,14 +585,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate(sp.id)}
-                className="snap-start w-36 sm:w-48 shrink-0 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 cursor-pointer"
+                className="vistuno-card-surface group snap-start w-40 sm:w-52 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-3.5 sm:p-4 text-left flex items-center gap-3 sm:gap-3.5 cursor-pointer"
               >
-                <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-[8px] bg-elevated border border-white/10 text-ink flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-elevated border border-white/[0.08] text-ink group-hover:text-accent group-hover:border-accent/40 flex items-center justify-center shrink-0 transition-colors">
                   {sp.icon}
                 </span>
                 <div className="min-w-0">
                   <p className="text-[13px] sm:text-[14px] font-semibold text-ink truncate">{sp.label}</p>
-                  <p className="text-[11px] sm:text-[12px] text-muted truncate tabular-nums mt-0.5">{sp.count}</p>
+                  <p className="text-[11px] text-muted truncate font-mono-meta mt-0.5">{sp.count}</p>
                 </div>
               </button>
             ))}
@@ -652,9 +653,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setDetailMovie(g);
                   setSelectedVariantIdx(0);
                 }}
-                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
-                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                   {g.poster ? (
                     <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
@@ -664,20 +665,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   )}
                   {g.variants.length > 1 && (
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-[10px] font-semibold text-accent tabular-nums">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                       {g.variants.length}x
                     </span>
                   )}
                   {g.rating && parseFloat(g.rating) > 0 && (
-                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                       <Star size={9} weight="fill" className="text-amber-400" />
                       {parseFloat(g.rating).toFixed(1)}
                     </span>
                   )}
                 </div>
-                <div className="pt-2 px-0.5">
-                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug">{g.cleanTitle}</p>
-                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 tabular-nums">
+                <div className="pt-2.5 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">{g.cleanTitle}</p>
+                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">
                     {g.year ? `${g.year} • ` : ''}
                     {g.variants.length > 1 ? `${g.variants.length} versões` : g.categoryName}
                   </p>
@@ -704,15 +705,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="button"
                   data-focusable="true"
                   onClick={() => onPlayChannel(primary)}
-                  className="snap-start w-60 sm:w-64 shrink-0 rounded-[10px] bg-surface border border-white/10 p-4 text-left cursor-pointer flex flex-col justify-between gap-3"
+                  className="vistuno-card-surface group snap-start w-60 sm:w-64 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-4 text-left cursor-pointer flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-live">
-                      <span className="w-1.5 h-1.5 rounded-full bg-live" />
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-live font-mono-meta">
+                      <span className="w-1.5 h-1.5 rounded-full bg-live animate-pulse" />
                       AO VIVO
                     </span>
                     {g.variants.length > 1 && (
-                      <span className="text-[11px] font-medium text-muted tabular-nums">
+                      <span className="text-[11px] font-medium text-muted font-mono-meta">
                         {g.variants.length} sinais
                       </span>
                     )}
@@ -754,13 +755,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setDetailMovie(g);
                   setSelectedVariantIdx(0);
                 }}
-                className="snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[10px] pr-1"
+                className="group snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[12px] pr-1"
               >
                 <div className="-mr-4 sm:-mr-5 z-10 pb-5 pointer-events-none">
                   <Top10Rank rank={idx + 1} />
                 </div>
                 <div className="w-28 sm:w-36">
-                  <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                  <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                     {g.poster ? (
                       <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
@@ -769,18 +770,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       </div>
                     )}
                     {g.variants.length > 1 && (
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-[10px] font-semibold text-accent tabular-nums">
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                         {g.variants.length}x
                       </span>
                     )}
                     {g.rating && parseFloat(g.rating) > 0 && (
-                      <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
+                      <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                         <Star size={9} weight="fill" className="text-amber-400" />
                         {parseFloat(g.rating).toFixed(1)}
                       </span>
                     )}
                   </div>
-                  <p className="pt-2 text-[12px] sm:text-[13px] font-semibold text-ink truncate">{g.cleanTitle}</p>
+                  <p className="pt-2.5 text-[12px] sm:text-[13px] font-semibold text-ink truncate group-hover:text-accent transition-colors">{g.cleanTitle}</p>
                 </div>
               </button>
             ))}
@@ -805,9 +806,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setDetailMovie(g);
                   setSelectedVariantIdx(0);
                 }}
-                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
-                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                   {g.poster ? (
                     <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
@@ -816,20 +817,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   )}
                   {g.variants.length > 1 && (
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-[10px] font-semibold text-accent tabular-nums">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                       {g.variants.length}x
                     </span>
                   )}
                   {g.rating && parseFloat(g.rating) > 0 && (
-                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                       <Star size={9} weight="fill" className="text-amber-400" />
                       {parseFloat(g.rating).toFixed(1)}
                     </span>
                   )}
                 </div>
-                <div className="pt-2 px-0.5">
-                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate">{g.cleanTitle}</p>
-                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 tabular-nums">{g.year || g.categoryName}</p>
+                <div className="pt-2.5 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate group-hover:text-accent transition-colors">{g.cleanTitle}</p>
+                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">{g.year || g.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -851,9 +852,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onOpenSeries(s)}
-                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
-                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-surface overflow-hidden">
+                <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                   {s.poster ? (
                     <img src={s.poster} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
@@ -862,15 +863,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   )}
                   {s.rating && parseFloat(s.rating) > 0 && (
-                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                       <Star size={9} weight="fill" className="text-amber-400" />
                       {parseFloat(s.rating).toFixed(1)}
                     </span>
                   )}
                 </div>
-                <div className="pt-2 px-0.5">
-                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate">{s.name}</p>
-                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 tabular-nums">{s.year || s.categoryName}</p>
+                <div className="pt-2.5 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate group-hover:text-accent transition-colors">{s.name}</p>
+                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">{s.year || s.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -881,7 +882,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         if (!homePrefs.showCollections || collectionHubs.length === 0) return null;
         return (
           <ScrollRail key={sectionId} title="Explorar por categoria">
-            {collectionHubs.map((cat) => {
+            {collectionHubs.map((cat, idx) => {
               const active = activeTab === cat.id;
               return (
                 <button
@@ -889,12 +890,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="button"
                   data-focusable="true"
                   onClick={() => setActiveTab(active ? '__for_you__' : cat.id)}
-                  className={`snap-start w-44 sm:w-48 h-24 shrink-0 rounded-[10px] p-4 border text-left flex flex-col justify-between cursor-pointer transition ${
-                    active ? 'bg-elevated border-accent' : 'bg-surface hover:bg-elevated border-white/10'
+                  className={`vistuno-card-surface snap-start w-44 sm:w-52 h-24 shrink-0 rounded-[14px] p-4 border text-left flex flex-col justify-between cursor-pointer ${
+                    active ? 'bg-elevated border-accent' : 'bg-surface hover:bg-elevated border-white/[0.07]'
                   }`}
                 >
-                  <span className="text-[12px] font-medium text-muted tabular-nums">{cat.count} títulos</span>
-                  <span className="text-[15px] font-semibold text-ink line-clamp-2 leading-snug">{cat.name}</span>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted font-mono-meta">
+                    <span>{cat.count} títulos</span>
+                    <span className="opacity-50">{String(idx + 1).padStart(2, '0')}</span>
+                  </div>
+                  <span className="font-display text-[15px] font-semibold text-ink line-clamp-2 leading-snug">{cat.name}</span>
                 </button>
               );
             })}
@@ -906,18 +910,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return (
           <section
             key={sectionId}
-            className="rounded-[12px] bg-surface border border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="vistuno-card-surface rounded-[18px] bg-surface border border-white/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
           >
-            <div className="space-y-1 max-w-xl">
-              <div className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
-                <ShieldCheck size={15} weight="fill" />
-                <span>VISTUNO KIDS & CONTROLE PARENTAL</span>
+            <div className="space-y-2 max-w-xl">
+              <div className="flex items-center gap-3 flex-wrap">
+                <VistunoKidsLogo size="sm" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-elevated border border-white/[0.08] text-[10px] font-semibold uppercase tracking-[0.12em] text-accent font-mono-meta">
+                  <ShieldCheck size={13} weight="fill" />
+                  Controle Parental
+                </span>
               </div>
-              <h3 className="font-display text-lg sm:text-xl font-bold text-ink">
-                Ambiente infantil separado e bloqueio global por PIN
+              <h3 className="font-display text-lg sm:text-2xl font-bold text-ink leading-tight">
+                Ambiente infantil isolado e proteção global por PIN
               </h3>
-              <p className="text-[13px] text-muted leading-relaxed">
-                Ative o Modo Infantil isolado para crianças ou configure o Controle Parental geral para proteger canais, filmes e categorias +18.
+              <p className="text-[13px] sm:text-[14px] text-muted leading-relaxed">
+                Ative o Modo Infantil separado com histórico independente ou configure o Controle Parental geral para proteger canais, filmes e categorias +18.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -925,16 +932,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate('kids')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-accent text-accent-fg text-[14px] font-bold cursor-pointer"
+                className="vistuno-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-accent text-accent-fg text-[14px] font-bold cursor-pointer"
               >
                 <Smiley size={17} weight="fill" />
-                Modo Infantil
+                Abrir Kids
               </button>
               <button
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate('settings')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] bg-elevated border border-white/10 text-ink text-[14px] font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-elevated hover:bg-canvas border border-white/[0.09] text-ink text-[14px] font-semibold cursor-pointer transition"
               >
                 <LockSimple size={16} weight="regular" />
                 Controle Parental
@@ -1013,8 +1020,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
               className={
                 isHeroPortraitArt
-                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-35 blur-2xl scale-110 transition-opacity duration-500'
-                  : 'absolute inset-0 w-full h-full object-cover object-[68%_22%] opacity-90 transition-opacity duration-500'
+                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-35 blur-2xl scale-110 transition-opacity duration-700'
+                  : 'absolute inset-0 w-full h-full object-cover object-[68%_22%] opacity-90 vistuno-hero-kenburns'
               }
             />
 
@@ -1071,33 +1078,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </>
         )}
 
-        <div className="relative z-10 w-full px-4 sm:px-10 lg:px-14 pb-5 sm:pb-10 pt-5 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
-          <div className="max-w-xl lg:max-w-2xl">
+        <div className="relative z-10 w-full px-4 sm:px-10 lg:px-14 pb-6 sm:pb-12 pt-5 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
+          <div key={activeHero?.id || 'empty'} className="max-w-xl lg:max-w-2xl">
             {activeHero ? (
               <>
-                <p className="text-[10px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="vistuno-hero-item vistuno-hero-item-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] text-accent font-mono-meta">
                   {activeHero.kind === 'series' ? 'VISTUNO • SÉRIE' : 'VISTUNO • FILME'}
                 </p>
 
-                <h1 className="mt-1 sm:mt-2 font-display text-2xl sm:text-5xl lg:text-[54px] font-bold text-ink tracking-[-0.025em] leading-[1.08]">
+                <h1
+                  className="vistuno-hero-item vistuno-hero-item-2 mt-1.5 sm:mt-2 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03]"
+                  style={{ fontSize: 'clamp(1.75rem, 4.2vw, 3.65rem)' }}
+                >
                   {activeHero.title}
                 </h1>
 
                 {/* Only render verified/available metadata fields — zero fabricated values */}
-                <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[12px] sm:text-[14px] font-medium text-muted tabular-nums">
+                <div className="vistuno-hero-item vistuno-hero-item-3 mt-2.5 sm:mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-[12px] sm:text-[13px] font-medium text-muted font-mono-meta">
                   {heroYear && <span>{heroYear}</span>}
-                  {heroYear && heroGenre && <span aria-hidden="true">•</span>}
-                  {heroGenre && <span>{heroGenre}</span>}
+                  {heroYear && heroGenre && <span aria-hidden="true" className="opacity-45">•</span>}
+                  {heroGenre && <span className="font-sans">{heroGenre}</span>}
                   {activeHeroEnriched?.duration && (
                     <>
-                      <span aria-hidden="true">•</span>
+                      <span aria-hidden="true" className="opacity-45">•</span>
                       <span>{activeHeroEnriched.duration}</span>
                     </>
                   )}
                   {heroRating && parseFloat(heroRating) > 0 && (
                     <>
-                      <span aria-hidden="true">•</span>
-                      <span className="px-1.5 sm:px-2 py-0.5 rounded-[5px] border border-white/15 bg-surface/70 text-[11px] sm:text-[12px] font-medium text-ink inline-flex items-center gap-1">
+                      <span aria-hidden="true" className="opacity-45">•</span>
+                      <span className="px-2 py-0.5 rounded-[6px] border border-white/12 bg-surface/75 backdrop-blur-sm text-[11px] sm:text-[12px] font-semibold text-ink inline-flex items-center gap-1">
                         <Star size={11} weight="fill" className="text-amber-400" />
                         {parseFloat(heroRating).toFixed(1)}
                       </span>
@@ -1107,12 +1117,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 {/* Only render synopsis when genuinely provided by the source or enriched metadata */}
                 {heroPlot && (
-                  <p className="mt-2 sm:mt-3 text-[13px] sm:text-[16px] leading-[1.45] text-ink/85 line-clamp-2 max-w-xl">
+                  <p className="vistuno-hero-item vistuno-hero-item-4 mt-2.5 sm:mt-3.5 text-[13px] sm:text-[15.5px] leading-[1.52] text-ink/82 line-clamp-2 max-w-xl">
                     {heroPlot}
                   </p>
                 )}
 
-                <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div className="vistuno-hero-item vistuno-hero-item-5 mt-5 sm:mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     data-focusable="true"
@@ -1125,7 +1135,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onNavigate('series');
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-[8px] bg-accent text-accent-fg text-[13px] sm:text-[15px] font-bold hover:brightness-105 cursor-pointer"
+                    className="vistuno-btn-primary inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3 rounded-[10px] bg-accent text-accent-fg text-[13px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
                   >
                     <Play size={15} weight="fill" />
                     Assistir
@@ -1136,7 +1146,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       data-focusable="true"
                       onClick={() => onToggleFavorite(activeHeroFavId)}
-                      className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-3 rounded-[8px] bg-surface/80 hover:bg-elevated border border-white/10 text-[13px] sm:text-[15px] font-medium text-ink cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-[10px] bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/[0.14] text-[13px] sm:text-[15px] font-semibold text-ink transition cursor-pointer"
                     >
                       {heroIsFav ? (
                         <Heart size={15} weight="fill" className="text-live" />
@@ -1155,7 +1165,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         setDetailMovie(activeHero.movieGroup!);
                         setSelectedVariantIdx(0);
                       }}
-                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-[8px] text-[14px] font-medium text-muted hover:text-ink hover:bg-white/5 transition cursor-pointer"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-[10px] text-[14px] font-medium text-muted hover:text-ink hover:bg-white/[0.06] transition cursor-pointer"
                     >
                       <Info size={17} weight="regular" />
                       Detalhes
@@ -1183,12 +1193,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {heroSlides.length > 1 && (
-            <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
-              {heroExternalCredit && (
-                <span className="text-[10px] font-medium text-muted/80 tracking-wide">
-                  {heroExternalCredit}
+            <div className="flex flex-col sm:items-end gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 text-[10px] font-mono-meta text-muted/85 tracking-wider">
+                {heroExternalCredit && <span>{heroExternalCredit}</span>}
+                <span>
+                  {String(safeHeroIdx + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}
                 </span>
-              )}
+              </div>
               <div className="flex items-center gap-1.5">
                 {heroSlides.map((slide, idx) => {
                   const isActive = idx === safeHeroIdx;
@@ -1224,8 +1235,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* DYNAMICALLY ORDERED RAILS */}
-      <div className="px-5 sm:px-10 lg:px-14 pt-4 pb-14 space-y-9">
+      {/* DYNAMICALLY ORDERED RAILS — Generous editorial spacing rhythm */}
+      <div className="px-5 sm:px-10 lg:px-14 pt-6 pb-16 space-y-10 sm:space-y-12">
         {homePrefs.sectionOrder.map((secId) => renderSection(secId))}
       </div>
 
@@ -1361,12 +1372,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* MOVIE DETAIL MODAL WITH REAL ENRICHED DETAILS & PROVENANCE */}
       {detailMovie && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
           onClick={() => setDetailMovie(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
+            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
           >
             <div className="sm:w-56 bg-canvas shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
               {detailMovie.poster || detailEnriched?.poster ? (

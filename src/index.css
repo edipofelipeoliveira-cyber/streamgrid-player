@@ -36,10 +36,18 @@
   --accent-live-rgb: 229 72 77;
   --text-primary: #f4f7fb;
   --text-secondary: #8996a8;
-  --border-subtle: rgba(244, 247, 251, 0.10);
+  --border-subtle: rgba(244, 247, 251, 0.08);
   --focus-ring: 2px solid var(--accent-primary);
-  --radius-card: 10px;
-  --radius-pill: 8px;
+  --radius-card: 12px;
+  --radius-pill: 10px;
+
+  /* Awwwards Motion Easing & Typography System */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-spring: cubic-bezier(0.22, 1.36, 0.36, 1);
+  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Compatibility aliases for existing utility classes (no neon glow!) */
   --sg-bg: var(--bg-canvas);
@@ -196,21 +204,69 @@ body,
   overflow: hidden;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  letter-spacing: -0.008em;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
 h3,
 .font-display {
-  font-family: "Plus Jakarta Sans", "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-display);
   letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.font-mono-meta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Glass Sheen Surface (Awwwards Basic/Dept + Apple TV+ depth) */
+.vistuno-dock-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 52px rgba(0, 0, 0, 0.52);
+  isolation: isolate;
+}
+
+.vistuno-card-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 280ms var(--ease-out), border-color 200ms ease, background-color 200ms ease, box-shadow 280ms var(--ease-out);
+}
+
+/* Poster Frame Craft: Hairline inner rim + slow cinema scale on hover/focus */
+.vistuno-poster-frame {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 10px 26px rgba(0, 0, 0, 0.36);
+}
+
+.vistuno-poster-frame > img {
+  transition: transform 650ms var(--ease-out), filter 400ms ease;
+  will-change: transform;
+}
+
+.group:hover .vistuno-poster-frame > img,
+[data-focusable][data-focused="true"] .vistuno-poster-frame > img,
+[data-focusable]:focus-visible .vistuno-poster-frame > img {
+  transform: scale(1.055);
 }
 
 /* Flat cinematic canvas — NO AI radial neon gradients */
@@ -273,18 +329,20 @@ h3,
   border-color: var(--border-subtle);
 }
 
-/* Canonical DESIGN.md 10-foot TV / Desktop Focus Contract — Crisp outline, zero clipping, zero neon glow */
+/* Canonical DESIGN.md + Awwwards 10-foot TV / Desktop Focus Contract */
 [data-focusable] {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 140ms ease, box-shadow 180ms ease;
+  transition: transform 240ms var(--ease-out), outline-color 160ms ease, box-shadow 240ms var(--ease-out);
   outline: 2px solid transparent;
   outline-offset: 3px;
 }
 
 [data-focusable][data-focused="true"],
 [data-focusable]:focus-visible {
-  transform: scale(1.03);
+  transform: scale(1.035);
   outline: var(--focus-ring);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    0 18px 36px rgba(0, 0, 0, 0.58);
   z-index: 3;
 }
 
@@ -292,9 +350,15 @@ h3,
   [data-focusable]:hover {
     transform: scale(1.03);
     outline: var(--focus-ring);
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.32),
+      0 18px 34px rgba(0, 0, 0, 0.54);
     z-index: 3;
   }
+}
+
+[data-focusable]:active {
+  transform: scale(0.985);
 }
 
 /* Avatar-only TV focus contract (prevents double border around avatar + label) */
@@ -494,6 +558,80 @@ h3,
   will-change: transform, opacity, filter;
 }
 
+/* Hero Editorial Choreographed Reveal & Slow Cinema Ken Burns */
+@keyframes vistunoHeroStagger {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vistunoHeroKenBurns {
+  from {
+    transform: scale(1.055);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes vistunoModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.vistuno-hero-kenburns {
+  animation: vistunoHeroKenBurns 12s var(--ease-out) both;
+  will-change: transform;
+}
+
+.vistuno-hero-item {
+  animation: vistunoHeroStagger 620ms var(--ease-out) both;
+}
+
+.vistuno-hero-item-1 { animation-delay: 0ms; }
+.vistuno-hero-item-2 { animation-delay: 55ms; }
+.vistuno-hero-item-3 { animation-delay: 115ms; }
+.vistuno-hero-item-4 { animation-delay: 170ms; }
+.vistuno-hero-item-5 { animation-delay: 225ms; }
+
+.vistuno-modal-in {
+  animation: vistunoModalIn 320ms var(--ease-out) both;
+}
+
+/* Primary CTA subtle light sheen on hover */
+.vistuno-btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 220ms var(--ease-out), filter 200ms ease, box-shadow 240ms var(--ease-out);
+}
+
+.vistuno-btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+  transform: translateX(-110%);
+  transition: transform 620ms var(--ease-out);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .vistuno-btn-primary:hover::after {
+    transform: translateX(110%);
+  }
+}
+
 /* Floating Drawer Slide-In Animation (Personalizar Início) */
 @keyframes vistunoDrawerSlideIn {
   from {
@@ -507,18 +645,18 @@ h3,
 }
 
 .vistuno-drawer-in {
-  animation: vistunoDrawerSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoDrawerSlideIn 320ms var(--ease-out) both;
 }
 
-/* Smooth, unhurried Kids Portal Entry & Exit Cinema Transitions */
+/* Smooth, unhurried, zero-glitch Kids Portal Entry (2.8s) & Exit (1.8s) Cinema Transitions */
 @keyframes vistunoKidsPortalIn {
   0% {
     opacity: 0;
   }
-  18% {
+  14% {
     opacity: 1;
   }
-  78% {
+  82% {
     opacity: 1;
   }
   100% {
@@ -529,19 +667,19 @@ h3,
 @keyframes vistunoKidsPortalLogo {
   0% {
     opacity: 0;
-    transform: scale(0.86) translateY(10px);
+    transform: scale(0.86) translateY(12px);
   }
-  26% {
+  20% {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
-  78% {
+  82% {
     opacity: 1;
-    transform: scale(1.02) translateY(0);
+    transform: scale(1.03) translateY(0);
   }
   100% {
     opacity: 0;
-    transform: scale(1.06) translateY(-6px);
+    transform: scale(1.07) translateY(-8px);
   }
 }
 
@@ -565,29 +703,29 @@ h3,
 }
 
 .vistuno-kids-portal-in {
-  animation: vistunoKidsPortalIn 1950ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoKidsPortalIn 2800ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vistuno-kids-portal-out {
-  animation: vistunoKidsPortalIn 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoKidsPortalIn 1800ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vistuno-kids-portal-logo-in {
-  animation: vistunoKidsPortalLogo 1950ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoKidsPortalLogo 2800ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vistuno-kids-portal-logo-out {
-  animation: vistunoKidsPortalLogo 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoKidsPortalLogo 1800ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vistuno-kids-portal-bar-in {
   transform-origin: left center;
-  animation: vistunoKidsPortalProgress 1500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  animation: vistunoKidsPortalProgress 2150ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
 }
 
 .vistuno-kids-portal-bar-out {
   transform-origin: left center;
-  animation: vistunoKidsPortalProgress 980ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: vistunoKidsPortalProgress 1300ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
 }
 
 .vistuno-kids-bob {
@@ -601,6 +739,18 @@ h3,
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Awwwards Accessibility Requirement: First-class Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 ::-webkit-scrollbar {

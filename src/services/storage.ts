@@ -359,10 +359,15 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       parsed.pageTransitionDurationMs === 750 || parsed.pageTransitionDurationMs === 1000
         ? parsed.pageTransitionDurationMs
         : 550;
+    const sfxEnabled = typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true;
+    const sfxVolume =
+      parsed.sfxVolume === 'soft' || parsed.sfxVolume === 'crisp' ? parsed.sfxVolume : 'medium';
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
       pageTransition,
       pageTransitionDurationMs,
+      sfxEnabled,
+      sfxVolume,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),
