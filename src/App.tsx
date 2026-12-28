@@ -88,6 +88,7 @@ import { applyParentalFilter } from './utils/parental';
 import { applyThemeToDocument, resolveActivePalette } from './utils/themeEngine';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
+import { VistunoKidsLogo } from './components/VistunoKidsLogo';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { ProfileSelectorOverlay } from './components/ProfileSelectorOverlay';
 import { PlaylistModal } from './components/PlaylistModal';
@@ -193,6 +194,7 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
+  const [kidsPortal, setKidsPortal] = useState<'entering' | 'exiting' | null>(null);
 
   const [accent, setAccent] = useState<AccentId>(() => loadAccent(activeProfileId));
   const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() =>
@@ -430,11 +432,37 @@ export default function App() {
     [settingsTab]
   );
 
+  const triggerKidsTransition = useCallback((mode: 'entering' | 'exiting', onMidpoint: () => void) => {
+    setKidsPortal(mode);
+    window.setTimeout(() => {
+      onMidpoint();
+    }, mode === 'entering' ? 320 : 240);
+    window.setTimeout(() => {
+      setKidsPortal(null);
+    }, mode === 'entering' ? 980 : 760);
+  }, []);
+
   const navigateTo = useCallback(
     (next: NavSection) => {
       if (kidsLocked && next !== 'kids') return;
       setMobileDrawerOpen(false);
       if (next === nav) return;
+
+      // Dedicated joyful portal animation when entering or leaving VISTUNO KIDS
+      if (next === 'kids' && nav !== 'kids') {
+        triggerKidsTransition('entering', () => {
+          setNavHistory((prev) => [...prev.slice(-15), nav]);
+          setNav('kids');
+        });
+        return;
+      }
+      if (nav === 'kids' && next !== 'kids') {
+        triggerKidsTransition('exiting', () => {
+          setNavHistory((prev) => [...prev.slice(-15), nav]);
+          setNav(next);
+        });
+        return;
+      }
 
       const currIdx = ALL_NAV_ORDER.indexOf(nav);
       const nextIdx = ALL_NAV_ORDER.indexOf(next);
@@ -464,7 +492,7 @@ export default function App() {
         // ignore
       }
     },
-    [nav, kidsLocked, parentalConfig, parentalPin, parentalUnlocked, requestParentalUnlock]
+    [nav, kidsLocked, parentalConfig, parentalPin, parentalUnlocked, requestParentalUnlock, triggerKidsTransition]
   );
 
   const handleGoBack = useCallback(() => {
@@ -1188,26 +1216,71 @@ export default function App() {
     );
   }
 
-  // ISOLATED KIDS LOCKED MODE
-  if (kidsLocked && catalog) {
+  const kidsPortalOverlay = kidsPortal ? (
+    <div
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 pointer-events-none ${
+        kidsPortal === 'entering' ? 'vistuno-kids-portal-in' : 'vistuno-kids-portal-out'
+      }`}
+      style={{
+        background:
+          kidsPortal === 'entering'
+            ? 'radial-gradient(circle at 50% 45%, #2b3582 0%, #161c4d 55%, #0e1333 100%)'
+            : 'radial-gradient(circle at 50% 50%, var(--bg-surface) 0%, var(--bg-canvas) 75%)',
+      }}
+    >
+      {kidsPortal === 'entering' ? (
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="vistuno-kids-bob">
+            <VistunoKidsLogo size="lg" />
+          </div>
+          <p className="font-display text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
+            Entrando no mundo infantil seguro...
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-300 animate-bounce" />
+            <span className="w-2.5 h-2.5 rounded-full bg-pink-400 animate-bounce [animation-delay:120ms]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-bounce [animation-delay:240ms]" />
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3 text-center">
+          <VistunoLogo size="lg" />
+          <p className="text-xs sm:text-sm font-semibold text-muted tracking-wide">Voltando ao VISTUNO...</p>
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Hides ALL adult navigation bars completely!)
+  if ((nav === 'kids' || kidsLocked) && catalog && filteredCatalog) {
     return (
-      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-canvas">
+      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#10163b]">
         <KidsView
-          liveCategories={catalog.liveCategories}
-          vodCategories={catalog.vodCategories}
-          seriesCategories={catalog.seriesCategories}
-          channels={catalog.liveChannels}
-          movies={catalog.vodItems}
-          series={catalog.seriesItems}
+          channels={filteredCatalog.liveChannels}
+          movies={filteredCatalog.vodItems}
+          series={filteredCatalog.seriesItems}
           groupDuplicates={groupDuplicates}
           parentalPin={parentalPin}
-          kidsLocked={true}
+          kidsLocked={kidsLocked}
+          isKidsProfile={Boolean(activeProfile?.isKids)}
           onSaveParentalPin={handleSaveParentalPin}
           onSetKidsLocked={handleSetKidsLocked}
-          onExitKids={() => setNav('home')}
+          onExitKids={() => {
+            triggerKidsTransition('exiting', () => {
+              setNav('home');
+            });
+          }}
+          onSwitchProfile={() => {
+            triggerKidsTransition('exiting', () => {
+              setNav('home');
+              setProfileGateDismissable(false);
+              setShowProfileGate(true);
+            });
+          }}
           onPlayChannel={handleOpenLiveFullscreen}
           onPlayMovie={handlePlayMovie}
-          onOpenSeriesItem={() => {}}
+          onLoadSeasons={handleLoadSeriesSeasons}
+          onPlayEpisode={handlePlayEpisode}
         />
 
         {fullscreenTarget && (
@@ -1223,8 +1296,10 @@ export default function App() {
           />
         )}
 
+        {kidsPortalOverlay}
+
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/10 text-xs font-semibold text-ink shadow-2xl">
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#151b45] border border-white/15 text-xs font-semibold text-white shadow-2xl">
             {toast}
           </div>
         )}
@@ -1798,24 +1873,6 @@ export default function App() {
             initialSeries={pendingOpenSeries}
             onConsumedInitialSeries={() => setPendingOpenSeries(null)}
           />
-        ) : nav === 'kids' && catalog ? (
-          <KidsView
-            liveCategories={catalog.liveCategories}
-            vodCategories={catalog.vodCategories}
-            seriesCategories={catalog.seriesCategories}
-            channels={catalog.liveChannels}
-            movies={catalog.vodItems}
-            series={catalog.seriesItems}
-            groupDuplicates={groupDuplicates}
-            parentalPin={parentalPin}
-            kidsLocked={false}
-            onSaveParentalPin={handleSaveParentalPin}
-            onSetKidsLocked={handleSetKidsLocked}
-            onExitKids={() => navigateTo('home')}
-            onPlayChannel={handleOpenLiveFullscreen}
-            onPlayMovie={handlePlayMovie}
-            onOpenSeriesItem={handleOpenSeriesCard}
-          />
         ) : nav === 'multiview' && filteredCatalog ? (
           <MultiviewScreen
             channels={filteredCatalog.liveChannels}
@@ -2129,6 +2186,8 @@ export default function App() {
           onClose={() => setFullscreenTarget(null)}
         />
       )}
+
+      {kidsPortalOverlay}
 
       {/* Clean Toast */}
       {toast && (

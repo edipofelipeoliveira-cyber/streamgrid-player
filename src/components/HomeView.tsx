@@ -952,9 +952,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">
-      {/* TOP FILTER TABS + PERSONALIZE BUTTON */}
-      <div className="px-5 sm:px-10 lg:px-14 pt-4 pb-2 flex items-center justify-between gap-4 relative z-20">
-        <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar">
+      {/* TOP FILTER TABS + REFINED FLOATING "SEÇÕES" PILL */}
+      <div className="px-5 sm:px-10 lg:px-14 pt-4 pb-2 flex items-center justify-between gap-3 relative z-20">
+        <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar pr-8 tabs-fade-right min-w-0 flex-1">
           {topTabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -962,7 +962,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative shrink-0 pb-1.5 text-[14px] font-semibold transition-colors cursor-pointer ${
+                className={`relative shrink-0 pb-1.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${
                   active ? 'text-ink' : 'text-muted hover:text-ink'
                 }`}
               >
@@ -975,11 +975,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <button
           type="button"
+          data-focusable="true"
           onClick={() => setCustomizeOpen(true)}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-[12px] font-medium text-muted hover:text-ink transition cursor-pointer"
+          className="shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/95 hover:bg-elevated border border-white/10 text-xs font-semibold text-ink transition cursor-pointer shadow-sm"
           title="Escolher e reordenar seções da página inicial"
         >
-          <SlidersHorizontal size={15} weight="regular" />
+          <SlidersHorizontal size={14} weight="bold" className="text-accent" />
           <span className="hidden sm:inline">Seções</span>
         </button>
       </div>
@@ -1228,99 +1229,134 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {homePrefs.sectionOrder.map((secId) => renderSection(secId))}
       </div>
 
-      {/* CLEAN HOME CUSTOMIZER DRAWER — ONLY Visible Sections + Reorder Up/Down */}
-      {customizeOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 flex justify-end"
-          onClick={() => setCustomizeOpen(false)}
-        >
+      {/* TV-FIRST FLOATING HOME CUSTOMIZER DRAWER — Animated, Rounded, Switches + Reorder */}
+      {customizeOpen && (() => {
+        const visibleCount = homePrefs.sectionOrder.filter((id) => {
+          const m = SECTION_META[id];
+          return m && Boolean(homePrefs[m.toggleKey]);
+        }).length;
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md h-full bg-surface border-l border-white/10 flex flex-col shadow-2xl"
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end p-2.5 sm:p-4"
+            onClick={() => setCustomizeOpen(false)}
           >
-            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-base font-bold text-ink">Personalizar Início</h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Escolha quais seções aparecem e a ordem delas na tela inicial
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCustomizeOpen(false)}
-                className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
-              >
-                <X size={18} weight="bold" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-2">
-              {homePrefs.sectionOrder.map((secId, idx) => {
-                const meta = SECTION_META[secId];
-                if (!meta) return null;
-                const checked = Boolean(homePrefs[meta.toggleKey]);
-                return (
-                  <div
-                    key={secId}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-elevated border border-white/10"
-                  >
-                    <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => onUpdateHomePrefs({ [meta.toggleKey]: e.target.checked })}
-                        className="w-4 h-4 accent-accent cursor-pointer shrink-0"
-                      />
-                      <span
-                        className={`text-[13px] font-medium truncate ${
-                          checked ? 'text-ink' : 'text-muted'
-                        }`}
-                      >
-                        {meta.label}
-                      </span>
-                    </label>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveSection(idx, -1)}
-                        aria-label={`Mover ${meta.label} para cima`}
-                        className="p-1.5 rounded-[6px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-30 cursor-pointer"
-                      >
-                        <ArrowUp size={13} weight="bold" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === homePrefs.sectionOrder.length - 1}
-                        onClick={() => moveSection(idx, 1)}
-                        aria-label={`Mover ${meta.label} para baixo`}
-                        className="p-1.5 rounded-[6px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-30 cursor-pointer"
-                      >
-                        <ArrowDown size={13} weight="bold" />
-                      </button>
-                    </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md h-full rounded-[22px] bg-surface/98 border border-white/10 flex flex-col shadow-2xl overflow-hidden vistuno-drawer-in"
+            >
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal size={16} weight="bold" className="text-accent shrink-0" />
+                    <h2 className="font-display text-base font-bold text-ink truncate">Personalizar Início</h2>
                   </div>
-                );
-              })}
-            </div>
+                  <p className="text-[11px] text-muted mt-0.5 tabular-nums">
+                    {visibleCount} de {homePrefs.sectionOrder.length} seções visíveis • Use ↑ ↓ para reordenar
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => setCustomizeOpen(false)}
+                  aria-label="Fechar Personalizar Início"
+                  className="w-9 h-9 rounded-[10px] bg-elevated hover:bg-elevated/80 text-ink flex items-center justify-center cursor-pointer shrink-0 transition"
+                >
+                  <X size={16} weight="bold" />
+                </button>
+              </div>
 
-            <div className="p-4 border-t border-white/10 bg-canvas/60">
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomizeOpen(false);
-                  onNavigate('settings');
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-xs font-semibold text-ink cursor-pointer"
-              >
-                <Gear size={15} weight="regular" className="text-accent" />
-                Tempo do carrossel e metadados em Configurações
-              </button>
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
+                {homePrefs.sectionOrder.map((secId, idx) => {
+                  const meta = SECTION_META[secId];
+                  if (!meta) return null;
+                  const checked = Boolean(homePrefs[meta.toggleKey]);
+                  return (
+                    <div
+                      key={secId}
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[12px] border transition ${
+                        checked
+                          ? 'bg-elevated/80 border-white/10'
+                          : 'bg-canvas/70 border-white/[0.06] opacity-70'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={checked}
+                        data-focusable="true"
+                        onClick={() => onUpdateHomePrefs({ [meta.toggleKey]: !checked })}
+                        className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <span className="text-[10px] font-mono font-bold text-muted w-5 text-center shrink-0 tabular-nums">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${
+                            checked ? 'bg-accent' : 'bg-surface border border-white/15'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform shadow ${
+                              checked ? 'translate-x-4 bg-accent-fg' : 'translate-x-0 bg-muted'
+                            }`}
+                          />
+                        </span>
+                        <span
+                          className={`text-[13px] font-semibold truncate ${
+                            checked ? 'text-ink' : 'text-muted'
+                          }`}
+                        >
+                          {meta.label}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-focusable="true"
+                          disabled={idx === 0}
+                          onClick={() => moveSection(idx, -1)}
+                          aria-label={`Mover ${meta.label} para cima`}
+                          className="w-8 h-8 rounded-[8px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-25 flex items-center justify-center cursor-pointer transition"
+                        >
+                          <ArrowUp size={13} weight="bold" />
+                        </button>
+                        <button
+                          type="button"
+                          data-focusable="true"
+                          disabled={idx === homePrefs.sectionOrder.length - 1}
+                          onClick={() => moveSection(idx, 1)}
+                          aria-label={`Mover ${meta.label} para baixo`}
+                          className="w-8 h-8 rounded-[8px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-25 flex items-center justify-center cursor-pointer transition"
+                        >
+                          <ArrowDown size={13} weight="bold" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="p-3.5 border-t border-white/10 bg-canvas/50">
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => {
+                    setCustomizeOpen(false);
+                    onNavigate('settings');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[10px] bg-elevated hover:bg-elevated/80 border border-white/10 text-xs font-semibold text-ink cursor-pointer transition"
+                >
+                  <Gear size={15} weight="regular" className="text-accent" />
+                  Velocidade do carrossel e artes HD em Configurações
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MOVIE DETAIL MODAL WITH REAL ENRICHED DETAILS & PROVENANCE */}
       {detailMovie && (
