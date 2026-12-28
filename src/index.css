@@ -428,22 +428,22 @@ h3,
 }
 
 .vistuno-trans-slide-fwd {
-  animation: vistunoSlideFwd var(--page-trans-duration, 350ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoSlideFwd var(--page-trans-duration, 550ms) cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .vistuno-trans-slide-back {
-  animation: vistunoSlideBack var(--page-trans-duration, 350ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoSlideBack var(--page-trans-duration, 550ms) cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .vistuno-trans-zoom {
-  animation: vistunoZoomIn var(--page-trans-duration, 350ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vistunoZoomIn var(--page-trans-duration, 550ms) cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 .vistuno-trans-fade {
-  animation: vistunoSoftDissolve var(--page-trans-duration, 350ms) cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation: vistunoSoftDissolve var(--page-trans-duration, 550ms) cubic-bezier(0.25, 1, 0.5, 1) both;
   will-change: transform, opacity, filter;
 }
 

@@ -559,9 +559,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     hint="Escolha a velocidade de transição entre as telas."
                     value={userPrefs.pageTransitionDurationMs}
                     options={[
-                      { value: 200, label: '0,2s (Rápida)' },
-                      { value: 350, label: '0,35s (Padrão)' },
-                      { value: 550, label: '0,55s (Cinema)' },
+                      { value: 550, label: '0,55s (Padrão)' },
+                      { value: 750, label: '0,75s (Suave)' },
+                      { value: 1000, label: '1,0s (Imersiva)' },
                     ]}
                     onChange={(pageTransitionDurationMs) => {
                       onUpdateUserPrefs({ ...userPrefs, pageTransitionDurationMs });

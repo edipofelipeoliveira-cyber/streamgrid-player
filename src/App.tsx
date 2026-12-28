@@ -531,7 +531,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty(
       '--page-trans-duration',
-      `${userPrefs.pageTransitionDurationMs || 350}ms`
+      `${userPrefs.pageTransitionDurationMs || 550}ms`
     );
   }, [userPrefs.pageTransitionDurationMs]);
 
