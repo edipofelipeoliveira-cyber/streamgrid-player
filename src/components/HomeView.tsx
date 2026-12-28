@@ -41,6 +41,7 @@ import { groupLiveChannels, groupVodItems } from '../utils/dedupe';
 import { isItemRestricted } from '../utils/parental';
 import { getCachedMetadata, removeCachedMetadata, resolveEnrichedMetadata } from '../services/metadataEnricher';
 import { ScrollRail } from './ScrollRail';
+import { Top10Rank } from './Top10Rank';
 
 interface HomeViewProps {
   activePlaylist: PlaylistSource | null;
@@ -724,11 +725,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 }}
                 className="snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[10px] pr-1"
               >
-                <span className="top10-digit text-[70px] sm:text-[84px] select-none -mr-3 z-10 pb-6 tabular-nums">
-                  {idx + 1}
-                </span>
-                <div className="w-32 sm:w-36">
-                  <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="-mr-4 sm:-mr-5 z-10 pb-5 pointer-events-none">
+                  <Top10Rank rank={idx + 1} />
+                </div>
+                <div className="w-28 sm:w-36">
+                  <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                     {g.poster ? (
                       <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                     ) : (
@@ -736,8 +737,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <FilmSlate size={24} weight="regular" />
                       </div>
                     )}
+                    {g.variants.length > 1 && (
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[10px] font-semibold text-[#25DCC3] tabular-nums">
+                        {g.variants.length}x
+                      </span>
+                    )}
+                    {g.rating && parseFloat(g.rating) > 0 && (
+                      <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                        <Star size={9} weight="fill" className="text-amber-400" />
+                        {parseFloat(g.rating).toFixed(1)}
+                      </span>
+                    )}
                   </div>
-                  <p className="pt-2 text-[13px] font-semibold text-[#F4F7FB] truncate">{g.cleanTitle}</p>
+                  <p className="pt-2 text-[12px] sm:text-[13px] font-semibold text-[#F4F7FB] truncate">{g.cleanTitle}</p>
                 </div>
               </button>
             ))}

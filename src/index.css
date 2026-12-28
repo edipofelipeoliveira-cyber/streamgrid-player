@@ -302,15 +302,6 @@ h3,
   animation: vistunoHeroProgress var(--hero-duration, 7s) linear forwards;
 }
 
-.top10-digit {
-  font-family: "Plus Jakarta Sans", "Manrope", sans-serif;
-  font-weight: 800;
-  line-height: 0.84;
-  -webkit-text-stroke: 1.5px rgba(244, 247, 251, 0.35);
-  color: rgba(16, 24, 39, 0.9);
-  text-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
-}
-
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
