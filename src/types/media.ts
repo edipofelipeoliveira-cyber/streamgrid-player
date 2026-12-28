@@ -24,18 +24,19 @@ export interface AccentTheme {
   label: string;
   hex: string;
   softHex: string;
+  glowHex: string;
   ring: string;
 }
 
 export const ACCENT_THEMES: AccentTheme[] = [
-  { id: 'blue', label: 'Azul', hex: '#2563eb', softHex: 'rgba(37,99,235,0.18)', ring: '#60a5fa' },
-  { id: 'cyan', label: 'Ciano', hex: '#0891b2', softHex: 'rgba(8,145,178,0.18)', ring: '#22d3ee' },
-  { id: 'teal', label: 'Turquesa', hex: '#0d9488', softHex: 'rgba(13,148,136,0.18)', ring: '#2dd4bf' },
-  { id: 'indigo', label: 'Índigo', hex: '#4f46e5', softHex: 'rgba(79,70,229,0.18)', ring: '#818cf8' },
-  { id: 'purple', label: 'Roxo', hex: '#7c3aed', softHex: 'rgba(124,58,237,0.18)', ring: '#a78bfa' },
-  { id: 'pink', label: 'Rosa', hex: '#db2777', softHex: 'rgba(219,39,119,0.18)', ring: '#f472b6' },
-  { id: 'emerald', label: 'Verde', hex: '#059669', softHex: 'rgba(5,150,105,0.18)', ring: '#34d399' },
-  { id: 'amber', label: 'Âmbar', hex: '#d97706', softHex: 'rgba(217,119,6,0.18)', ring: '#fbbf24' },
+  { id: 'blue', label: 'Azul Apple', hex: '#0a84ff', softHex: 'rgba(10,132,255,0.16)', glowHex: 'rgba(10,132,255,0.22)', ring: '#60a5fa' },
+  { id: 'cyan', label: 'Ciano', hex: '#06b6d4', softHex: 'rgba(6,182,212,0.16)', glowHex: 'rgba(6,182,212,0.20)', ring: '#22d3ee' },
+  { id: 'teal', label: 'Turquesa', hex: '#14b8a6', softHex: 'rgba(20,184,166,0.16)', glowHex: 'rgba(20,184,166,0.20)', ring: '#2dd4bf' },
+  { id: 'indigo', label: 'Índigo', hex: '#6366f1', softHex: 'rgba(99,102,241,0.18)', glowHex: 'rgba(99,102,241,0.24)', ring: '#818cf8' },
+  { id: 'purple', label: 'Violeta', hex: '#8b5cf6', softHex: 'rgba(139,92,246,0.18)', glowHex: 'rgba(139,92,246,0.24)', ring: '#a78bfa' },
+  { id: 'pink', label: 'Magenta', hex: '#ec4899', softHex: 'rgba(236,72,153,0.16)', glowHex: 'rgba(236,72,153,0.20)', ring: '#f472b6' },
+  { id: 'emerald', label: 'Esmeralda', hex: '#10b981', softHex: 'rgba(16,185,129,0.16)', glowHex: 'rgba(16,185,129,0.20)', ring: '#34d399' },
+  { id: 'amber', label: 'Âmbar', hex: '#f59e0b', softHex: 'rgba(245,158,11,0.16)', glowHex: 'rgba(245,158,11,0.20)', ring: '#fbbf24' },
 ];
 
 export interface XtreamConfig {

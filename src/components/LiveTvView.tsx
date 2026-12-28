@@ -109,7 +109,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     : 0;
   const remainingMins = currentProgram ? Math.max(0, Math.round((currentProgram.end - now) / 60000)) : null;
 
-  // Timeline header ticks (3 slots starting from current half-hour)
   const timelineStart = useMemo(() => {
     const d = new Date(now);
     d.setMinutes(d.getMinutes() < 30 ? 0 : 30, 0, 0);
@@ -133,15 +132,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     minute: '2-digit',
   });
 
+  const favCount = useMemo(() => channels.filter((c) => favorites.has(c.id)).length, [channels, favorites]);
+  const histCount = useMemo(() => channels.filter((c) => historyIds.has(c.id)).length, [channels, historyIds]);
+
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
-      {/* Column 1: Playlists & Groups (TiviMate-style clean dark column) */}
-      <aside className="w-60 lg:w-64 shrink-0 bg-[#0d1320] border-r border-white/5 flex flex-col min-h-0">
-        <div className="p-3 border-b border-white/5">
+      {/* DESKTOP / TV LEFT COLUMN: Playlists & Categories (>= md) */}
+      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 bg-[#080c15]/90 border-r border-white/[0.06] flex-col min-h-0">
+        <div className="p-3 border-b border-white/[0.06]">
           <button
             type="button"
             onClick={() => setPlaylistsOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-xs font-semibold text-white transition cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.07] text-xs font-semibold text-white transition cursor-pointer"
           >
             <span className="truncate">
               {playlists.find((p) => p.id === activePlaylistId)?.name || 'Playlist ativa'}
@@ -161,7 +163,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   }}
                   className={`w-full text-left px-3 py-1.5 rounded-lg text-xs truncate transition cursor-pointer ${
                     pl.id === activePlaylistId
-                      ? 'accent-soft-bg accent-text font-medium'
+                      ? 'accent-soft-bg accent-text font-semibold'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
                   }`}
                 >
@@ -172,7 +174,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           )}
         </div>
 
-        {/* Category list */}
         <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
           <button
             type="button"
@@ -181,46 +182,42 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               setVisibleLimit(80);
             }}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-white text-slate-950 font-semibold' : 'text-slate-300 hover:bg-white/5'
+              selectedCat === '__all__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
             }`}
           >
             <span>Todos os canais</span>
-            <span className="text-[11px] opacity-70">{channels.length}</span>
+            <span className="text-[11px] tabular-nums opacity-70">{channels.length}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-white text-slate-950 font-semibold' : 'text-slate-300 hover:bg-white/5'
+              selectedCat === '__fav__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
               <Heart className="w-3.5 h-3.5 text-rose-400" />
               Favoritos
             </span>
-            <span className="text-[11px] opacity-70">
-              {channels.filter((c) => favorites.has(c.id)).length}
-            </span>
+            <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSelectedCat('__hist__')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__hist__' ? 'bg-white text-slate-950 font-semibold' : 'text-slate-300 hover:bg-white/5'
+              selectedCat === '__hist__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
               <History className="w-3.5 h-3.5 text-sky-400" />
               Recentes
             </span>
-            <span className="text-[11px] opacity-70">
-              {channels.filter((c) => historyIds.has(c.id)).length}
-            </span>
+            <span className="text-[11px] tabular-nums opacity-70">{histCount}</span>
           </button>
 
-          <div className="my-2 h-px bg-white/5" />
+          <div className="my-2 h-px bg-white/[0.06]" />
 
           {categories.map((cat) => {
             const active = selectedCat === cat.id;
@@ -234,25 +231,25 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition cursor-pointer ${
                   active
-                    ? 'accent-bg text-white font-semibold shadow-sm'
+                    ? 'accent-bg text-white font-semibold shadow-[0_4px_16px_-4px_var(--accent-glow)]'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
                 }`}
               >
                 <span className="truncate text-left">{cat.name}</span>
-                <span className="text-[10px] opacity-70 ml-2 shrink-0">{cat.count}</span>
+                <span className="text-[10px] tabular-nums opacity-70 ml-2 shrink-0">{cat.count}</span>
               </button>
             );
           })}
         </div>
       </aside>
 
-      {/* Right Workspace: Top Live Preview + Bottom EPG Channel Grid */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#0b0f17]">
-        {/* Top Preview & Program Details */}
-        <div className="shrink-0 p-4 border-b border-white/5 bg-[#0e1422]/60 flex flex-col lg:flex-row gap-4">
-          {/* 16:9 Live Preview Window */}
+      {/* MAIN LIVE WORKSPACE (Responsive Mobile + Desktop/TV) */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* TOP PLAYER & NOW PLAYING */}
+        <div className="shrink-0 md:p-4 border-b border-white/[0.07] bg-[#090d17]/90 backdrop-blur-md flex flex-col lg:flex-row gap-3 lg:gap-5">
+          {/* 16:9 Live Preview Window — edge-to-edge on mobile, framed card on desktop */}
           <div
-            className="w-full lg:w-[380px] xl:w-[440px] aspect-video rounded-xl overflow-hidden border border-white/10 bg-black shrink-0 relative group cursor-pointer shadow-xl"
+            className="w-full lg:w-[390px] xl:w-[460px] aspect-video max-h-[34dvh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer md:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)]"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel)}
           >
             {activeChannel ? (
@@ -264,7 +261,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   muted={false}
                   autoPlay={true}
                 />
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/10 text-[10px] font-semibold text-white pointer-events-none">
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-bold tracking-wider text-white pointer-events-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
                   AO VIVO
                 </div>
@@ -274,7 +271,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     e.stopPropagation();
                     onOpenFullscreen(activeChannel);
                   }}
-                  className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/15 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                  className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-black/65 hover:bg-black/90 text-white border border-white/15 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
                   title="Assistir em Tela Cheia"
                 >
                   <Maximize2 className="w-4 h-4" />
@@ -288,44 +285,44 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             )}
           </div>
 
-          {/* Active Channel & Program Metadata */}
-          <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+          {/* Active Channel & Program Details */}
+          <div className="px-3.5 pb-3 md:px-0 md:pb-0 flex-1 min-w-0 flex flex-col justify-between">
             {activeChannel ? (
               <>
                 <div>
-                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                    <span className="px-2 py-0.5 rounded bg-white/5 text-slate-300 font-mono">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                    <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-slate-300 font-mono tabular-nums">
                       CH {activeChannel.num}
                     </span>
                     <span className="truncate">{activeChannel.categoryName}</span>
                     {activeChannel.quality && (
-                      <span className="px-1.5 py-0.5 rounded border border-white/15 text-[10px] font-semibold text-slate-200">
+                      <span className="px-1.5 py-0.5 rounded border border-white/15 text-[10px] font-bold text-slate-200">
                         {activeChannel.quality}
                       </span>
                     )}
                   </div>
 
-                  <h1 className="text-xl lg:text-2xl font-bold text-white truncate">
+                  <h1 className="mt-1 font-display text-base sm:text-lg lg:text-2xl font-bold text-white truncate">
                     {currentProgram ? currentProgram.title : activeChannel.name}
                   </h1>
 
-                  <div className="mt-1.5 flex items-center gap-3 text-xs text-slate-300">
-                    <span className="font-medium accent-text">{activeChannel.name}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-300">
+                    <span className="font-semibold accent-text">{activeChannel.name}</span>
                     {currentProgram && (
                       <>
-                        <span className="text-slate-500">•</span>
-                        <span>
+                        <span className="text-slate-600">•</span>
+                        <span className="tabular-nums text-slate-300">
                           {formatClock(currentProgram.start)} – {formatClock(currentProgram.end)}
                         </span>
                         {remainingMins !== null && (
-                          <span className="text-slate-400">({remainingMins} min restantes)</span>
+                          <span className="text-slate-400 tabular-nums">({remainingMins} min)</span>
                         )}
                       </>
                     )}
                   </div>
 
                   {currentProgram && (
-                    <div className="mt-2.5 w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div className="mt-2 w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full accent-bg transition-all duration-500"
                         style={{ width: `${progressPct}%` }}
@@ -333,18 +330,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     </div>
                   )}
 
-                  <p className="mt-2.5 text-xs text-slate-400 line-clamp-2 max-w-2xl leading-relaxed">
+                  <p className="hidden md:line-clamp-2 mt-2.5 text-xs text-slate-400 max-w-2xl leading-relaxed">
                     {currentProgram?.description ||
                       'Clique no preview ou pressione Enter no canal selecionado para abrir o player em tela cheia com zapping rápido.'}
                   </p>
                 </div>
 
-                {/* Quick Action Bar */}
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                {/* Action Pills (horizontally scrollable on mobile for zero wrap clutter) */}
+                <div className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                   <button
                     type="button"
                     onClick={() => onOpenFullscreen(activeChannel)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl accent-bg text-white text-xs font-semibold hover:brightness-110 transition cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-semibold hover:brightness-110 active:scale-95 transition cursor-pointer shadow-[0_6px_18px_-4px_var(--accent-glow)]"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     Tela Cheia
@@ -353,20 +350,20 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(activeChannel.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border active:scale-95 transition cursor-pointer ${
                       favorites.has(activeChannel.id)
                         ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                        : 'bg-white/[0.04] border-white/10 text-slate-200 hover:bg-white/10'
+                        : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'
                     }`}
                   >
                     <Heart className={`w-3.5 h-3.5 ${favorites.has(activeChannel.id) ? 'fill-rose-500 text-rose-500' : ''}`} />
-                    {favorites.has(activeChannel.id) ? 'Favoritado' : 'Favoritar'}
+                    {favorites.has(activeChannel.id) ? 'Favorito' : 'Favoritar'}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onAddToMultiview(activeChannel)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 transition cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 active:scale-95 transition cursor-pointer"
                   >
                     <Columns2 className="w-3.5 h-3.5" />
                     Multi-Tela
@@ -376,11 +373,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     <button
                       type="button"
                       onClick={onRecallPrevious}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 transition cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 active:scale-95 transition cursor-pointer"
                       title="Atalho: R"
                     >
                       <History className="w-3.5 h-3.5" />
-                      Voltar: {previousChannel.name}
+                      <span className="max-w-28 truncate">{previousChannel.name}</span>
                     </button>
                   )}
                 </div>
@@ -391,44 +388,109 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           </div>
         </div>
 
-        {/* EPG Header Bar + Quick Filter */}
-        <div className="shrink-0 px-4 py-2.5 bg-[#0e1422] border-b border-white/5 flex items-center gap-4">
-          <div className="w-56 lg:w-64 shrink-0 flex items-center gap-2">
-            <span className="text-xs font-medium accent-text capitalize whitespace-nowrap">{todayFormatted}</span>
+        {/* MOBILE HORIZONTAL CATEGORY PILLS + SEARCH (< md) */}
+        <div className="md:hidden shrink-0 px-3 py-2.5 bg-[#070a12] border-b border-white/[0.06] space-y-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setSelectedCat('__all__')}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                selectedCat === '__all__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
+              }`}
+            >
+              Todos ({channels.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCat('__fav__')}
+              className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                selectedCat === '__fav__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
+              }`}
+            >
+              <Heart className="w-3 h-3 text-rose-400" />
+              Favoritos ({favCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCat('__hist__')}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                selectedCat === '__hist__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
+              }`}
+            >
+              Recentes
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setSelectedCat(cat.id);
+                  setVisibleLimit(80);
+                }}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                  selectedCat === cat.id ? 'accent-bg text-white font-semibold' : 'bg-white/[0.06] text-slate-300'
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
           </div>
 
-          <div className="hidden md:grid grid-cols-4 flex-1 text-[11px] text-slate-400 font-mono">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={channelQuery}
+              onChange={(e) => setChannelQuery(e.target.value)}
+              placeholder="Filtrar canal ao vivo..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-base sm:text-xs text-white placeholder-slate-500"
+            />
+          </div>
+        </div>
+
+        {/* DESKTOP EPG HEADER BAR (>= md) */}
+        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-[#090e19] border-b border-white/[0.06] items-center gap-4">
+          <div className="w-60 lg:w-72 shrink-0 flex items-center gap-2">
+            <span className="text-xs font-semibold accent-text capitalize whitespace-nowrap tabular-nums">
+              {todayFormatted}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 flex-1 text-[11px] text-slate-400 font-mono tabular-nums">
             {timelineTicks.map((tk) => (
               <span key={tk}>{formatClock(tk)}</span>
             ))}
           </div>
 
-          <div className="relative w-44 sm:w-52 shrink-0">
+          <div className="relative w-52 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
             <input
               type="text"
               value={channelQuery}
               onChange={(e) => setChannelQuery(e.target.value)}
               placeholder="Filtrar canal..."
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-white/10 text-xs text-white placeholder-slate-500"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-xs text-white placeholder-slate-500"
             />
           </div>
         </div>
 
-        {/* Channel + EPG Timeline Rows */}
+        {/* CHANNEL LIST & EPG TIMELINE */}
         <div className="flex-1 overflow-y-auto relative">
           {filteredChannels.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-500 p-8 text-center">
               <Radio className="w-10 h-10 mb-3 opacity-35" />
               <p className="text-sm font-medium text-slate-300">Nenhum canal encontrado</p>
-              <p className="text-xs mt-1">Tente limpar o filtro ou escolher outra categoria à esquerda.</p>
+              <p className="text-xs mt-1">Tente limpar o filtro ou escolher outra categoria.</p>
             </div>
           ) : (
-            <div className="divide-y divide-white/[0.04]">
+            <div className="divide-y divide-white/[0.04] pb-6">
               {filteredChannels.slice(0, visibleLimit).map((ch) => {
                 const isSelected = activeChannel?.id === ch.id;
                 const chPrograms = epgByChannel[ch.epgChannelId || ''] || epgByChannel[ch.id] || [];
                 const liveProg = getCurrentProgram(chPrograms, now);
+                const livePct = liveProg
+                  ? Math.max(0, Math.min(100, ((now - liveProg.start) / Math.max(1, liveProg.end - liveProg.start)) * 100))
+                  : 0;
                 const initials = ch.name
                   .split(/\s+/)
                   .slice(0, 2)
@@ -451,85 +513,139 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                         else onSelectChannel(ch);
                       }
                     }}
-                    className={`flex items-stretch min-h-[58px] px-4 transition cursor-pointer ${
-                      isSelected ? 'bg-white/[0.07]' : 'hover:bg-white/[0.03]'
+                    className={`flex items-stretch min-h-[64px] md:min-h-[58px] px-3.5 md:px-4 transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-white/[0.08] border-l-2 accent-border'
+                        : 'hover:bg-white/[0.03] active:bg-white/[0.06]'
                     }`}
                   >
-                    {/* Channel Identity */}
-                    <div className="w-60 lg:w-72 shrink-0 flex items-center gap-3 py-2 pr-3 border-r border-white/5">
-                      <span
-                        className={`text-xs font-mono w-7 text-right shrink-0 ${
-                          isSelected ? 'accent-text font-bold' : 'text-slate-500'
-                        }`}
-                      >
-                        {ch.num}
-                      </span>
-
-                      <div className="w-11 h-8 rounded-lg bg-[#161e2e] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                    {/* MOBILE CHANNEL CARD (< md) */}
+                    <div className="flex md:hidden items-center gap-3 w-full py-2.5">
+                      <div className="w-12 h-9 rounded-xl bg-[#131b2c] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                         {ch.logo ? (
                           <img
                             src={ch.logo}
                             alt={ch.name}
                             loading="lazy"
-                            className="w-full h-full object-contain p-0.5"
+                            className="w-full h-full object-contain p-1"
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).style.display = 'none';
                             }}
                           />
                         ) : (
-                          <span className="text-[10px] font-bold text-slate-300 tracking-tight">{initials}</span>
+                          <span className="text-[11px] font-bold text-slate-300">{initials}</span>
                         )}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-xs font-medium truncate ${
-                            isSelected ? 'accent-text font-semibold' : 'text-slate-100'
-                          }`}
-                        >
-                          {ch.name}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono tabular-nums text-slate-500">{ch.num}</span>
+                          <p className={`text-sm font-semibold truncate ${isSelected ? 'accent-text' : 'text-white'}`}>
+                            {ch.name}
+                          </p>
+                        </div>
+                        <p className="text-xs text-slate-400 truncate mt-0.5">
+                          {liveProg
+                            ? `${liveProg.title} · ${formatClock(liveProg.start)}–${formatClock(liveProg.end)}`
+                            : ch.categoryName}
                         </p>
-                        <p className="text-[10px] text-slate-500 truncate">{ch.categoryName}</p>
+                        {liveProg && (
+                          <div className="mt-1.5 w-full h-1 rounded-full bg-white/10 overflow-hidden">
+                            <div className="h-full accent-bg rounded-full" style={{ width: `${livePct}%` }} />
+                          </div>
+                        )}
                       </div>
 
-                      {isSelected && <Play className="w-3.5 h-3.5 accent-text fill-current shrink-0" />}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFullscreen(ch);
+                        }}
+                        aria-label={`Assistir ${ch.name}`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition active:scale-95 ${
+                          isSelected ? 'accent-bg text-white' : 'bg-white/[0.06] text-slate-300'
+                        }`}
+                      >
+                        <Play className="w-4 h-4 fill-current ml-0.5" />
+                      </button>
                     </div>
 
-                    {/* EPG Horizontal Program Track */}
-                    <div className="flex-1 relative py-1.5 pl-3 flex items-center gap-1.5 overflow-hidden">
-                      {/* Current time indicator line */}
-                      <div
-                        className="hidden md:block absolute top-0 bottom-0 w-px accent-bg opacity-65 pointer-events-none z-10"
-                        style={{ left: `${nowMarkerPct}%` }}
-                      />
+                    {/* DESKTOP CHANNEL + HORIZONTAL EPG TIMELINE (>= md) */}
+                    <div className="hidden md:flex items-stretch w-full">
+                      <div className="w-60 lg:w-72 shrink-0 flex items-center gap-3 py-2 pr-3 border-r border-white/[0.06]">
+                        <span
+                          className={`text-xs font-mono tabular-nums w-7 text-right shrink-0 ${
+                            isSelected ? 'accent-text font-bold' : 'text-slate-500'
+                          }`}
+                        >
+                          {ch.num}
+                        </span>
 
-                      {chPrograms.length > 0 ? (
-                        chPrograms.slice(0, 4).map((prog) => {
-                          const isNow = prog.start <= now && prog.end >= now;
-                          return (
-                            <div
-                              key={prog.id}
-                              className={`flex-1 min-w-[140px] px-3 py-1.5 rounded-lg border text-left truncate ${
-                                isNow
-                                  ? isSelected
-                                    ? 'bg-white/15 border-white/25 text-white'
-                                    : 'bg-white/[0.06] border-white/10 text-slate-100'
-                                  : 'bg-white/[0.02] border-white/5 text-slate-400'
-                              }`}
-                            >
-                              <p className="text-xs font-medium truncate">{prog.title}</p>
-                              <p className="text-[10px] opacity-70 font-mono">
-                                {formatClock(prog.start)} – {formatClock(prog.end)}
-                              </p>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="flex-1 px-3 py-1.5 rounded-lg bg-white/[0.02] border border-white/5 text-xs text-slate-500 flex items-center justify-between">
-                          <span className="truncate">{liveProg?.title || 'Sem guia EPG carregado para este canal'}</span>
-                          <span className="text-[10px] text-slate-600 ml-2 shrink-0">Clique para assistir</span>
+                        <div className="w-11 h-8 rounded-lg bg-[#131b2c] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                          {ch.logo ? (
+                            <img
+                              src={ch.logo}
+                              alt={ch.name}
+                              loading="lazy"
+                              className="w-full h-full object-contain p-0.5"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            <span className="text-[10px] font-bold text-slate-300 tracking-tight">{initials}</span>
+                          )}
                         </div>
-                      )}
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-xs font-medium truncate ${
+                              isSelected ? 'accent-text font-semibold' : 'text-slate-100'
+                            }`}
+                          >
+                            {ch.name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 truncate">{ch.categoryName}</p>
+                        </div>
+
+                        {isSelected && <Play className="w-3.5 h-3.5 accent-text fill-current shrink-0" />}
+                      </div>
+
+                      <div className="flex-1 relative py-1.5 pl-3 flex items-center gap-1.5 overflow-hidden">
+                        <div
+                          className="absolute top-0 bottom-0 w-px accent-bg opacity-70 pointer-events-none z-10"
+                          style={{ left: `${nowMarkerPct}%` }}
+                        />
+
+                        {chPrograms.length > 0 ? (
+                          chPrograms.slice(0, 4).map((prog) => {
+                            const isNow = prog.start <= now && prog.end >= now;
+                            return (
+                              <div
+                                key={prog.id}
+                                className={`flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border text-left truncate transition ${
+                                  isNow
+                                    ? isSelected
+                                      ? 'bg-white/[0.14] border-white/25 text-white'
+                                      : 'bg-white/[0.06] border-white/10 text-slate-100'
+                                    : 'bg-white/[0.02] border-white/[0.05] text-slate-400'
+                                }`}
+                              >
+                                <p className="text-xs font-medium truncate">{prog.title}</p>
+                                <p className="text-[10px] opacity-70 font-mono tabular-nums">
+                                  {formatClock(prog.start)} – {formatClock(prog.end)}
+                                </p>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="flex-1 px-3 py-1.5 rounded-xl bg-white/[0.02] border border-white/[0.05] text-xs text-slate-500 flex items-center justify-between">
+                            <span className="truncate">{liveProg?.title || 'Sem guia EPG carregado para este canal'}</span>
+                            <span className="text-[10px] text-slate-600 ml-2 shrink-0">Clique para assistir</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -540,7 +656,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((n) => n + 100)}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
                   >
                     Carregar mais canais ({filteredChannels.length - visibleLimit} restantes)
                   </button>

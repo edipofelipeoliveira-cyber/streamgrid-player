@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Clapperboard, Film, Play, Search, Tv } from 'lucide-react';
+import { Clapperboard, Film, Play, Search, Tv, X } from 'lucide-react';
 import type { LiveChannel, SeriesItem, VodItem } from '../types/media';
 import { groupVodItems, smartMatch } from '../utils/dedupe';
 
@@ -43,43 +43,52 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [query, movies, series, channels, groupDuplicates]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 bg-[radial-gradient(ellipse_at_top_right,_rgba(37,99,235,0.12),_transparent_50%),#0b0f17]">
-      {/* Search Bar (TiviMate-inspired prominent search header) */}
-      <div className="max-w-3xl mb-8">
+    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-4 sm:p-6">
+      {/* Frosted Glass Search Bar */}
+      <div className="max-w-3xl mb-6 sm:mb-8">
         <div className="relative flex items-center">
-          <Search className="w-6 h-6 accent-text absolute left-4 pointer-events-none" />
+          <Search className="w-5 h-5 accent-text absolute left-4 pointer-events-none" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar canais, filmes ou séries (tolera acentos e erros leves)..."
-            className="w-full pl-14 pr-4 py-4 rounded-2xl bg-white/[0.08] border border-white/15 text-base text-white placeholder-slate-400 shadow-lg focus:bg-white/[0.11] transition"
+            placeholder="Buscar canais, filmes ou séries..."
+            className="w-full pl-12 pr-10 py-3.5 sm:py-4 rounded-2xl glass-surface text-base text-white placeholder-slate-400 shadow-xl transition"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="absolute right-3 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Movies Row */}
+      {/* Movies Carousel */}
       {results.matchedMovies.length > 0 && (
-        <section className="mb-8">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+        <section className="mb-7">
+          <h2 className="font-display text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
             <Film className="w-4 h-4 accent-text" />
             Filmes ({results.matchedMovies.length})
           </h2>
-          <div className="flex gap-3.5 overflow-x-auto pb-2">
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 snap-x">
             {results.matchedMovies.map((g) => (
               <button
                 key={g.groupKey}
                 type="button"
                 onClick={() => onPlayMovie(g.variants[0].item)}
-                className="w-36 shrink-0 group text-left rounded-xl overflow-hidden bg-[#111827] border border-white/5 hover:border-white/25 transition cursor-pointer"
+                className="poster-card snap-start w-32 sm:w-36 shrink-0 group text-left rounded-2xl overflow-hidden bg-[#0e1422] border border-white/[0.07] cursor-pointer"
               >
-                <div className="aspect-[2/3] bg-[#161e2e] relative overflow-hidden">
+                <div className="aspect-[2/3] bg-[#131b2c] relative overflow-hidden">
                   {g.poster ? (
                     <img
                       src={g.poster}
                       alt={g.cleanTitle}
-                      className="w-full h-full object-cover group-hover:scale-105 transition"
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-600">
@@ -87,14 +96,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     </div>
                   )}
                   {g.variants.length > 1 && (
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] text-sky-300 font-semibold">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md accent-bg text-[10px] text-white font-bold">
                       {g.variants.length}x
                     </span>
                   )}
                 </div>
                 <div className="p-2">
-                  <p className="text-xs font-medium text-slate-100 truncate">{g.cleanTitle}</p>
-                  <p className="text-[10px] text-slate-500 truncate">{g.year || g.categoryName}</p>
+                  <p className="text-xs font-semibold text-slate-100 truncate">{g.cleanTitle}</p>
+                  <p className="text-[10px] text-slate-500 truncate tabular-nums">{g.year || g.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -102,27 +111,27 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </section>
       )}
 
-      {/* Series Row */}
+      {/* Series Carousel */}
       {results.matchedSeries.length > 0 && (
-        <section className="mb-8">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+        <section className="mb-7">
+          <h2 className="font-display text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
             <Clapperboard className="w-4 h-4 accent-text" />
             Séries ({results.matchedSeries.length})
           </h2>
-          <div className="flex gap-3.5 overflow-x-auto pb-2">
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 snap-x">
             {results.matchedSeries.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => onOpenSeries(s)}
-                className="w-36 shrink-0 group text-left rounded-xl overflow-hidden bg-[#111827] border border-white/5 hover:border-white/25 transition cursor-pointer"
+                className="poster-card snap-start w-32 sm:w-36 shrink-0 group text-left rounded-2xl overflow-hidden bg-[#0e1422] border border-white/[0.07] cursor-pointer"
               >
-                <div className="aspect-[2/3] bg-[#161e2e] relative overflow-hidden">
+                <div className="aspect-[2/3] bg-[#131b2c] relative overflow-hidden">
                   {s.poster ? (
                     <img
                       src={s.poster}
                       alt={s.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition"
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-600">
@@ -131,8 +140,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
                   )}
                 </div>
                 <div className="p-2">
-                  <p className="text-xs font-medium text-slate-100 truncate">{s.name}</p>
-                  <p className="text-[10px] text-slate-500 truncate">{s.year || s.categoryName}</p>
+                  <p className="text-xs font-semibold text-slate-100 truncate">{s.name}</p>
+                  <p className="text-[10px] text-slate-500 truncate tabular-nums">{s.year || s.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -140,24 +149,24 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </section>
       )}
 
-      {/* Channels Row */}
+      {/* Channels Grid */}
       {results.matchedChannels.length > 0 && (
         <section className="mb-4">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+          <h2 className="font-display text-sm font-bold text-slate-200 mb-3 flex items-center gap-2">
             <Tv className="w-4 h-4 accent-text" />
             Canais ao Vivo ({results.matchedChannels.length})
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
             {results.matchedChannels.map((ch) => (
               <button
                 key={ch.id}
                 type="button"
                 onClick={() => onPlayChannel(ch)}
-                className="flex items-center gap-3 p-3 rounded-xl bg-[#111827] border border-white/5 hover:border-white/25 hover:bg-white/[0.04] text-left transition cursor-pointer"
+                className="flex items-center gap-3 p-3 rounded-2xl bg-[#0e1422] border border-white/[0.07] hover:border-white/20 hover:bg-white/[0.05] active:scale-[0.98] text-left transition cursor-pointer"
               >
-                <div className="w-12 h-9 rounded-lg bg-[#161e2e] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                <div className="w-12 h-9 rounded-xl bg-[#131b2c] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                   {ch.logo ? (
-                    <img src={ch.logo} alt={ch.name} className="w-full h-full object-contain p-0.5" />
+                    <img src={ch.logo} alt={ch.name} className="w-full h-full object-contain p-1" />
                   ) : (
                     <Tv className="w-4 h-4 text-slate-500" />
                   )}

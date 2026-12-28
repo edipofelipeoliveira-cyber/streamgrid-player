@@ -47,7 +47,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
       if (!showChannelDrawer) setShowChrome(false);
-    }, 4000);
+    }, 4500);
   };
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
         await videoRef.current.requestPictureInPicture();
       }
     } catch {
-      // PiP not supported on this browser
+      // ignore if unsupported
     }
   };
 
@@ -107,101 +107,95 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     <div
       ref={containerRef}
       onMouseMove={revealChrome}
+      onTouchStart={revealChrome}
       className="fixed inset-0 z-50 bg-black flex flex-col"
     >
-      {/* Top Overlay Bar */}
+      {/* Top Overlay Bar (safe-area aware for mobile notches) */}
       <div
-        className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between px-5 py-4 bg-gradient-to-b from-black/85 via-black/45 to-transparent transition-opacity duration-300 ${
+        className={`absolute top-0 inset-x-0 z-20 pt-safe bg-gradient-to-b from-black/90 via-black/55 to-transparent transition-opacity duration-300 ${
           showChrome || showChannelDrawer ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            title="Voltar (Esc)"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              {target.mediaType === 'live' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-600 text-white">
-                  AO VIVO
-                </span>
-              )}
-              <h2 className="text-base font-semibold text-white truncate">{target.title}</h2>
+        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-3.5 sm:py-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer"
+              title="Voltar (Esc)"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                {target.mediaType === 'live' && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-600 text-white shrink-0">
+                    AO VIVO
+                  </span>
+                )}
+                <h2 className="font-display text-sm sm:text-base font-bold text-white truncate">{target.title}</h2>
+              </div>
+              {target.subtitle && <p className="text-[11px] sm:text-xs text-slate-300 truncate">{target.subtitle}</p>}
             </div>
-            {target.subtitle && <p className="text-xs text-slate-300 truncate">{target.subtitle}</p>}
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {target.mediaType === 'live' && previousChannel && onRecallPrevious && (
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {target.mediaType === 'live' && previousChannel && onRecallPrevious && (
+              <button
+                type="button"
+                onClick={onRecallPrevious}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-xs text-white transition cursor-pointer"
+                title={`Voltar para ${previousChannel.name} (Tecla R)`}
+              >
+                <History className="w-4 h-4" />
+                <span className="max-w-28 truncate">{previousChannel.name}</span>
+              </button>
+            )}
+
+            {target.mediaType === 'live' && liveChannels.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowChannelDrawer((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold backdrop-blur-md transition cursor-pointer ${
+                  showChannelDrawer ? 'accent-bg text-white' : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+              >
+                <ListVideo className="w-4 h-4" />
+                <span className="hidden sm:inline">Canais</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onRecallPrevious}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-white transition cursor-pointer"
-              title={`Voltar para ${previousChannel.name} (Tecla R)`}
+              onClick={onToggleFavorite}
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex items-center justify-center transition cursor-pointer"
+              title="Favoritar"
             >
-              <History className="w-4 h-4" />
-              <span className="max-w-28 truncate">{previousChannel.name}</span>
+              <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
             </button>
-          )}
 
-          {target.mediaType === 'live' && liveChannels.length > 0 && (
             <button
               type="button"
-              onClick={() => setShowChannelDrawer((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-                showChannelDrawer ? 'accent-bg text-white' : 'bg-white/10 hover:bg-white/20 text-white'
-              }`}
+              onClick={togglePiP}
+              className="hidden sm:flex w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white items-center justify-center transition cursor-pointer"
+              title="Picture-in-Picture"
             >
-              <ListVideo className="w-4 h-4" />
-              <span>Canais</span>
+              <PictureInPicture2 className="w-5 h-5" />
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={onToggleFavorite}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            title="Favoritar"
-          >
-            <Heart className={`w-5 h-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={togglePiP}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            title="Picture-in-Picture"
-          >
-            <PictureInPicture2 className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleBrowserFullscreen}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-            title="Tela Cheia (F)"
-          >
-            <Maximize className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white transition cursor-pointer"
-            title="Fechar"
-          >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              onClick={toggleBrowserFullscreen}
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex items-center justify-center transition cursor-pointer"
+              title="Tela Cheia (F)"
+            >
+              <Maximize className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Main Video Surface */}
+      {/* Video Surface */}
       <div className="flex-1 relative">
         <VideoSurface
           src={target.streamUrl}
@@ -214,38 +208,42 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           onTimeUpdate={onProgress}
         />
 
-        {/* Quick Prev/Next Channel Buttons for Live TV */}
+        {/* Quick Zapping Bar for Live TV */}
         {target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel && showChrome && (
-          <div className="absolute bottom-20 left-5 z-20 flex items-center gap-2">
+          <div className="absolute bottom-20 left-3.5 sm:left-5 z-20 flex items-center gap-2">
             <button
               type="button"
               onClick={() =>
                 onSwitchChannel(liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length])
               }
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 text-xs text-white border border-white/15 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" /> Canal Anterior
+              <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Canal Anterior</span>
+              <span className="sm:hidden">Ant</span>
             </button>
             <button
               type="button"
               onClick={() => onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 text-xs text-white border border-white/15 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
             >
-              Próximo Canal <ChevronRight className="w-4 h-4" />
+              <span className="hidden sm:inline">Próximo Canal</span>
+              <span className="sm:hidden">Próx</span>
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}
       </div>
 
-      {/* Slide-out Live Channel Switcher Drawer */}
+      {/* Slide-out Glass Live Channel Switcher */}
       {showChannelDrawer && target.mediaType === 'live' && onSwitchChannel && (
-        <div className="absolute top-0 right-0 bottom-0 z-30 w-80 max-w-[85vw] bg-[#0e1422]/95 backdrop-blur-md border-l border-white/10 flex flex-col">
+        <div className="absolute top-0 right-0 bottom-0 z-30 w-80 max-w-[88vw] glass-bar border-l flex flex-col pt-safe pb-safe">
           <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
-            <span className="text-sm font-semibold text-white">Guia Rápido ({liveChannels.length})</span>
+            <span className="font-display text-sm font-bold text-white">Guia Rápido ({liveChannels.length})</span>
             <button
               type="button"
               onClick={() => setShowChannelDrawer(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -259,12 +257,12 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   type="button"
                   onClick={() => onSwitchChannel(ch)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${
-                    active ? 'accent-bg text-white' : 'hover:bg-white/5 text-slate-200'
+                    active ? 'accent-bg text-white shadow' : 'hover:bg-white/5 text-slate-200'
                   }`}
                 >
-                  <span className="text-xs font-mono opacity-65 w-7">{ch.num}</span>
+                  <span className="text-xs font-mono tabular-nums opacity-65 w-7">{ch.num}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium truncate">{ch.name}</p>
+                    <p className="text-xs font-semibold truncate">{ch.name}</p>
                     <p className="text-[10px] opacity-70 truncate">{ch.categoryName}</p>
                   </div>
                 </button>
