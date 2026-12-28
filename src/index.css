@@ -380,6 +380,73 @@ h3,
   animation: vistunoPanelIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* 3 Selectable Cinema / Smart TV Page Transition Styles */
+@keyframes vistunoSlideFwd {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vistunoSlideBack {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vistunoZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.955) translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vistunoSoftDissolve {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vistuno-trans-slide-fwd {
+  animation: vistunoSlideFwd 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vistuno-trans-slide-back {
+  animation: vistunoSlideBack 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vistuno-trans-zoom {
+  animation: vistunoZoomIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.vistuno-trans-fade {
+  animation: vistunoSoftDissolve 320ms cubic-bezier(0.25, 1, 0.5, 1) both;
+  will-change: transform, opacity, filter;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

@@ -353,8 +353,11 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       ...savedOrder.filter((id): id is HomeSectionId => DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)),
       ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
     ];
+    const pageTransition =
+      parsed.pageTransition === 'zoom' || parsed.pageTransition === 'fade' ? parsed.pageTransition : 'slide';
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
+      pageTransition,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),

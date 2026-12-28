@@ -45,6 +45,7 @@ export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' |
 
 interface SettingsViewProps {
   activeTab: SettingsTab;
+  tabDirection?: 'fwd' | 'back';
   onSelectTab: (tab: SettingsTab) => void;
   playlists: PlaylistSource[];
   activePlaylistId: string | null;
@@ -167,6 +168,7 @@ function TvPillGroup<T extends string | number>({
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   activeTab: tab,
+  tabDirection = 'fwd',
   onSelectTab: setTab,
   playlists,
   activePlaylistId,
@@ -211,6 +213,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [tmdbTesting, setTmdbTesting] = useState(false);
   const [tmdbStatus, setTmdbStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [previewTick, setPreviewTick] = useState(0);
+
+  const panelTransitionClass =
+    userPrefs.pageTransition === 'zoom'
+      ? 'vistuno-trans-zoom'
+      : userPrefs.pageTransition === 'fade'
+        ? 'vistuno-trans-fade'
+        : tabDirection === 'back'
+          ? 'vistuno-trans-slide-back'
+          : 'vistuno-trans-slide-fwd';
 
   const scopedCategories = useMemo(() => {
     const raw =
@@ -319,7 +331,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* SINGLE-COLUMN FOCUSED TV SETTINGS VIEWPORT (One stacked card below the other) */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-5">
-        <div key={tab} className="max-w-3xl mx-auto space-y-4 pb-12 tv-panel-enter">
+        <div key={tab} className={`max-w-3xl mx-auto space-y-4 pb-12 ${panelTransitionClass}`}>
           {/* Compact Category Header */}
           <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-white/10">
             <div className="min-w-0">
@@ -445,6 +457,98 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                     {userPrefs.navLayout === 'top' && <Check size={15} weight="bold" className="text-accent shrink-0" />}
                   </button>
+                </div>
+              </section>
+
+              {/* Page Transition Animation Selector (3 distinct Smart TV animations) */}
+              <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-[13px] font-semibold text-ink">
+                      Animação de Transição entre Menus
+                    </h3>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Aplicada ao alternar entre Início, TV, Filmes, Séries, Lista, Kids, Multi e Configurações.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Transition Demo Strip */}
+                <div className="rounded-[10px] bg-canvas border border-white/10 px-3.5 py-2.5 overflow-hidden">
+                  <div
+                    key={`${userPrefs.pageTransition}-${previewTick}`}
+                    className={`flex items-center justify-between gap-3 ${
+                      userPrefs.pageTransition === 'zoom'
+                        ? 'vistuno-trans-zoom'
+                        : userPrefs.pageTransition === 'fade'
+                          ? 'vistuno-trans-fade'
+                          : 'vistuno-trans-slide-fwd'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
+                      <span className="text-xs font-semibold text-ink truncate">
+                        Prévia ativa:{' '}
+                        {userPrefs.pageTransition === 'slide'
+                          ? 'Deslizar Direcional'
+                          : userPrefs.pageTransition === 'zoom'
+                            ? 'Zoom Cinema'
+                            : 'Dissolver Suave'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTick((t) => t + 1)}
+                      className="px-2.5 py-1 rounded-[7px] bg-elevated hover:bg-elevated/80 border border-white/10 text-[10.5px] font-semibold text-accent cursor-pointer shrink-0"
+                    >
+                      Rever animação
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {(
+                    [
+                      {
+                        id: 'slide',
+                        label: 'Deslizar Direcional',
+                        desc: 'A tela desliza suavemente na direção do menu escolhido (estilo Google TV / tvOS).',
+                      },
+                      {
+                        id: 'zoom',
+                        label: 'Zoom Cinema',
+                        desc: 'A nova tela emerge com profundidade suave em foco (estilo streaming premium).',
+                      },
+                      {
+                        id: 'fade',
+                        label: 'Dissolver Suave',
+                        desc: 'Transição editorial com dissolução e desfoque sutil entre as páginas.',
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = userPrefs.pageTransition === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          onUpdateUserPrefs({ ...userPrefs, pageTransition: opt.id });
+                          setPreviewTick((t) => t + 1);
+                        }}
+                        className={`w-full p-3 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+                          active
+                            ? 'bg-elevated border-accent'
+                            : 'bg-canvas border-white/10 hover:bg-elevated'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink">{opt.label}</p>
+                          <p className="text-[11px] text-muted mt-0.5">{opt.desc}</p>
+                        </div>
+                        {active && <Check size={15} weight="bold" className="text-accent shrink-0" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 

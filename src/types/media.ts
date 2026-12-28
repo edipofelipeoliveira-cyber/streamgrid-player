@@ -312,8 +312,11 @@ export interface LivePreferences {
   autoPlayLastChannel: boolean;
 }
 
+export type PageTransitionStyle = 'slide' | 'zoom' | 'fade';
+
 export interface UserPreferences {
   navLayout: 'side' | 'top';
+  pageTransition: PageTransitionStyle;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -322,6 +325,7 @@ export interface UserPreferences {
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   navLayout: 'side',
+  pageTransition: 'slide',
   home: {
     carouselIntervalSec: 12,
     heroSource: 'all',

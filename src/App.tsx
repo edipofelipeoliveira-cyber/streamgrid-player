@@ -126,6 +126,18 @@ const ALL_NAV_LABELS: Record<NavSection, string> = {
   settings: 'Configurações',
 };
 
+const ALL_NAV_ORDER: NavSection[] = [
+  'search',
+  'home',
+  'live',
+  'movies',
+  'series',
+  'mylist',
+  'kids',
+  'multiview',
+  'settings',
+];
+
 const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
 
 const SETTINGS_SUB_ITEMS: { id: SettingsTab; label: string; icon: PhosphorIcon }[] = [
@@ -174,7 +186,9 @@ export default function App() {
   const [nav, setNav] = useState<NavSection>(() =>
     loadKidsLocked(activeProfileId) || activeProfile?.isKids ? 'kids' : 'home'
   );
+  const [navDir, setNavDir] = useState<'fwd' | 'back'>('fwd');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
+  const [settingsDir, setSettingsDir] = useState<'fwd' | 'back'>('fwd');
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -404,11 +418,26 @@ export default function App() {
     [activeProfileId]
   );
 
+  const handleSelectSettingsTab = useCallback(
+    (nextTab: SettingsTab) => {
+      if (nextTab === settingsTab) return;
+      const currIdx = SETTINGS_SUB_ITEMS.findIndex((i) => i.id === settingsTab);
+      const nextIdx = SETTINGS_SUB_ITEMS.findIndex((i) => i.id === nextTab);
+      setSettingsDir(nextIdx >= currIdx ? 'fwd' : 'back');
+      setSettingsTab(nextTab);
+    },
+    [settingsTab]
+  );
+
   const navigateTo = useCallback(
     (next: NavSection) => {
       if (kidsLocked && next !== 'kids') return;
       setMobileDrawerOpen(false);
       if (next === nav) return;
+
+      const currIdx = ALL_NAV_ORDER.indexOf(nav);
+      const nextIdx = ALL_NAV_ORDER.indexOf(next);
+      const dir: 'fwd' | 'back' = nextIdx >= currIdx ? 'fwd' : 'back';
 
       if (
         next === 'settings' &&
@@ -418,12 +447,14 @@ export default function App() {
         !parentalUnlocked
       ) {
         requestParentalUnlock('Digite o PIN para abrir Configurações', () => {
+          setNavDir(dir);
           setNavHistory((prev) => [...prev.slice(-15), nav]);
           setNav('settings');
         });
         return;
       }
 
+      setNavDir(dir);
       setNavHistory((prev) => [...prev.slice(-15), nav]);
       setNav(next);
       try {
@@ -459,11 +490,13 @@ export default function App() {
     if (kidsLocked) return;
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
+      setNavDir('back');
       setNavHistory((h) => h.slice(0, -1));
       setNav(prev);
       return;
     }
     if (nav !== 'home') {
+      setNavDir('back');
       setNav('home');
     }
   }, [
@@ -1282,7 +1315,7 @@ export default function App() {
                         <button
                           key={sub.id}
                           type="button"
-                          onClick={() => setSettingsTab(sub.id)}
+                          onClick={() => handleSelectSettingsTab(sub.id)}
                           className={`relative h-8 px-3 rounded-[10px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
                             active
                               ? 'bg-elevated text-ink'
@@ -1469,7 +1502,7 @@ export default function App() {
                           )}
                           <button
                             type="button"
-                            onClick={() => setSettingsTab(sub.id)}
+                            onClick={() => handleSelectSettingsTab(sub.id)}
                             className={`w-full h-9 px-2.5 rounded-[10px] flex items-center gap-2.5 text-left text-xs font-semibold transition cursor-pointer ${
                               active
                                 ? 'bg-elevated text-ink'
@@ -1508,8 +1541,20 @@ export default function App() {
         </aside>
       )}
 
-      {/* MAIN CONTENT VIEWPORT */}
+      {/* MAIN CONTENT VIEWPORT — Smooth selectable transition animation across all views */}
       <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-canvas">
+        <div
+          key={nav}
+          className={`flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden ${
+            userPrefs.pageTransition === 'zoom'
+              ? 'vistuno-trans-zoom'
+              : userPrefs.pageTransition === 'fade'
+                ? 'vistuno-trans-fade'
+                : navDir === 'back'
+                  ? 'vistuno-trans-slide-back'
+                  : 'vistuno-trans-slide-fwd'
+          }`}
+        >
         {loadingCatalog && !catalog ? (
           <div className="flex-1 flex flex-col items-center justify-center text-muted gap-3 p-6">
             <CircleNotch size={32} weight="bold" className="animate-spin text-accent" />
@@ -1712,7 +1757,8 @@ export default function App() {
         ) : (
           <SettingsView
             activeTab={settingsTab}
-            onSelectTab={setSettingsTab}
+            tabDirection={settingsDir}
+            onSelectTab={handleSelectSettingsTab}
             playlists={playlists}
             activePlaylistId={activePlaylist?.id || null}
             syncingId={syncingId}
@@ -1778,6 +1824,7 @@ export default function App() {
             onBack={handleGoBack}
           />
         )}
+        </div>
       </main>
 
       {/* MOBILE SLIDE-OUT DRAWER (< md) */}
