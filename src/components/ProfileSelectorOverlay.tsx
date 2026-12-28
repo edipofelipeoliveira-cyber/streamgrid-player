@@ -177,15 +177,14 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
               </p>
             </div>
 
-            {/* Netflix-style Centered Profile Row */}
-            <div className="flex flex-wrap items-start justify-center gap-5 sm:gap-8">
+            {/* Netflix-style Centered Profile Row — Single crisp avatar-only focus/hover lift, zero double border */}
+            <div className="flex flex-wrap items-start justify-center gap-6 sm:gap-9">
               {profiles.map((prof) => {
                 const isActive = prof.id === activeProfileId;
                 return (
                   <button
                     key={prof.id}
                     type="button"
-                    data-focusable="true"
                     onClick={() => {
                       if (manageMode) {
                         openEditEditor(prof);
@@ -193,16 +192,22 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                         onSelectProfile(prof);
                       }
                     }}
-                    className="group flex flex-col items-center gap-3 w-28 sm:w-36 cursor-pointer rounded-[14px] p-1"
+                    className="group flex flex-col items-center gap-3 w-28 sm:w-36 cursor-pointer focus:outline-none"
                   >
-                    <div className="relative">
+                    <div
+                      className={`relative rounded-[16px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] group-focus-visible:scale-[1.06] group-active:scale-[0.97] group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.68)] group-focus-visible:shadow-[0_18px_40px_rgba(0,0,0,0.68)] ${
+                        isActive && !manageMode
+                          ? 'ring-2 ring-accent/70 ring-offset-[3px] ring-offset-canvas group-hover:ring-[3px] group-hover:ring-accent group-focus-visible:ring-[3px] group-focus-visible:ring-accent'
+                          : 'ring-1 ring-white/10 group-hover:ring-[3px] group-hover:ring-accent group-hover:ring-offset-[3px] group-hover:ring-offset-canvas group-focus-visible:ring-[3px] group-focus-visible:ring-accent group-focus-visible:ring-offset-[3px] group-focus-visible:ring-offset-canvas'
+                      }`}
+                    >
                       <ProfileAvatar
                         avatarId={prof.avatarId}
                         customImageUrl={prof.customAvatarDataUrl}
                         name={prof.name}
                         size="xl"
                         showSlotHint={true}
-                        className={isActive && !manageMode ? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas' : ''}
+                        className="border-0 rounded-[16px]"
                       />
 
                       {prof.isKids && (
@@ -221,20 +226,27 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                       )}
 
                       {manageMode && (
-                        <div className="absolute inset-0 rounded-[14px] bg-black/55 flex items-center justify-center">
-                          <span className="w-10 h-10 rounded-full bg-surface/90 border border-white/25 text-ink flex items-center justify-center">
+                        <div className="absolute inset-0 rounded-[16px] bg-black/55 flex items-center justify-center">
+                          <span className="w-10 h-10 rounded-full bg-surface/90 border border-white/25 text-ink flex items-center justify-center transition group-hover:scale-110">
                             <PencilSimple size={18} weight="bold" />
                           </span>
                         </div>
                       )}
                     </div>
 
-                    <div className="w-full text-center space-y-0.5">
-                      <p className="font-display text-sm sm:text-base font-semibold text-ink truncate group-hover:text-accent transition">
+                    <div className="w-full text-center space-y-1">
+                      <p
+                        className={`font-display text-sm sm:text-base font-semibold truncate transition-colors ${
+                          isActive && !manageMode
+                            ? 'text-ink'
+                            : 'text-muted group-hover:text-ink group-focus-visible:text-ink'
+                        }`}
+                      >
                         {prof.name}
                       </p>
                       {isActive && !manageMode && (
-                        <span className="inline-block text-[10px] font-semibold text-accent uppercase tracking-wider">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/15 text-[10px] font-bold text-accent uppercase tracking-wider">
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                           Ativo
                         </span>
                       )}
@@ -247,14 +259,13 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
               {profiles.length < MAX_PROFILES && (
                 <button
                   type="button"
-                  data-focusable="true"
                   onClick={openCreateEditor}
-                  className="group flex flex-col items-center gap-3 w-28 sm:w-36 cursor-pointer rounded-[14px] p-1"
+                  className="group flex flex-col items-center gap-3 w-28 sm:w-36 cursor-pointer focus:outline-none"
                 >
-                  <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-[14px] bg-surface hover:bg-elevated border-2 border-dashed border-white/20 group-hover:border-accent flex flex-col items-center justify-center gap-2 text-muted group-hover:text-accent transition">
+                  <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-[16px] bg-surface group-hover:bg-elevated group-focus-visible:bg-elevated border-2 border-dashed border-white/20 group-hover:border-accent group-focus-visible:border-accent flex flex-col items-center justify-center gap-2 text-muted group-hover:text-accent group-focus-visible:text-accent transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] group-focus-visible:scale-[1.06] group-active:scale-[0.97]">
                     <Plus size={34} weight="bold" />
                   </div>
-                  <p className="font-display text-sm sm:text-base font-medium text-muted group-hover:text-ink transition">
+                  <p className="font-display text-sm sm:text-base font-medium text-muted group-hover:text-ink group-focus-visible:text-ink transition-colors">
                     Adicionar perfil
                   </p>
                 </button>
@@ -355,7 +366,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                     autoFocus
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="Ex.: Édipo, Sala, Crianças..."
+                    placeholder="Ex.: Casa, Sala, Crianças..."
                     className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
                   />
                 </div>

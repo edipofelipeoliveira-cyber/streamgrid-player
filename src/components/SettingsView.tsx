@@ -382,7 +382,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="text"
                     value={profileName}
                     onChange={(e) => onChangeProfileName(e.target.value)}
-                    placeholder="Ex.: Eduardo"
+                    placeholder="Ex.: Sala, Família..."
                     className="w-full sm:w-64 px-3 py-1.5 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink placeholder-muted"
                   />
                 </div>
