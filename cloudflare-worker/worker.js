@@ -204,21 +204,24 @@ export default {
           });
         }
 
-        // Cloudflare Workers cannot fetch raw IP addresses (Error 1003 / HTTP 530).
-        if (isRawIpHost(currentUrl.hostname)) {
+        // Cloudflare Workers cannot fetch raw IP addresses (Error 1003) or hostnames with "_" (RFC 1123 / 1016).
+        const hasUnderscoreHost = currentUrl.hostname.includes('_');
+        if (isRawIpHost(currentUrl.hostname) || hasUnderscoreHost) {
           if (currentUrl.protocol === 'https:') {
             cors.set('Location', currentUrl.toString());
             cors.set('X-StreamGrid-Direct-Url', currentUrl.toString());
             return new Response(null, { status: 302, headers: cors });
           }
+          const errCode = hasUnderscoreHost ? 'underscore_hostname_unsupported' : 'direct_ip_http_unsupported';
           cors.set('Content-Type', 'application/json; charset=utf-8');
-          cors.set('X-StreamGrid-Error', 'direct_ip_http_unsupported');
+          cors.set('X-StreamGrid-Error', errCode);
           cors.set('X-StreamGrid-Direct-Url', currentUrl.toString());
           return new Response(
             JSON.stringify({
-              error: 'direct_ip_http_unsupported',
-              message:
-                'O servidor de mídia redirecionou o vídeo para um endereço IP HTTP direto, que o Cloudflare Workers bloqueia (Error 1003).',
+              error: errCode,
+              message: hasUnderscoreHost
+                ? 'O servidor de mídia redirecionou para um subdomínio HTTP com "_" (underscore), rejeitado pelo Cloudflare Workers (RFC 1123).'
+                : 'O servidor de mídia redirecionou o vídeo para um endereço IP HTTP direto, que o Cloudflare Workers bloqueia (Error 1003).',
               directUrl: currentUrl.toString(),
             }),
             { status: 502, headers: cors }

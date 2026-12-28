@@ -11,7 +11,7 @@ import {
   SpeakerSlash,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { unwrapProxiedUrl } from '../config/proxy';
+import { isNativeAndroidApp, unwrapProxiedUrl } from '../config/proxy';
 
 export interface MediaTrackOption {
   id: number;
@@ -80,6 +80,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
 
   const [activeUrl, setActiveUrl] = useState(src);
   const [usedFallback, setUsedFallback] = useState(false);
+  const [usedDirectUpgrade, setUsedDirectUpgrade] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [errorDiag, setErrorDiag] = useState<ErrorDiagnostic | null>(null);
@@ -90,6 +91,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   useEffect(() => {
     setActiveUrl(src);
     setUsedFallback(false);
+    setUsedDirectUpgrade(false);
     setErrorDiag(null);
     setReconnectAttempt(0);
     setLoading(true);
@@ -156,11 +158,35 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
           const probe = await fetch(activeUrl, { method: 'HEAD' });
           const proxyErr = probe.headers.get('X-StreamGrid-Error');
           const resolvedDirect = probe.headers.get('X-StreamGrid-Direct-Url') || directFallbackUrl;
-          if (proxyErr === 'direct_ip_http_unsupported' || proxyErr === 'cloudflare_origin_530') {
+
+          // Try playing natively inside <video> BEFORE showing an error:
+          // - On HTTP hosts (localhost / APK / HTTP domain): load resolvedDirect directly in <video>
+          // - On HTTPS hosts (GitHub Pages): attempt direct HTTPS upgrade of resolvedDirect in <video>
+          if (!usedDirectUpgrade && resolvedDirect && resolvedDirect !== activeUrl) {
+            const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
+            const nativeCandidate = isHttpsPage
+              ? resolvedDirect.replace(/^http:\/\//i, 'https://')
+              : resolvedDirect;
+            if (nativeCandidate !== activeUrl) {
+              setUsedDirectUpgrade(true);
+              setActiveUrl(nativeCandidate);
+              return;
+            }
+          }
+
+          if (
+            proxyErr === 'direct_ip_http_unsupported' ||
+            proxyErr === 'underscore_hostname_unsupported' ||
+            proxyErr === 'cloudflare_origin_530'
+          ) {
+            const isUnderscore = proxyErr === 'underscore_hostname_unsupported' || /\/\/[^/]*_[^/]*\//.test(resolvedDirect);
             diag = {
-              title: 'Servidor redirecionou para IP HTTP direto (bloqueio Cloudflare 530)',
-              detail:
-                'A API carregou o catálogo, mas o vídeo aponta para um IP numérico HTTP sem domínio — o Cloudflare Workers bloqueia IPs diretos (Error 1003). Use o modo local, o app Android/TV ou copie o link abaixo para o VLC.',
+              title: isUnderscore
+                ? 'Bloqueio do navegador HTTPS (subdomínio com "_" em HTTP)'
+                : 'Servidor redirecionou para IP HTTP direto (bloqueio Cloudflare 530)',
+              detail: isUnderscore
+                ? 'O servidor de mídia redirecionou para um domínio HTTP com "_" (ex.: lati_1_45...), que o Cloudflare Workers rejeita (RFC 1123), e navegadores bloqueiam vídeo HTTP dentro de páginas HTTPS (GitHub Pages). No modo local (npm run dev) ou no APK Android/TV este vídeo toca 100% nativo dentro do VISTUNO.'
+                : 'A API carregou o catálogo, mas o vídeo aponta para um IP numérico HTTP sem domínio — o Cloudflare Workers bloqueia IPs diretos (Error 1003). No modo local (npm run dev) ou no APK Android/TV ele toca 100% nativo.',
               directUrl: resolvedDirect,
             };
           } else if (probe.status === 403 || probe.status === 401) {
@@ -179,6 +205,14 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         } catch {
           // keep default
         }
+      } else if (usedDirectUpgrade && typeof window !== 'undefined' && window.location.protocol === 'https:') {
+        const httpDirect = activeUrl.replace(/^https:\/\//i, 'http://');
+        diag = {
+          title: 'Vídeo disponível apenas em HTTP (bloqueado pelo navegador em HTTPS)',
+          detail:
+            'Tentamos carregar o vídeo nativamente em HTTPS direto, mas este servidor só entrega o arquivo em HTTP sem SSL. Navegadores bloqueiam vídeo HTTP dentro de sites HTTPS (Mixed Content). Rodando localmente (http://localhost:5173) ou no APK Android/TV, ele reproduz 100% nativo dentro do player.',
+          directUrl: httpDirect,
+        };
       }
 
       if (!cancelled) {
@@ -497,19 +531,21 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                   title="Copiar link direto para player externo"
                 >
                   {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
-                  {copied ? 'Link copiado' : 'Copiar p/ VLC'}
+                  {copied ? 'Link copiado' : 'Copiar link'}
                 </button>
-                <a
-                  href={errorDiag.directUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition"
-                  title="Abrir URL do stream em nova aba"
-                >
-                  <ArrowSquareOut size={14} weight="regular" />
-                  Abrir
-                </a>
+                {isNativeAndroidApp() && (
+                  <a
+                    href={errorDiag.directUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition"
+                    title="Abrir em player externo"
+                  >
+                    <ArrowSquareOut size={14} weight="regular" />
+                    Abrir externo
+                  </a>
+                )}
               </>
             )}
           </div>

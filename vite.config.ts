@@ -101,7 +101,7 @@ export default defineConfig({
         manualChunks: {
           hls: ['hls.js'],
           mpegts: ['mpegts.js'],
-          vendor: ['react', 'react-dom', 'lucide-react'],
+          vendor: ['react', 'react-dom'],
         },
       },
     },
