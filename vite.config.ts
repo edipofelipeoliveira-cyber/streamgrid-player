@@ -9,7 +9,7 @@ import { Readable } from 'node:stream';
  */
 function localMediaProxyPlugin(): Plugin {
   return {
-    name: 'streamgrid-local-media-proxy',
+    name: 'vistuno-local-media-proxy',
     configureServer(server) {
       server.middlewares.use('/local-proxy', async (req, res) => {
         try {

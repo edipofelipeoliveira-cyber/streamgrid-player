@@ -1,11 +1,11 @@
 {
-  "name": "VISTUNO — Global Entertainment",
+  "name": "VISTUNO — Entretenimento Digital",
   "short_name": "VISTUNO",
-  "description": "Plataforma de entretenimento digital limpa e moderna com TV ao Vivo, Filmes, Séries, Multi-Tela e Modo Infantil com Controle Parental.",
+  "description": "Plataforma de entretenimento digital limpa e moderna com TV ao Vivo, Filmes, Séries, Multi-Tela, Perfis Isolados e VISTUNO KIDS com Controle Parental.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#101827",
-  "theme_color": "#101827",
+  "background_color": "#080D16",
+  "theme_color": "#080D16",
   "icons": [
     {
       "src": "./icon.svg",
