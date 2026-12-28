@@ -1,4 +1,14 @@
-import { SKELETON_THEMES, type AccentId, type PlaylistCatalog, type PlaylistSource, type WatchHistoryEntry } from '../types/media';
+import {
+  DEFAULT_PARENTAL_CONFIG,
+  DEFAULT_USER_PREFERENCES,
+  SKELETON_THEMES,
+  type AccentId,
+  type ParentalConfig,
+  type PlaylistCatalog,
+  type PlaylistSource,
+  type UserPreferences,
+  type WatchHistoryEntry,
+} from '../types/media';
 
 const KEYS = {
   playlists: 'streamgrid_playlists_v1',
@@ -11,6 +21,8 @@ const KEYS = {
   parentalPin: 'vistuno_parental_pin_v1',
   kidsLocked: 'vistuno_kids_locked_v1',
   profileName: 'vistuno_profile_name_v1',
+  userPreferences: 'vistuno_user_prefs_v1',
+  parentalConfig: 'vistuno_parental_config_v1',
 };
 
 const DB_NAME = 'streamgrid_idb_v1';
@@ -177,4 +189,44 @@ export function loadProfileName(): string {
 
 export function saveProfileName(name: string): void {
   localStorage.setItem(KEYS.profileName, name.trim() || 'Perfil Principal');
+}
+
+export function loadUserPreferences(): UserPreferences {
+  try {
+    const raw = localStorage.getItem(KEYS.userPreferences);
+    if (!raw) return DEFAULT_USER_PREFERENCES;
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    return {
+      home: { ...DEFAULT_USER_PREFERENCES.home, ...(parsed.home || {}) },
+      movies: { ...DEFAULT_USER_PREFERENCES.movies, ...(parsed.movies || {}) },
+      series: { ...DEFAULT_USER_PREFERENCES.series, ...(parsed.series || {}) },
+      live: { ...DEFAULT_USER_PREFERENCES.live, ...(parsed.live || {}) },
+    };
+  } catch {
+    return DEFAULT_USER_PREFERENCES;
+  }
+}
+
+export function saveUserPreferences(prefs: UserPreferences): void {
+  localStorage.setItem(KEYS.userPreferences, JSON.stringify(prefs));
+}
+
+export function loadParentalConfig(): ParentalConfig {
+  try {
+    const raw = localStorage.getItem(KEYS.parentalConfig);
+    if (!raw) return DEFAULT_PARENTAL_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<ParentalConfig>;
+    return {
+      ...DEFAULT_PARENTAL_CONFIG,
+      ...parsed,
+      blockedCategoryIds: Array.isArray(parsed.blockedCategoryIds) ? parsed.blockedCategoryIds : [],
+      blockedKeywords: Array.isArray(parsed.blockedKeywords) ? parsed.blockedKeywords : [],
+    };
+  } catch {
+    return DEFAULT_PARENTAL_CONFIG;
+  }
+}
+
+export function saveParentalConfig(config: ParentalConfig): void {
+  localStorage.setItem(KEYS.parentalConfig, JSON.stringify(config));
 }

@@ -1,138 +1,152 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   VISTUNO Brand Identity & Visual System v1.0 (Pure sRGB HEX/RGBA)
-   Base: Midnight Navy #101827 | Accent: Electric Turquoise #25DCC3
-   Navigation: Digital Blue #477CF5 | Text: Cloud White #F4F7FB | Muted: #8996A8
+   VISTUNO Smart TV OS — DESIGN.md Canonical Tokens (Pure sRGB HEX/RGBA)
+   Canvas: #080D16 | Surface: #101827 | Elevated: #172235
+   Accent: #25DCC3 | Secondary: #477CF5 | Live: #E5484D
+   Text: #F4F7FB | Muted: #8996A8 | Border: rgba(244, 247, 251, 0.10)
+   Zero neon glows, zero oklch/light-dark incompatibilities on Android WebView.
    ============================================================================ */
 
 :root,
 [data-theme="vistuno"] {
-  --sg-bg: #0b111d;
-  --sg-panel: #101827;
-  --sg-surface: #162135;
-  --sg-surface-glass: rgba(16, 24, 39, 0.92);
-  --sg-bar: rgba(12, 18, 30, 0.96);
-  --sg-border: rgba(137, 150, 168, 0.18);
-  --sg-accent: #25DCC3;
-  --sg-accent-soft: rgba(37, 220, 195, 0.16);
-  --sg-accent-glow: rgba(37, 220, 195, 0.36);
-  --sg-accent-text: #25DCC3;
-  --sg-accent-contrast: #08131d;
-  --sg-nav-blue: #477CF5;
-  --sg-secondary-glow: rgba(71, 124, 245, 0.18);
+  --bg-canvas: #080d16;
+  --bg-surface: #101827;
+  --bg-elevated: #172235;
+  --accent-primary: #25dcc3;
+  --accent-secondary: #477cf5;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #8996a8;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #25dcc3;
+  --radius-card: 10px;
+  --radius-pill: 8px;
+
+  /* Compatibility aliases for existing utility classes (no neon glow!) */
+  --sg-bg: var(--bg-canvas);
+  --sg-panel: var(--bg-surface);
+  --sg-surface: var(--bg-elevated);
+  --sg-surface-glass: rgba(16, 24, 39, 0.96);
+  --sg-bar: #101827;
+  --sg-border: var(--border-subtle);
+  --sg-accent: var(--accent-primary);
+  --sg-accent-soft: rgba(37, 220, 195, 0.14);
+  --sg-accent-text: #25dcc3;
+  --sg-accent-contrast: #080d16;
+  --sg-nav-blue: var(--accent-secondary);
 }
 
 [data-theme="cerberus"] {
-  --sg-bg: #070b14;
-  --sg-panel: #0d1322;
-  --sg-surface: #131c31;
-  --sg-surface-glass: rgba(17, 25, 44, 0.92);
-  --sg-bar: rgba(9, 13, 24, 0.96);
-  --sg-border: rgba(148, 163, 184, 0.18);
-  --sg-accent: #477CF5;
-  --sg-accent-soft: rgba(71, 124, 245, 0.22);
-  --sg-accent-glow: rgba(71, 124, 245, 0.36);
+  --bg-canvas: #070b14;
+  --bg-surface: #0e1526;
+  --bg-elevated: #162038;
+  --accent-primary: #477cf5;
+  --accent-secondary: #25dcc3;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #8996a8;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #477cf5;
+  --sg-accent-soft: rgba(71, 124, 245, 0.18);
   --sg-accent-text: #60a5fa;
   --sg-accent-contrast: #ffffff;
-  --sg-nav-blue: #25DCC3;
-  --sg-secondary-glow: rgba(37, 220, 195, 0.16);
 }
 
 [data-theme="crimson"] {
-  --sg-bg: #0d070a;
-  --sg-panel: #170d12;
-  --sg-surface: #23131b;
-  --sg-surface-glass: rgba(31, 16, 24, 0.92);
-  --sg-bar: rgba(16, 8, 12, 0.96);
-  --sg-border: rgba(244, 63, 94, 0.22);
-  --sg-accent: #e11d48;
-  --sg-accent-soft: rgba(225, 29, 72, 0.22);
-  --sg-accent-glow: rgba(225, 29, 72, 0.35);
+  --bg-canvas: #0c0709;
+  --bg-surface: #150d11;
+  --bg-elevated: #21151b;
+  --accent-primary: #e5484d;
+  --accent-secondary: #f59e0b;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #9a8d94;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #e5484d;
+  --sg-accent-soft: rgba(229, 72, 77, 0.18);
   --sg-accent-text: #fb7185;
   --sg-accent-contrast: #ffffff;
-  --sg-nav-blue: #f59e0b;
-  --sg-secondary-glow: rgba(245, 158, 11, 0.14);
 }
 
 [data-theme="catppuccin"] {
-  --sg-bg: #11111b;
-  --sg-panel: #181825;
-  --sg-surface: #1e1e2e;
-  --sg-surface-glass: rgba(30, 30, 46, 0.94);
-  --sg-bar: rgba(17, 17, 27, 0.97);
-  --sg-border: rgba(180, 190, 254, 0.18);
-  --sg-accent: #89b4fa;
-  --sg-accent-soft: rgba(137, 180, 250, 0.2);
-  --sg-accent-glow: rgba(137, 180, 250, 0.32);
-  --sg-accent-text: #b4befe;
+  --bg-canvas: #11111b;
+  --bg-surface: #181825;
+  --bg-elevated: #212132;
+  --accent-primary: #89b4fa;
+  --accent-secondary: #cba6f7;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #9399b2;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #89b4fa;
+  --sg-accent-soft: rgba(137, 180, 250, 0.16);
+  --sg-accent-text: #89b4fa;
   --sg-accent-contrast: #11111b;
-  --sg-nav-blue: #cba6f7;
-  --sg-secondary-glow: rgba(245, 194, 231, 0.14);
 }
 
 [data-theme="dracula"] {
-  --sg-bg: #0f1018;
-  --sg-panel: #191a26;
-  --sg-surface: #222436;
-  --sg-surface-glass: rgba(34, 36, 54, 0.94);
-  --sg-bar: rgba(18, 19, 28, 0.97);
-  --sg-border: rgba(189, 147, 249, 0.2);
-  --sg-accent: #bd93f9;
-  --sg-accent-soft: rgba(189, 147, 249, 0.22);
-  --sg-accent-glow: rgba(189, 147, 249, 0.36);
+  --bg-canvas: #0e0f17;
+  --bg-surface: #171824;
+  --bg-elevated: #212334;
+  --accent-primary: #bd93f9;
+  --accent-secondary: #ff79c6;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #9599b3;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #bd93f9;
+  --sg-accent-soft: rgba(189, 147, 249, 0.16);
   --sg-accent-text: #d8b4fe;
-  --sg-accent-contrast: #120d1d;
-  --sg-nav-blue: #ff79c6;
-  --sg-secondary-glow: rgba(255, 121, 198, 0.16);
+  --sg-accent-contrast: #0e0f17;
 }
 
 [data-theme="wintry"] {
-  --sg-bg: #050b14;
-  --sg-panel: #0b1526;
-  --sg-surface: #11203a;
-  --sg-surface-glass: rgba(15, 28, 52, 0.94);
-  --sg-bar: rgba(7, 14, 26, 0.97);
-  --sg-border: rgba(56, 189, 248, 0.2);
-  --sg-accent: #38bdf8;
-  --sg-accent-soft: rgba(56, 189, 248, 0.2);
-  --sg-accent-glow: rgba(56, 189, 248, 0.35);
+  --bg-canvas: #060b13;
+  --bg-surface: #0c1626;
+  --bg-elevated: #142239;
+  --accent-primary: #38bdf8;
+  --accent-secondary: #818cf8;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #8996a8;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #38bdf8;
+  --sg-accent-soft: rgba(56, 189, 248, 0.16);
   --sg-accent-text: #7dd3fc;
-  --sg-accent-contrast: #061320;
-  --sg-nav-blue: #818cf8;
-  --sg-secondary-glow: rgba(99, 102, 241, 0.16);
+  --sg-accent-contrast: #060b13;
 }
 
 [data-theme="pine"] {
-  --sg-bg: #050e0c;
-  --sg-panel: #0b1b17;
-  --sg-surface: #112822;
-  --sg-surface-glass: rgba(15, 36, 31, 0.94);
-  --sg-bar: rgba(7, 18, 15, 0.97);
-  --sg-border: rgba(16, 185, 129, 0.22);
-  --sg-accent: #10b981;
-  --sg-accent-soft: rgba(16, 185, 129, 0.22);
-  --sg-accent-glow: rgba(16, 185, 129, 0.34);
+  --bg-canvas: #060e0c;
+  --bg-surface: #0c1a16;
+  --bg-elevated: #142822;
+  --accent-primary: #10b981;
+  --accent-secondary: #14b8a6;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #8aa19b;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #10b981;
+  --sg-accent-soft: rgba(16, 185, 129, 0.16);
   --sg-accent-text: #34d399;
-  --sg-accent-contrast: #04150f;
-  --sg-nav-blue: #14b8a6;
-  --sg-secondary-glow: rgba(20, 184, 166, 0.16);
+  --sg-accent-contrast: #060e0c;
 }
 
 [data-theme="mona"] {
-  --sg-bg: #0f0c08;
-  --sg-panel: #1a140e;
-  --sg-surface: #261e15;
-  --sg-surface-glass: rgba(34, 27, 19, 0.94);
-  --sg-bar: rgba(18, 14, 10, 0.97);
-  --sg-border: rgba(245, 158, 11, 0.22);
-  --sg-accent: #f59e0b;
-  --sg-accent-soft: rgba(245, 158, 11, 0.22);
-  --sg-accent-glow: rgba(245, 158, 11, 0.34);
+  --bg-canvas: #0d0b08;
+  --bg-surface: #17130e;
+  --bg-elevated: #231d15;
+  --accent-primary: #f59e0b;
+  --accent-secondary: #fb7185;
+  --accent-live: #e5484d;
+  --text-primary: #f4f7fb;
+  --text-secondary: #9c9284;
+  --border-subtle: rgba(244, 247, 251, 0.10);
+  --focus-ring: 2px solid #f59e0b;
+  --sg-accent-soft: rgba(245, 158, 11, 0.16);
   --sg-accent-text: #fbbf24;
-  --sg-accent-contrast: #171005;
-  --sg-nav-blue: #fb7185;
-  --sg-secondary-glow: rgba(251, 113, 133, 0.14);
+  --sg-accent-contrast: #0d0b08;
 }
 
 * {
@@ -148,17 +162,18 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: var(--sg-bg);
-  color: #F4F7FB;
-  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3,
 .font-display {
-  font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Plus Jakarta Sans", "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: -0.025em;
 }
 
@@ -166,71 +181,93 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
+/* Flat cinematic canvas — NO AI radial neon gradients */
 .oled-ambient {
-  background-color: var(--sg-bg);
-  background-image:
-    radial-gradient(ellipse 75% 45% at 70% -5%, var(--sg-secondary-glow), transparent 62%),
-    radial-gradient(ellipse 65% 40% at 20% 0%, var(--sg-accent-soft), transparent 58%);
+  background-color: var(--bg-canvas);
 }
 
-/* Joyful safe Kids Universe backdrop */
+/* Dedicated safe Kids Universe backdrop (clean dark indigo, restrained) */
 .kids-universe-bg {
-  background-color: #0d1326;
-  background-image:
-    radial-gradient(ellipse 65% 45% at 15% 0%, rgba(37, 220, 195, 0.22), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 88% 5%, rgba(168, 85, 247, 0.24), transparent 60%),
-    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(71, 124, 245, 0.20), transparent 65%);
+  background-color: #0b1122;
 }
 
 .surface-panel {
-  background-color: var(--sg-panel);
-  border-color: var(--sg-border);
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-subtle);
 }
 
 .glass-surface {
-  background-color: var(--sg-surface-glass);
-  border: 1px solid var(--sg-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .glass-bar {
-  background-color: var(--sg-bar);
-  border-color: var(--sg-border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
 }
 
-/* VISTUNO Spatial Card Hover/Focus (Electric Turquoise focus ring like TV mockup) */
+/* Canonical DESIGN.md 10-foot TV / Desktop Focus Contract — Crisp outline, zero neon glow */
+[data-focusable] {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 140ms ease, box-shadow 180ms ease;
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+}
+
+[data-focusable][data-focused="true"],
+[data-focusable]:focus-visible {
+  transform: scale(1.04);
+  outline: var(--focus-ring);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
+  z-index: 3;
+}
+
+@media (hover: hover) {
+  [data-focusable]:hover {
+    transform: scale(1.03);
+    outline: var(--focus-ring);
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
+    z-index: 3;
+  }
+}
+
+/* Poster / media card surface (replaces glowing AI cards) */
 .poster-card {
-  background-color: var(--sg-panel);
-  border: 1.5px solid var(--sg-border);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.2s ease,
-    box-shadow 0.25s ease;
+  background-color: transparent;
+  border-radius: var(--radius-card);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 140ms ease, box-shadow 180ms ease;
+  outline: 2px solid transparent;
+  outline-offset: 3px;
 }
 
-.poster-card:hover,
-.poster-card:focus-visible {
-  border-color: var(--sg-accent);
-  box-shadow:
-    0 18px 34px -12px rgba(0, 0, 0, 0.8),
-    0 0 22px -4px var(--sg-accent-glow);
+.poster-card:focus-visible,
+.poster-card[data-focused="true"] {
+  outline: var(--focus-ring);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
+  transform: scale(1.04);
+  z-index: 3;
 }
 
 @media (hover: hover) {
   .poster-card:hover {
-    transform: translateY(-3px) scale(1.02);
+    outline: var(--focus-ring);
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.65);
+    transform: scale(1.03);
+    z-index: 3;
   }
 }
 
 .poster-card:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
-/* Vivid VISTUNO Brand Accents (Guaranteed HEX/RGBA) */
+/* Brand accents — Solid flat fills, ZERO neon shadows */
 .accent-bg {
-  background-color: var(--sg-accent) !important;
+  background-color: var(--accent-primary) !important;
   color: var(--sg-accent-contrast) !important;
 }
 
@@ -243,11 +280,12 @@ h3,
 }
 
 .accent-border {
-  border-color: var(--sg-accent) !important;
+  border-color: var(--accent-primary) !important;
 }
 
+/* Neutral depth only — explicitly NO cyan/neon glow per DESIGN.md */
 .accent-shadow {
-  box-shadow: 0 8px 24px -4px var(--sg-accent-glow);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 @keyframes vistunoHeroProgress {
@@ -261,16 +299,16 @@ h3,
 
 .hero-progress-fill {
   transform-origin: left center;
-  animation: vistunoHeroProgress 7s linear forwards;
+  animation: vistunoHeroProgress var(--hero-duration, 7s) linear forwards;
 }
 
 .top10-digit {
-  font-family: "Manrope", sans-serif;
+  font-family: "Plus Jakarta Sans", "Manrope", sans-serif;
   font-weight: 800;
-  line-height: 0.85;
-  -webkit-text-stroke: 2px rgba(37, 220, 195, 0.55);
-  color: rgba(16, 24, 39, 0.85);
-  text-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+  line-height: 0.84;
+  -webkit-text-stroke: 1.5px rgba(244, 247, 251, 0.35);
+  color: rgba(16, 24, 39, 0.9);
+  text-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -292,7 +330,7 @@ h3,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(137, 150, 168, 0.28);
+  background: rgba(137, 150, 168, 0.24);
   border-radius: 9999px;
 }
 
@@ -308,6 +346,6 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--sg-accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }

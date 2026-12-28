@@ -4,7 +4,6 @@ import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 interface ScrollRailProps {
   title: string;
   subtitle?: string;
-  icon?: React.ReactNode;
   actionLabel?: string;
   onAction?: () => void;
   children: React.ReactNode;
@@ -13,7 +12,6 @@ interface ScrollRailProps {
 export const ScrollRail: React.FC<ScrollRailProps> = ({
   title,
   subtitle,
-  icon,
   actionLabel,
   onAction,
   children,
@@ -23,60 +21,57 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
   const scrollByDir = (dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const amount = Math.max(280, Math.round(el.clientWidth * 0.78));
+    const amount = Math.max(320, Math.round(el.clientWidth * 0.78));
     el.scrollBy({ left: dir * amount, behavior: 'smooth' });
   };
 
   return (
     <section className="relative group/rail">
-      <div className="flex items-end justify-between gap-3 mb-3.5">
+      <div className="flex items-end justify-between gap-4 mb-3.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {icon}
-            <h2 className="font-display text-sm sm:text-[15px] font-extrabold uppercase tracking-[0.06em] text-[#F4F7FB] truncate">
-              {title}
-            </h2>
-          </div>
-          {subtitle && <p className="text-[11px] text-[#8996A8] mt-0.5 truncate">{subtitle}</p>}
+          <h2 className="font-display text-[18px] sm:text-[20px] font-semibold leading-[1.25] tracking-[-0.015em] text-[#F4F7FB] truncate">
+            {title}
+          </h2>
+          {subtitle && <p className="text-[13px] text-[#8996A8] mt-0.5 truncate">{subtitle}</p>}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
           {actionLabel && onAction && (
             <button
               type="button"
               onClick={onAction}
-              className="inline-flex items-center gap-1 text-xs font-bold accent-text hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-[#8996A8] hover:text-[#F4F7FB] transition cursor-pointer"
             >
               <span>{actionLabel}</span>
               <CaretRight size={14} weight="bold" />
             </button>
           )}
 
-          {/* Prime Video style subtle desktop carousel arrows */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden md:flex items-center gap-1.5 opacity-0 group-hover/rail:opacity-100 focus-within:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={() => scrollByDir(-1)}
               aria-label={`Rolar ${title} para esquerda`}
-              className="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center transition cursor-pointer"
             >
-              <CaretLeft size={14} weight="bold" />
+              <CaretLeft size={15} weight="bold" />
             </button>
             <button
               type="button"
               onClick={() => scrollByDir(1)}
               aria-label={`Rolar ${title} para direita`}
-              className="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-slate-200 flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center transition cursor-pointer"
             >
-              <CaretRight size={14} weight="bold" />
+              <CaretRight size={15} weight="bold" />
             </button>
           </div>
         </div>
       </div>
 
+      {/* Extra vertical padding ensures DESIGN.md scale(1.04) + 4px outline-offset never clips */}
       <div
         ref={scrollerRef}
-        className="flex gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar pb-2 snap-x scroll-smooth"
+        className="flex gap-5 overflow-x-auto no-scrollbar py-2 -my-2 px-1 -mx-1 snap-x scroll-smooth"
       >
         {children}
       </div>

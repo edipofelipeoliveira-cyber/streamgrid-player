@@ -23,7 +23,7 @@ export const VistunoLogo: React.FC<VistunoLogoProps> = ({
         viewBox="0 0 120 110"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className={`${iconDim} shrink-0 drop-shadow-[0_4px_14px_rgba(37,220,195,0.28)]`}
+        className={`${iconDim} shrink-0`}
       >
         <defs>
           <linearGradient id={`${gradId}-l`} x1="12" y1="12" x2="58" y2="78" gradientUnits="userSpaceOnUse">

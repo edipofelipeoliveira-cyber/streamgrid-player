@@ -1,21 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  BookmarkSimple,
   CircleNotch,
   FilmSlate,
-  Heart,
+  Gear,
   House,
   List,
+  LockOpen,
+  LockSimple,
   MagnifyingGlass,
   MonitorPlay,
-  Palette,
   Plus,
-  SlidersHorizontal,
   Smiley,
   SquaresFour,
   Television,
   UserCircle,
-  WifiHigh,
   X,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
@@ -27,11 +27,13 @@ import {
   type M3uConfig,
   type MultiviewSlot,
   type NavSection,
+  type ParentalConfig,
   type PlaybackTarget,
   type PlaylistCatalog,
   type PlaylistSource,
   type SeriesEpisode,
   type SeriesItem,
+  type UserPreferences,
   type VodItem,
   type WatchHistoryEntry,
   type XtreamConfig,
@@ -45,9 +47,11 @@ import {
   loadGroupDuplicates,
   loadHistory,
   loadKidsLocked,
+  loadParentalConfig,
   loadParentalPin,
   loadPlaylists,
   loadProfileName,
+  loadUserPreferences,
   saveAccent,
   saveActivePlaylistId,
   saveCatalogCache,
@@ -55,15 +59,19 @@ import {
   saveGroupDuplicates,
   saveHistory,
   saveKidsLocked,
+  saveParentalConfig,
   saveParentalPin,
   savePlaylists,
   saveProfileName,
+  saveUserPreferences,
 } from './services/storage';
 import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './services/demoCatalog';
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
+import { applyParentalFilter } from './utils/parental';
 import { VistunoLogo } from './components/VistunoLogo';
 import { PlaylistModal } from './components/PlaylistModal';
+import { ParentalPinModal } from './components/ParentalPinModal';
 import { HomeView } from './components/HomeView';
 import { LiveTvView } from './components/LiveTvView';
 import { MoviesView } from './components/MoviesView';
@@ -75,19 +83,37 @@ import { MyListView } from './components/MyListView';
 import { SettingsView } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
 
-const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: PhosphorIcon }[] = [
+const RAIL_PRIMARY_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: PhosphorIcon }[] = [
+  { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: MagnifyingGlass },
   { id: 'home', label: 'Início', shortLabel: 'Início', icon: House },
   { id: 'live', label: 'TV ao Vivo', shortLabel: 'TV', icon: Television },
   { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: FilmSlate },
   { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: MonitorPlay },
+  { id: 'mylist', label: 'Minha Lista', shortLabel: 'Lista', icon: BookmarkSimple },
   { id: 'kids', label: 'Infantil', shortLabel: 'Kids', icon: Smiley },
-  { id: 'mylist', label: 'Favoritos', shortLabel: 'Lista', icon: Heart },
   { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: SquaresFour },
-  { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: MagnifyingGlass },
-  { id: 'settings', label: 'Configurações', shortLabel: 'Ajustes', icon: SlidersHorizontal },
 ];
 
+const ALL_NAV_LABELS: Record<NavSection, string> = {
+  home: 'Início',
+  live: 'TV ao Vivo',
+  movies: 'Filmes',
+  series: 'Séries',
+  kids: 'Infantil',
+  mylist: 'Minha Lista',
+  multiview: 'Multi-Tela',
+  search: 'Busca',
+  settings: 'Configurações',
+};
+
 const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
+
+interface PendingPinRequest {
+  mode: 'verify' | 'setup';
+  title?: string;
+  subtitle?: string;
+  onSuccess: (pin: string) => void;
+}
 
 export default function App() {
   const [playlists, setPlaylists] = useState<PlaylistSource[]>(() => loadPlaylists());
@@ -98,7 +124,12 @@ export default function App() {
 
   const [kidsLocked, setKidsLockedState] = useState<boolean>(() => loadKidsLocked());
   const [parentalPin, setParentalPinState] = useState<string>(() => loadParentalPin());
+  const [parentalConfig, setParentalConfigState] = useState<ParentalConfig>(() => loadParentalConfig());
+  const [parentalUnlocked, setParentalUnlocked] = useState<boolean>(false);
+  const [pinRequest, setPinRequest] = useState<PendingPinRequest | null>(null);
+
   const [profileName, setProfileNameState] = useState<string>(() => loadProfileName());
+  const [userPrefs, setUserPrefsState] = useState<UserPreferences>(() => loadUserPreferences());
 
   const [nav, setNav] = useState<NavSection>(() => (loadKidsLocked() ? 'kids' : 'home'));
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
@@ -119,13 +150,7 @@ export default function App() {
     { slotId: 2, channel: null },
   ]);
 
-  const [clockNow, setClockNow] = useState(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setClockNow(new Date()), 30000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -133,6 +158,62 @@ export default function App() {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3200);
   }, []);
+
+  const updateUserPrefs = useCallback((next: UserPreferences) => {
+    setUserPrefsState(next);
+    saveUserPreferences(next);
+  }, []);
+
+  const updateParentalConfig = useCallback((patch: Partial<ParentalConfig>) => {
+    setParentalConfigState((prev) => {
+      const next = { ...prev, ...patch };
+      saveParentalConfig(next);
+      return next;
+    });
+  }, []);
+
+  const handleSaveParentalPin = useCallback(
+    (pin: string) => {
+      setParentalPinState(pin);
+      saveParentalPin(pin);
+      if (!pin) setParentalUnlocked(false);
+      showToast(pin ? 'PIN Parental salvo.' : 'PIN Parental removido.');
+    },
+    [showToast]
+  );
+
+  const requestParentalUnlock = useCallback(
+    (reason: string, onUnlocked: () => void) => {
+      if (!parentalPin) {
+        // No PIN set yet: ask user to create a 4-digit PIN first or unlock directly
+        setPinRequest({
+          mode: 'setup',
+          title: 'Criar PIN Parental',
+          subtitle: `Defina um PIN de 4 dígitos para proteger conteúdos restritos (${reason}).`,
+          onSuccess: (newPin) => {
+            handleSaveParentalPin(newPin);
+            setParentalUnlocked(true);
+            setPinRequest(null);
+            onUnlocked();
+          },
+        });
+        return;
+      }
+
+      setPinRequest({
+        mode: 'verify',
+        title: 'Controle Parental',
+        subtitle: reason,
+        onSuccess: () => {
+          setParentalUnlocked(true);
+          setPinRequest(null);
+          showToast('Sessão parental desbloqueada.');
+          onUnlocked();
+        },
+      });
+    },
+    [parentalPin, handleSaveParentalPin, showToast]
+  );
 
   const handleSetKidsLocked = useCallback(
     (locked: boolean) => {
@@ -142,19 +223,10 @@ export default function App() {
         setNav('kids');
         setNavHistory([]);
         setMobileDrawerOpen(false);
-        showToast('Modo Infantil Travado com PIN Parental!');
+        showToast('Modo Infantil travado com PIN.');
       } else {
         showToast('Trava Infantil desativada.');
       }
-    },
-    [showToast]
-  );
-
-  const handleSaveParentalPin = useCallback(
-    (pin: string) => {
-      setParentalPinState(pin);
-      saveParentalPin(pin);
-      showToast(pin ? 'PIN Parental salvo com sucesso!' : 'PIN Parental removido.');
     },
     [showToast]
   );
@@ -170,6 +242,21 @@ export default function App() {
       if (kidsLocked && next !== 'kids') return;
       setMobileDrawerOpen(false);
       if (next === nav) return;
+
+      if (
+        next === 'settings' &&
+        parentalConfig.enabled &&
+        parentalConfig.protectSettings &&
+        parentalPin &&
+        !parentalUnlocked
+      ) {
+        requestParentalUnlock('Digite o PIN para abrir Configurações', () => {
+          setNavHistory((prev) => [...prev.slice(-15), nav]);
+          setNav('settings');
+        });
+        return;
+      }
+
       setNavHistory((prev) => [...prev.slice(-15), nav]);
       setNav(next);
       try {
@@ -178,10 +265,14 @@ export default function App() {
         // ignore
       }
     },
-    [nav, kidsLocked]
+    [nav, kidsLocked, parentalConfig, parentalPin, parentalUnlocked, requestParentalUnlock]
   );
 
   const handleGoBack = useCallback(() => {
+    if (pinRequest) {
+      setPinRequest(null);
+      return;
+    }
     if (fullscreenTarget) {
       setFullscreenTarget(null);
       return;
@@ -204,7 +295,7 @@ export default function App() {
     if (nav !== 'home') {
       setNav('home');
     }
-  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, kidsLocked, navHistory, nav]);
+  }, [pinRequest, fullscreenTarget, showAddModal, mobileDrawerOpen, kidsLocked, navHistory, nav]);
 
   useEffect(() => {
     const onPopState = () => handleGoBack();
@@ -218,20 +309,26 @@ export default function App() {
     saveAccent(validTheme);
   }, [accent]);
 
-  const cycleTheme = useCallback(() => {
-    setAccent((curr) => {
-      const idx = SKELETON_THEMES.findIndex((t) => t.id === curr);
-      const next = SKELETON_THEMES[(idx + 1) % SKELETON_THEMES.length];
-      showToast(`Tema: ${next.label}`);
-      return next.id;
-    });
-  }, [showToast]);
-
+  // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
+    const clearFocused = () => {
+      document.querySelectorAll('[data-focused="true"]').forEach((el) => {
+        el.removeAttribute('data-focused');
+      });
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      clearFocused();
+      if (target && target.hasAttribute('data-focusable')) {
+        target.setAttribute('data-focused', 'true');
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
-      if (inInput || fullscreenTarget || showAddModal || kidsLocked) return;
+      if (inInput || fullscreenTarget || showAddModal || pinRequest || kidsLocked) return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -241,12 +338,66 @@ export default function App() {
       } else if ((e.key === 'r' || e.key === 'R') && previousChannel) {
         e.preventDefault();
         handleSelectChannel(previousChannel);
+      } else if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        const focusables = Array.from(document.querySelectorAll<HTMLElement>('[data-focusable="true"]')).filter(
+          (el) => el.offsetParent !== null
+        );
+        if (focusables.length === 0) return;
+        const activeEl = document.activeElement as HTMLElement | null;
+        const idx = activeEl ? focusables.indexOf(activeEl) : -1;
+        if (idx === -1) {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            focusables[0].focus();
+            focusables[0].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+          }
+          return;
+        }
+        e.preventDefault();
+        const currRect = activeEl!.getBoundingClientRect();
+        const cx = currRect.left + currRect.width / 2;
+        const cy = currRect.top + currRect.height / 2;
+
+        let best: HTMLElement | null = null;
+        let bestScore = Infinity;
+
+        for (const cand of focusables) {
+          if (cand === activeEl) continue;
+          const r = cand.getBoundingClientRect();
+          const tx = r.left + r.width / 2;
+          const ty = r.top + r.height / 2;
+          const dx = tx - cx;
+          const dy = ty - cy;
+
+          if (e.key === 'ArrowRight' && dx <= 10) continue;
+          if (e.key === 'ArrowLeft' && dx >= -10) continue;
+          if (e.key === 'ArrowDown' && dy <= 10) continue;
+          if (e.key === 'ArrowUp' && dy >= -10) continue;
+
+          const primary = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? Math.abs(dx) : Math.abs(dy);
+          const secondary = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+          const score = primary + secondary * 2.4;
+          if (score < bestScore) {
+            bestScore = score;
+            best = cand;
+          }
+        }
+
+        if (best) {
+          best.focus();
+          best.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        }
       }
     };
+
+    document.addEventListener('focusin', onFocusIn);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('keydown', onKeyDown);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullscreenTarget, showAddModal, kidsLocked, mobileDrawerOpen, previousChannel, navigateTo]);
+  }, [fullscreenTarget, showAddModal, pinRequest, kidsLocked, mobileDrawerOpen, previousChannel, navigateTo]);
 
   const favoritesSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const historyIdsSet = useMemo(() => new Set(history.map((h) => h.id)), [history]);
@@ -255,6 +406,12 @@ export default function App() {
     () => playlists.find((p) => p.id === activePlaylistId) || playlists[0] || null,
     [playlists, activePlaylistId]
   );
+
+  // Globally filtered catalog respecting Parental Control
+  const filteredCatalog = useMemo(() => {
+    if (!catalog) return null;
+    return applyParentalFilter(catalog, parentalConfig, parentalUnlocked);
+  }, [catalog, parentalConfig, parentalUnlocked]);
 
   useEffect(() => {
     let cancelled = false;
@@ -284,7 +441,7 @@ export default function App() {
 
         await syncPlaylistSource(activePlaylist);
       } catch {
-        // Handled silently on startup
+        // handled silently on startup
       } finally {
         if (!cancelled) setLoadingCatalog(false);
       }
@@ -376,7 +533,7 @@ export default function App() {
         savePlaylists(updated);
         return updated;
       });
-      showToast(`Lista "${pl.name}" sincronizada!`);
+      showToast(`Lista "${pl.name}" sincronizada.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Erro ao atualizar lista.');
       throw err;
@@ -407,7 +564,7 @@ export default function App() {
     setCatalog(newCat);
     setSelectedChannel(newCat.liveChannels[0] || null);
     setNav('home');
-    showToast(`Lista "${name}" conectada ao VISTUNO!`);
+    showToast(`Lista "${name}" conectada.`);
   };
 
   const handleAddM3u = async (name: string, config: M3uConfig) => {
@@ -437,7 +594,7 @@ export default function App() {
     setCatalog(newCat);
     setSelectedChannel(newCat.liveChannels[0] || null);
     setNav('home');
-    showToast(`Lista M3U "${name}" importada!`);
+    showToast(`Lista M3U "${name}" importada.`);
   };
 
   const handleLoadDemo = async () => {
@@ -450,7 +607,7 @@ export default function App() {
     setCatalog(demoCat);
     setSelectedChannel(demoCat.liveChannels[0] || null);
     setNav('home');
-    showToast('Catálogo Demonstração carregado no VISTUNO!');
+    showToast('Catálogo demonstração carregado.');
   };
 
   const handleDeletePlaylist = async (id: string) => {
@@ -520,7 +677,7 @@ export default function App() {
   };
 
   const handlePlayEpisode = (seriesItem: SeriesItem, ep: SeriesEpisode) => {
-    const title = `${seriesItem.name} — T${ep.season}E${String(ep.episodeNum).padStart(2, '0')}`;
+    const title = `${seriesItem.name} • T${ep.season}:E${String(ep.episodeNum).padStart(2, '0')}`;
     recordHistory({
       id: ep.id,
       mediaType: 'series',
@@ -558,7 +715,7 @@ export default function App() {
       return next;
     });
     navigateTo('multiview');
-    showToast(`"${ch.name}" adicionado ao Multi-Tela`);
+    showToast(`"${ch.name}" adicionado ao Multi-Tela.`);
   };
 
   const handleRequestShortEpg = async (ch: LiveChannel) => {
@@ -589,13 +746,48 @@ export default function App() {
     return {};
   };
 
-  const timeFormatted = clockNow.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const dateFormatted = clockNow
-    .toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
-    .replace('.', '')
-    .toUpperCase();
+  const handleSetupOrChangePin = () => {
+    if (parentalPin) {
+      setPinRequest({
+        mode: 'verify',
+        title: 'Confirmar PIN atual',
+        subtitle: 'Digite o PIN atual antes de definir um novo.',
+        onSuccess: () => {
+          setPinRequest({
+            mode: 'setup',
+            title: 'Novo PIN Parental',
+            subtitle: 'Escolha o novo código de 4 dígitos.',
+            onSuccess: (nextPin) => {
+              handleSaveParentalPin(nextPin);
+              setPinRequest(null);
+            },
+          });
+        },
+      });
+    } else {
+      setPinRequest({
+        mode: 'setup',
+        onSuccess: (nextPin) => {
+          handleSaveParentalPin(nextPin);
+          setPinRequest(null);
+        },
+      });
+    }
+  };
 
-  const currentNavMeta = NAV_ITEMS.find((i) => i.id === nav) || NAV_ITEMS[0];
+  const handleClearPinGuarded = () => {
+    if (!parentalPin) return;
+    setPinRequest({
+      mode: 'verify',
+      title: 'Remover PIN Parental',
+      subtitle: 'Digite o PIN atual para confirmar a remoção.',
+      onSuccess: () => {
+        handleSaveParentalPin('');
+        setPinRequest(null);
+      },
+    });
+  };
+
   const canGoBack = nav !== 'home' || navHistory.length > 0;
 
   if (playlists.length === 0) {
@@ -609,10 +801,10 @@ export default function App() {
     );
   }
 
-  // ISOLATED KIDS LOCKED MODE — behaves like a dedicated safe Kids App until Parental PIN is entered!
+  // ISOLATED KIDS LOCKED MODE
   if (kidsLocked && catalog) {
     return (
-      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col">
+      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#080D16]">
         <KidsView
           liveCategories={catalog.liveCategories}
           vodCategories={catalog.vodCategories}
@@ -645,7 +837,7 @@ export default function App() {
         )}
 
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-semibold text-white shadow-2xl">
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[8px] bg-[#101827] border border-white/10 text-xs font-semibold text-[#F4F7FB] shadow-2xl">
             {toast}
           </div>
         )}
@@ -654,50 +846,9 @@ export default function App() {
   }
 
   return (
-    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col oled-ambient text-[#F4F7FB]">
-      {/* DESKTOP / SMART TV TOP HEADER BAR (>= md) — Exact VISTUNO Brand Layout */}
-      <header className="hidden md:flex shrink-0 h-14 px-5 glass-bar border-b items-center justify-between gap-4 z-30">
-        <button
-          type="button"
-          onClick={() => navigateTo('home')}
-          className="cursor-pointer focus-visible:outline-none"
-        >
-          <VistunoLogo size="md" />
-        </button>
-
-        <div className="flex items-center gap-4 text-xs text-[#8996A8]">
-          <button
-            type="button"
-            onClick={() => navigateTo('search')}
-            className="p-2 rounded-xl hover:bg-white/10 text-slate-200 transition cursor-pointer"
-            title="Buscar (/)"
-          >
-            <MagnifyingGlass size={19} weight="duotone" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateTo('settings')}
-            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-100 transition cursor-pointer"
-            title="Perfil & Listas"
-          >
-            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#25DCC3] to-[#477CF5] text-[#08131d] flex items-center justify-center">
-              <UserCircle size={18} weight="fill" />
-            </span>
-            <span className="font-semibold text-xs max-w-[120px] truncate">{profileName}</span>
-          </button>
-
-          <span className="font-semibold text-slate-200 tabular-nums">{timeFormatted}</span>
-          <span className="font-semibold text-[#8996A8] tabular-nums">{dateFormatted}</span>
-          <WifiHigh size={17} weight="duotone" className="text-[#8996A8]" />
-          <span className="px-2 py-0.5 rounded border border-white/20 text-[10px] font-bold tracking-wider text-slate-200">
-            4K UHD
-          </span>
-        </div>
-      </header>
-
-      {/* MOBILE TOP BAR (< md): Back + Menu Drawer + VISTUNO Logo + Quick Actions */}
-      <header className="md:hidden shrink-0 pt-safe glass-bar border-b z-30">
+    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row bg-[#080D16] text-[#F4F7FB]">
+      {/* MOBILE TOP BAR (< md) — Clean, zero neon glow */}
+      <header className="md:hidden shrink-0 pt-safe bg-[#101827] border-b border-white/10 z-30">
         <div className="h-14 px-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {canGoBack && (
@@ -705,33 +856,26 @@ export default function App() {
                 type="button"
                 onClick={handleGoBack}
                 aria-label="Voltar"
-                className="w-9 h-9 rounded-xl bg-white/10 active:scale-95 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-9 h-9 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ArrowLeft size={19} weight="bold" />
+                <ArrowLeft size={18} weight="bold" />
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Abrir menu lateral"
-              className="w-9 h-9 rounded-xl accent-bg accent-shadow active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Abrir menu"
+              className="w-9 h-9 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <List size={20} weight="bold" />
+              <List size={19} weight="bold" />
             </button>
 
             <div className="min-w-0 pl-0.5">
               {nav === 'home' ? (
                 <VistunoLogo size="sm" />
               ) : (
-                <div>
-                  <p className="font-display text-sm font-extrabold leading-tight text-white truncate">
-                    {currentNavMeta.label}
-                  </p>
-                  <p className="text-[10px] text-[#8996A8] truncate max-w-[130px]">
-                    {activePlaylist?.name}
-                  </p>
-                </div>
+                <p className="font-display text-sm font-bold text-[#F4F7FB] truncate">{ALL_NAV_LABELS[nav]}</p>
               )}
             </div>
           </div>
@@ -741,275 +885,360 @@ export default function App() {
               type="button"
               onClick={() => navigateTo('search')}
               aria-label="Buscar"
-              className={`w-9 h-9 rounded-xl flex items-center justify-center active:scale-95 transition cursor-pointer ${
-                nav === 'search' ? 'accent-bg' : 'bg-white/10 text-slate-100'
+              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer ${
+                nav === 'search' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#F4F7FB]'
               }`}
             >
-              <MagnifyingGlass size={18} weight={nav === 'search' ? 'fill' : 'duotone'} />
+              <MagnifyingGlass size={18} weight="regular" />
             </button>
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
               aria-label="Nova Lista"
-              className="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center active:scale-95 transition cursor-pointer"
+              className="w-9 h-9 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center cursor-pointer"
             >
-              <Plus size={18} weight="bold" className="accent-text" />
+              <Plus size={18} weight="bold" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* BODY ROW: Desktop Sidebar + Main Content */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* DESKTOP / SMART TV LEFT SIDEBAR (>= md) — Exact VISTUNO Smart TV Menu */}
-        <aside className="hidden md:flex w-52 lg:w-56 shrink-0 surface-panel border-r flex-col justify-between p-3 z-20">
-          <div className="space-y-1 overflow-y-auto no-scrollbar">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = nav === item.id;
-              return (
+      {/* DESKTOP / SMART TV COLLAPSED NARROW RAIL (76px–80px) — Exact DESIGN.md & Reference Mockup */}
+      <aside className="hidden md:flex w-[80px] shrink-0 bg-[#101827] border-r border-white/10 flex-col items-center justify-between py-6 z-20 select-none">
+        {/* Top: Isolated V Symbol only */}
+        <button
+          type="button"
+          onClick={() => navigateTo('home')}
+          title="VISTUNO — Início"
+          className="p-2 rounded-[10px] hover:bg-white/5 transition cursor-pointer"
+        >
+          <VistunoLogo size="md" showWordmark={false} />
+        </button>
+
+        {/* Center: Clean Monochrome Icons with 3.5px left #25DCC3 active indicator */}
+        <nav className="flex flex-col items-center gap-2 w-full" aria-label="Navegação principal">
+          {RAIL_PRIMARY_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = nav === item.id;
+            return (
+              <div key={item.id} className="relative w-full flex items-center justify-center">
+                {active && (
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-[#25DCC3]" />
+                )}
                 <button
-                  key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
                     active
-                      ? 'accent-bg accent-shadow'
-                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.06]'
+                      ? 'bg-[#172235] text-[#F4F7FB]'
+                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
                   }`}
                 >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <Icon size={20} weight={active ? 'fill' : 'duotone'} className="shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.id === 'kids' && !active && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#25DCC3]/15 text-[#25DCC3] text-[9px] font-extrabold uppercase">
-                      PIN
-                    </span>
-                  )}
+                  <Icon size={22} weight={active ? 'fill' : 'regular'} />
                 </button>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
+        </nav>
 
-          <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
+        {/* Bottom: Parental Session Status, Profile & Settings */}
+        <div className="flex flex-col items-center gap-2 w-full">
+          {parentalConfig.enabled && parentalPin && (
             <button
               type="button"
-              onClick={cycleTheme}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl accent-soft-bg accent-text text-xs font-bold transition cursor-pointer"
+              onClick={() => {
+                if (parentalUnlocked) {
+                  setParentalUnlocked(false);
+                  showToast('Controle Parental trancado.');
+                } else {
+                  requestParentalUnlock('Desbloquear sessão parental', () => {});
+                }
+              }}
+              title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
+              aria-label="Status do Controle Parental"
+              className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
+                parentalUnlocked
+                  ? 'text-[#25DCC3] bg-[#172235]'
+                  : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
+              }`}
             >
-              <Palette size={18} weight="duotone" className="shrink-0" />
-              <span className="truncate">
-                {SKELETON_THEMES.find((t) => t.id === accent)?.label || 'Vistuno'}
-              </span>
+              {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
-            >
-              <Plus size={18} weight="bold" className="accent-text shrink-0" />
-              <span className="truncate">Nova Lista</span>
-            </button>
-          </div>
-        </aside>
-
-        {/* MAIN WORKSPACE */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden">
-          {loadingCatalog && !catalog ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-[#8996A8] gap-3 p-6">
-              <CircleNotch size={34} weight="bold" className="animate-spin accent-text" />
-              <p className="text-sm font-semibold text-slate-300">Carregando catálogo VISTUNO...</p>
-            </div>
-          ) : nav === 'home' && catalog ? (
-            <HomeView
-              vodCategories={catalog.vodCategories}
-              channels={catalog.liveChannels}
-              movies={catalog.vodItems}
-              series={catalog.seriesItems}
-              epgByChannel={catalog.epgByChannel}
-              history={history}
-              favorites={favoritesSet}
-              groupDuplicates={groupDuplicates}
-              onNavigate={navigateTo}
-              onPlayChannel={handleOpenLiveFullscreen}
-              onPlayMovie={handlePlayMovie}
-              onPlayHistoryEntry={(entry) =>
-                setFullscreenTarget({
-                  id: entry.id,
-                  mediaType: entry.mediaType,
-                  playlistId: entry.playlistId,
-                  title: entry.title,
-                  subtitle: entry.subtitle,
-                  poster: entry.poster,
-                  streamUrl: entry.streamUrl,
-                  fallbackUrl: entry.fallbackUrl,
-                })
-              }
-              onToggleFavorite={toggleFavorite}
-            />
-          ) : nav === 'live' && catalog ? (
-            <LiveTvView
-              playlists={playlists}
-              activePlaylistId={activePlaylist?.id || ''}
-              onSelectPlaylist={(id) => {
-                setActivePlaylistId(id);
-                saveActivePlaylistId(id);
-              }}
-              categories={catalog.liveCategories}
-              channels={catalog.liveChannels}
-              epgByChannel={catalog.epgByChannel}
-              favorites={favoritesSet}
-              historyIds={historyIdsSet}
-              groupDuplicates={groupDuplicates}
-              onToggleGroupDuplicates={() => {
-                setGroupDuplicates((v) => {
-                  saveGroupDuplicates(!v);
-                  return !v;
-                });
-              }}
-              selectedChannel={selectedChannel}
-              previousChannel={previousChannel}
-              onSelectChannel={handleSelectChannel}
-              onOpenFullscreen={handleOpenLiveFullscreen}
-              onToggleFavorite={toggleFavorite}
-              onAddToMultiview={handleAddToMultiview}
-              onRecallPrevious={() => previousChannel && handleSelectChannel(previousChannel)}
-              onRequestShortEpg={handleRequestShortEpg}
-            />
-          ) : nav === 'movies' && catalog ? (
-            <MoviesView
-              categories={catalog.vodCategories}
-              movies={catalog.vodItems}
-              groupDuplicates={groupDuplicates}
-              onToggleGroupDuplicates={() => {
-                setGroupDuplicates((v) => {
-                  saveGroupDuplicates(!v);
-                  return !v;
-                });
-              }}
-              favorites={favoritesSet}
-              onToggleFavorite={toggleFavorite}
-              onPlayMovie={handlePlayMovie}
-            />
-          ) : nav === 'series' && catalog ? (
-            <SeriesView
-              categories={catalog.seriesCategories}
-              series={catalog.seriesItems}
-              favorites={favoritesSet}
-              onToggleFavorite={toggleFavorite}
-              onLoadSeasons={handleLoadSeriesSeasons}
-              onPlayEpisode={handlePlayEpisode}
-            />
-          ) : nav === 'kids' && catalog ? (
-            <KidsView
-              liveCategories={catalog.liveCategories}
-              vodCategories={catalog.vodCategories}
-              seriesCategories={catalog.seriesCategories}
-              channels={catalog.liveChannels}
-              movies={catalog.vodItems}
-              series={catalog.seriesItems}
-              groupDuplicates={groupDuplicates}
-              parentalPin={parentalPin}
-              kidsLocked={false}
-              onSaveParentalPin={handleSaveParentalPin}
-              onSetKidsLocked={handleSetKidsLocked}
-              onExitKids={() => navigateTo('home')}
-              onPlayChannel={handleOpenLiveFullscreen}
-              onPlayMovie={handlePlayMovie}
-              onOpenSeriesTab={() => navigateTo('series')}
-            />
-          ) : nav === 'multiview' && catalog ? (
-            <MultiviewScreen
-              channels={catalog.liveChannels}
-              slots={multiviewSlots}
-              onUpdateSlot={(slotId, ch) =>
-                setMultiviewSlots((prev) => prev.map((s) => (s.slotId === slotId ? { ...s, channel: ch } : s)))
-              }
-              onAddSlot={() =>
-                setMultiviewSlots((prev) => {
-                  if (prev.length >= 4) return prev;
-                  const nextId = Math.max(0, ...prev.map((s) => s.slotId)) + 1;
-                  return [...prev, { slotId: nextId, channel: null }];
-                })
-              }
-              onRemoveSlot={(slotId) =>
-                setMultiviewSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.slotId !== slotId) : prev))
-              }
-              onOpenFullscreen={handleOpenLiveFullscreen}
-            />
-          ) : nav === 'search' && catalog ? (
-            <SearchView
-              channels={catalog.liveChannels}
-              movies={catalog.vodItems}
-              series={catalog.seriesItems}
-              groupDuplicates={groupDuplicates}
-              onPlayChannel={handleOpenLiveFullscreen}
-              onPlayMovie={(m) => handlePlayMovie(m)}
-              onOpenSeries={() => navigateTo('series')}
-            />
-          ) : nav === 'mylist' && catalog ? (
-            <MyListView
-              channels={catalog.liveChannels}
-              movies={catalog.vodItems}
-              series={catalog.seriesItems}
-              favorites={favoritesSet}
-              history={history}
-              onPlayChannel={handleOpenLiveFullscreen}
-              onPlayMovie={(m) => handlePlayMovie(m)}
-              onPlayHistoryEntry={(entry) =>
-                setFullscreenTarget({
-                  id: entry.id,
-                  mediaType: entry.mediaType,
-                  playlistId: entry.playlistId,
-                  title: entry.title,
-                  subtitle: entry.subtitle,
-                  poster: entry.poster,
-                  streamUrl: entry.streamUrl,
-                  fallbackUrl: entry.fallbackUrl,
-                })
-              }
-              onToggleFavorite={toggleFavorite}
-              onClearHistory={() => {
-                setHistory([]);
-                saveHistory([]);
-                showToast('Histórico limpo.');
-              }}
-            />
-          ) : (
-            <SettingsView
-              playlists={playlists}
-              activePlaylistId={activePlaylist?.id || null}
-              syncingId={syncingId}
-              accent={accent}
-              groupDuplicates={groupDuplicates}
-              profileName={profileName}
-              hasParentalPin={Boolean(parentalPin)}
-              onChangeProfileName={handleSaveProfileName}
-              onClearParentalPin={() => handleSaveParentalPin('')}
-              onOpenKidsMode={() => navigateTo('kids')}
-              onChangeAccent={setAccent}
-              onToggleGroupDuplicates={() => {
-                setGroupDuplicates((v) => {
-                  saveGroupDuplicates(!v);
-                  return !v;
-                });
-              }}
-              onSelectPlaylist={(id) => {
-                setActivePlaylistId(id);
-                saveActivePlaylistId(id);
-                navigateTo('home');
-              }}
-              onRefreshPlaylist={syncPlaylistSource}
-              onDeletePlaylist={handleDeletePlaylist}
-              onOpenAddModal={() => setShowAddModal(true)}
-              onBack={handleGoBack}
-            />
           )}
-        </main>
-      </div>
 
-      {/* MOBILE SLIDE-OUT LEFT DRAWER (Coluna Lateral no Celular!) */}
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            title={`${profileName} • Adicionar playlist`}
+            aria-label="Perfil e playlists"
+            className="w-11 h-11 rounded-[10px] text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+          >
+            <UserCircle size={22} weight="regular" />
+          </button>
+
+          <div className="relative w-full flex items-center justify-center">
+            {nav === 'settings' && (
+              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-[#25DCC3]" />
+            )}
+            <button
+              type="button"
+              onClick={() => navigateTo('settings')}
+              title="Configurações"
+              aria-label="Configurações"
+              className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
+                nav === 'settings'
+                  ? 'bg-[#172235] text-[#F4F7FB]'
+                  : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/[0.05]'
+              }`}
+            >
+              <Gear size={22} weight={nav === 'settings' ? 'fill' : 'regular'} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT VIEWPORT */}
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-[#080D16]">
+        {loadingCatalog && !catalog ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-[#8996A8] gap-3 p-6">
+            <CircleNotch size={32} weight="bold" className="animate-spin text-[#25DCC3]" />
+            <p className="text-sm font-medium text-[#F4F7FB]">Carregando catálogo VISTUNO...</p>
+          </div>
+        ) : nav === 'home' && catalog && filteredCatalog ? (
+          <HomeView
+            vodCategories={filteredCatalog.vodCategories}
+            channels={filteredCatalog.liveChannels}
+            movies={filteredCatalog.vodItems}
+            series={filteredCatalog.seriesItems}
+            epgByChannel={catalog.epgByChannel}
+            history={history}
+            favorites={favoritesSet}
+            groupDuplicates={groupDuplicates}
+            homePrefs={userPrefs.home}
+            parentalConfig={parentalConfig}
+            parentalUnlocked={parentalUnlocked}
+            onUpdateHomePrefs={(patch) =>
+              updateUserPrefs({ ...userPrefs, home: { ...userPrefs.home, ...patch } })
+            }
+            onNavigate={navigateTo}
+            onPlayChannel={handleOpenLiveFullscreen}
+            onPlayMovie={handlePlayMovie}
+            onPlayHistoryEntry={(entry) =>
+              setFullscreenTarget({
+                id: entry.id,
+                mediaType: entry.mediaType,
+                playlistId: entry.playlistId,
+                title: entry.title,
+                subtitle: entry.subtitle,
+                poster: entry.poster,
+                streamUrl: entry.streamUrl,
+                fallbackUrl: entry.fallbackUrl,
+              })
+            }
+            onToggleFavorite={toggleFavorite}
+          />
+        ) : nav === 'live' && catalog && filteredCatalog ? (
+          <LiveTvView
+            playlists={playlists}
+            activePlaylistId={activePlaylist?.id || ''}
+            onSelectPlaylist={(id) => {
+              setActivePlaylistId(id);
+              saveActivePlaylistId(id);
+            }}
+            categories={filteredCatalog.liveCategories}
+            channels={filteredCatalog.liveChannels}
+            epgByChannel={catalog.epgByChannel}
+            favorites={favoritesSet}
+            historyIds={historyIdsSet}
+            groupDuplicates={groupDuplicates}
+            onToggleGroupDuplicates={() => {
+              setGroupDuplicates((v) => {
+                saveGroupDuplicates(!v);
+                return !v;
+              });
+            }}
+            prefs={userPrefs.live}
+            onUpdatePrefs={(patch) =>
+              updateUserPrefs({ ...userPrefs, live: { ...userPrefs.live, ...patch } })
+            }
+            parentalConfig={parentalConfig}
+            parentalUnlocked={parentalUnlocked}
+            onRequestParentalUnlock={requestParentalUnlock}
+            selectedChannel={selectedChannel}
+            previousChannel={previousChannel}
+            onSelectChannel={handleSelectChannel}
+            onOpenFullscreen={handleOpenLiveFullscreen}
+            onToggleFavorite={toggleFavorite}
+            onAddToMultiview={handleAddToMultiview}
+            onRecallPrevious={() => previousChannel && handleSelectChannel(previousChannel)}
+            onRequestShortEpg={handleRequestShortEpg}
+          />
+        ) : nav === 'movies' && filteredCatalog ? (
+          <MoviesView
+            categories={filteredCatalog.vodCategories}
+            movies={filteredCatalog.vodItems}
+            groupDuplicates={groupDuplicates}
+            onToggleGroupDuplicates={() => {
+              setGroupDuplicates((v) => {
+                saveGroupDuplicates(!v);
+                return !v;
+              });
+            }}
+            prefs={userPrefs.movies}
+            onUpdatePrefs={(patch) =>
+              updateUserPrefs({ ...userPrefs, movies: { ...userPrefs.movies, ...patch } })
+            }
+            parentalConfig={parentalConfig}
+            parentalUnlocked={parentalUnlocked}
+            onRequestParentalUnlock={requestParentalUnlock}
+            favorites={favoritesSet}
+            onToggleFavorite={toggleFavorite}
+            onPlayMovie={handlePlayMovie}
+          />
+        ) : nav === 'series' && filteredCatalog ? (
+          <SeriesView
+            categories={filteredCatalog.seriesCategories}
+            series={filteredCatalog.seriesItems}
+            prefs={userPrefs.series}
+            onUpdatePrefs={(patch) =>
+              updateUserPrefs({ ...userPrefs, series: { ...userPrefs.series, ...patch } })
+            }
+            parentalConfig={parentalConfig}
+            parentalUnlocked={parentalUnlocked}
+            onRequestParentalUnlock={requestParentalUnlock}
+            favorites={favoritesSet}
+            onToggleFavorite={toggleFavorite}
+            onLoadSeasons={handleLoadSeriesSeasons}
+            onPlayEpisode={handlePlayEpisode}
+          />
+        ) : nav === 'kids' && catalog ? (
+          <KidsView
+            liveCategories={catalog.liveCategories}
+            vodCategories={catalog.vodCategories}
+            seriesCategories={catalog.seriesCategories}
+            channels={catalog.liveChannels}
+            movies={catalog.vodItems}
+            series={catalog.seriesItems}
+            groupDuplicates={groupDuplicates}
+            parentalPin={parentalPin}
+            kidsLocked={false}
+            onSaveParentalPin={handleSaveParentalPin}
+            onSetKidsLocked={handleSetKidsLocked}
+            onExitKids={() => navigateTo('home')}
+            onPlayChannel={handleOpenLiveFullscreen}
+            onPlayMovie={handlePlayMovie}
+            onOpenSeriesTab={() => navigateTo('series')}
+          />
+        ) : nav === 'multiview' && filteredCatalog ? (
+          <MultiviewScreen
+            channels={filteredCatalog.liveChannels}
+            slots={multiviewSlots}
+            onUpdateSlot={(slotId, ch) =>
+              setMultiviewSlots((prev) => prev.map((s) => (s.slotId === slotId ? { ...s, channel: ch } : s)))
+            }
+            onAddSlot={() =>
+              setMultiviewSlots((prev) => {
+                if (prev.length >= 4) return prev;
+                const nextId = Math.max(0, ...prev.map((s) => s.slotId)) + 1;
+                return [...prev, { slotId: nextId, channel: null }];
+              })
+            }
+            onRemoveSlot={(slotId) =>
+              setMultiviewSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.slotId !== slotId) : prev))
+            }
+            onOpenFullscreen={handleOpenLiveFullscreen}
+          />
+        ) : nav === 'search' && filteredCatalog ? (
+          <SearchView
+            channels={filteredCatalog.liveChannels}
+            movies={filteredCatalog.vodItems}
+            series={filteredCatalog.seriesItems}
+            groupDuplicates={groupDuplicates}
+            onPlayChannel={handleOpenLiveFullscreen}
+            onPlayMovie={(m) => handlePlayMovie(m)}
+            onOpenSeries={() => navigateTo('series')}
+          />
+        ) : nav === 'mylist' && filteredCatalog ? (
+          <MyListView
+            channels={filteredCatalog.liveChannels}
+            movies={filteredCatalog.vodItems}
+            series={filteredCatalog.seriesItems}
+            favorites={favoritesSet}
+            history={history}
+            onPlayChannel={handleOpenLiveFullscreen}
+            onPlayMovie={(m) => handlePlayMovie(m)}
+            onPlayHistoryEntry={(entry) =>
+              setFullscreenTarget({
+                id: entry.id,
+                mediaType: entry.mediaType,
+                playlistId: entry.playlistId,
+                title: entry.title,
+                subtitle: entry.subtitle,
+                poster: entry.poster,
+                streamUrl: entry.streamUrl,
+                fallbackUrl: entry.fallbackUrl,
+              })
+            }
+            onToggleFavorite={toggleFavorite}
+            onClearHistory={() => {
+              setHistory([]);
+              saveHistory([]);
+              showToast('Histórico limpo.');
+            }}
+          />
+        ) : (
+          <SettingsView
+            playlists={playlists}
+            activePlaylistId={activePlaylist?.id || null}
+            syncingId={syncingId}
+            accent={accent}
+            groupDuplicates={groupDuplicates}
+            profileName={profileName}
+            hasParentalPin={Boolean(parentalPin)}
+            parentalConfig={parentalConfig}
+            parentalUnlocked={parentalUnlocked}
+            hiddenByParentalCount={filteredCatalog?.hiddenCount || 0}
+            liveCategories={catalog?.liveCategories || []}
+            vodCategories={catalog?.vodCategories || []}
+            seriesCategories={catalog?.seriesCategories || []}
+            userPrefs={userPrefs}
+            onUpdateUserPrefs={updateUserPrefs}
+            onUpdateParentalConfig={updateParentalConfig}
+            onSetupOrChangePin={handleSetupOrChangePin}
+            onClearParentalPin={handleClearPinGuarded}
+            onToggleParentalSessionLock={() => {
+              if (parentalUnlocked) {
+                setParentalUnlocked(false);
+                showToast('Sessão parental trancada.');
+              } else {
+                requestParentalUnlock('Desbloquear sessão parental', () => {});
+              }
+            }}
+            onChangeProfileName={handleSaveProfileName}
+            onOpenKidsMode={() => navigateTo('kids')}
+            onChangeAccent={setAccent}
+            onToggleGroupDuplicates={() => {
+              setGroupDuplicates((v) => {
+                saveGroupDuplicates(!v);
+                return !v;
+              });
+            }}
+            onSelectPlaylist={(id) => {
+              setActivePlaylistId(id);
+              saveActivePlaylistId(id);
+              navigateTo('home');
+            }}
+            onRefreshPlaylist={syncPlaylistSource}
+            onDeletePlaylist={handleDeletePlaylist}
+            onOpenAddModal={() => setShowAddModal(true)}
+            onBack={handleGoBack}
+          />
+        )}
+      </main>
+
+      {/* MOBILE SLIDE-OUT DRAWER (< md) */}
       {mobileDrawerOpen && (
         <div
           className="md:hidden fixed inset-0 z-50 bg-black/75 flex"
@@ -1017,87 +1246,43 @@ export default function App() {
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] h-full surface-panel border-r flex flex-col justify-between pt-safe pb-safe shadow-2xl"
+            className="w-72 max-w-[82vw] h-full bg-[#101827] border-r border-white/10 flex flex-col justify-between pt-safe pb-safe shadow-2xl"
           >
             <div className="flex flex-col min-h-0 flex-1">
               <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
-                <VistunoLogo size="sm" subtitle="Global Entertainment v1.0" />
+                <VistunoLogo size="sm" subtitle={profileName} />
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="Fechar menu"
-                  className="w-9 h-9 rounded-xl bg-white/10 text-slate-200 flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-[8px] bg-[#172235] text-[#F4F7FB] flex items-center justify-center cursor-pointer"
                 >
-                  <X size={20} weight="bold" />
+                  <X size={18} weight="bold" />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto p-3 space-y-1">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = nav === item.id;
-                  const count =
-                    item.id === 'live'
-                      ? catalog?.liveChannels.length
-                      : item.id === 'movies'
-                        ? catalog?.vodItems.length
-                        : item.id === 'series'
-                          ? catalog?.seriesItems.length
-                          : undefined;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => navigateTo(item.id)}
-                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
-                        active
-                          ? 'accent-bg accent-shadow'
-                          : 'text-slate-200 hover:bg-white/10 active:bg-white/15'
-                      }`}
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon size={21} weight={active ? 'fill' : 'duotone'} className="shrink-0" />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.id === 'kids' ? (
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-black/25">
-                          PIN
-                        </span>
-                      ) : count !== undefined && count > 0 ? (
-                        <span
-                          className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full ${
-                            active ? 'bg-black/20' : 'bg-white/10 text-slate-400'
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-
-                <div className="pt-4 mt-3 border-t border-white/10 px-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8996A8] mb-2.5">
-                    Temas VISTUNO
-                  </p>
-                  <div className="flex items-center justify-between gap-1.5">
-                    {SKELETON_THEMES.map((t) => (
+                {[...RAIL_PRIMARY_ITEMS, { id: 'settings' as NavSection, label: 'Configurações', shortLabel: 'Ajustes', icon: Gear }].map(
+                  (item) => {
+                    const Icon = item.icon;
+                    const active = nav === item.id;
+                    return (
                       <button
-                        key={t.id}
+                        key={item.id}
                         type="button"
-                        onClick={() => {
-                          setAccent(t.id);
-                          showToast(`Tema: ${t.label}`);
-                        }}
-                        title={t.label}
-                        className={`w-7 h-7 rounded-full border-2 transition cursor-pointer ${
-                          accent === t.id ? 'border-white scale-110' : 'border-transparent opacity-75'
+                        onClick={() => navigateTo(item.id)}
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-sm font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-[#172235] text-[#F4F7FB] border-l-2 border-[#25DCC3]'
+                            : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
                         }`}
-                        style={{ backgroundColor: t.swatches[0] }}
-                      />
-                    ))}
-                  </div>
-                </div>
+                      >
+                        <Icon size={20} weight={active ? 'fill' : 'regular'} className="shrink-0" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  }
+                )}
               </div>
             </div>
 
@@ -1108,21 +1293,21 @@ export default function App() {
                   setMobileDrawerOpen(false);
                   setShowAddModal(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl accent-bg accent-shadow text-sm font-extrabold cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-sm font-bold cursor-pointer"
               >
-                <Plus size={18} weight="bold" />
-                <span>Adicionar Nova Lista</span>
+                <Plus size={17} weight="bold" />
+                <span>Nova Lista</span>
               </button>
             </div>
           </aside>
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (< md) */}
-      <nav className="md:hidden shrink-0 glass-bar border-t pb-safe z-30">
+      {/* MOBILE BOTTOM NAVIGATION (< md) */}
+      <nav className="md:hidden shrink-0 bg-[#101827] border-t border-white/10 pb-safe z-30">
         <div className="grid grid-cols-5 px-1.5 pt-1.5 pb-1">
           {MOBILE_BOTTOM_NAV.map((id) => {
-            const item = NAV_ITEMS.find((n) => n.id === id)!;
+            const item = RAIL_PRIMARY_ITEMS.find((n) => n.id === id)!;
             const Icon = item.icon;
             const active = nav === id;
             return (
@@ -1130,18 +1315,12 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => navigateTo(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition active:scale-95 cursor-pointer ${
-                  active ? 'text-white' : 'text-[#8996A8]'
+                className={`flex flex-col items-center justify-center gap-1 py-1 rounded-[8px] transition cursor-pointer ${
+                  active ? 'text-[#25DCC3]' : 'text-[#8996A8]'
                 }`}
               >
-                <span
-                  className={`flex items-center justify-center w-11 h-7 rounded-full transition-all ${
-                    active ? 'accent-bg accent-shadow' : ''
-                  }`}
-                >
-                  <Icon size={20} weight={active ? 'fill' : 'duotone'} />
-                </span>
-                <span className={`text-[10px] leading-none ${active ? 'text-white font-extrabold' : 'font-semibold'}`}>
+                <Icon size={21} weight={active ? 'fill' : 'regular'} />
+                <span className={`text-[10px] leading-none ${active ? 'font-bold text-[#F4F7FB]' : 'font-medium'}`}>
                   {item.shortLabel}
                 </span>
               </button>
@@ -1160,11 +1339,23 @@ export default function App() {
         />
       )}
 
+      {/* Global Parental Control PIN Prompt */}
+      {pinRequest && (
+        <ParentalPinModal
+          mode={pinRequest.mode}
+          title={pinRequest.title}
+          subtitle={pinRequest.subtitle}
+          expectedPin={parentalPin}
+          onSuccess={pinRequest.onSuccess}
+          onCancel={() => setPinRequest(null)}
+        />
+      )}
+
       {/* Fullscreen Cinema / Live Player Overlay */}
       {fullscreenTarget && (
         <FullscreenPlayerModal
           target={fullscreenTarget}
-          liveChannels={catalog?.liveChannels}
+          liveChannels={filteredCatalog?.liveChannels}
           channelVariants={fullscreenTarget.mediaType === 'live' ? fullscreenVariants : []}
           previousChannel={previousChannel}
           isFavorite={favoritesSet.has(fullscreenTarget.id)}
@@ -1176,9 +1367,9 @@ export default function App() {
         />
       )}
 
-      {/* Floating Toast */}
+      {/* Clean Toast */}
       {toast && (
-        <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-bold text-white shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 z-50 px-4 py-2.5 rounded-[8px] bg-[#101827] border border-white/15 text-xs font-semibold text-[#F4F7FB] shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
           {toast}
         </div>
       )}

@@ -233,3 +233,105 @@ export interface PlaybackTarget {
   fallbackUrl?: string;
   channel?: LiveChannel;
 }
+
+export interface HomePreferences {
+  heroStyle: 'google_tv' | 'carousel' | 'compact';
+  carouselIntervalSec: 0 | 5 | 7 | 12;
+  heroSource: 'all' | 'movies' | 'series' | 'recent';
+  showQuickSpaces: boolean;
+  showContinueWatching: boolean;
+  showFeaturedRow: boolean;
+  showTop10: boolean;
+  showRecentlyAdded: boolean;
+  showLiveRail: boolean;
+  showSeriesRail: boolean;
+  showCollections: boolean;
+  showKidsCard: boolean;
+}
+
+export interface MoviesPreferences {
+  viewMode: 'grid' | 'list';
+  density: 'compact' | 'comfortable' | 'large';
+  defaultSort: 'default' | 'recent' | 'az' | 'rating' | 'year';
+  showMetadataBadges: boolean;
+}
+
+export interface SeriesPreferences {
+  viewMode: 'grid' | 'list';
+  density: 'compact' | 'comfortable' | 'large';
+  defaultSort: 'default' | 'az' | 'rating' | 'year';
+  autoPlayNextEpisode: boolean;
+  showMetadataBadges: boolean;
+}
+
+export interface LivePreferences {
+  viewMode: 'epg' | 'compact' | 'grid';
+  preferredQuality: 'auto' | '4k' | 'fhd' | 'hd' | 'sd';
+  showChannelNumbers: boolean;
+  showEpgProgress: boolean;
+  autoPlayLastChannel: boolean;
+}
+
+export interface UserPreferences {
+  home: HomePreferences;
+  movies: MoviesPreferences;
+  series: SeriesPreferences;
+  live: LivePreferences;
+}
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  home: {
+    heroStyle: 'google_tv',
+    carouselIntervalSec: 7,
+    heroSource: 'all',
+    showQuickSpaces: true,
+    showContinueWatching: true,
+    showFeaturedRow: true,
+    showTop10: true,
+    showRecentlyAdded: true,
+    showLiveRail: true,
+    showSeriesRail: true,
+    showCollections: true,
+    showKidsCard: true,
+  },
+  movies: {
+    viewMode: 'grid',
+    density: 'comfortable',
+    defaultSort: 'default',
+    showMetadataBadges: false,
+  },
+  series: {
+    viewMode: 'grid',
+    density: 'comfortable',
+    defaultSort: 'default',
+    autoPlayNextEpisode: true,
+    showMetadataBadges: false,
+  },
+  live: {
+    viewMode: 'epg',
+    preferredQuality: 'auto',
+    showChannelNumbers: true,
+    showEpgProgress: true,
+    autoPlayLastChannel: true,
+  },
+};
+
+export interface ParentalConfig {
+  enabled: boolean;
+  blockAdult: boolean;
+  blockHorror: boolean;
+  mode: 'hide' | 'pin';
+  blockedCategoryIds: string[];
+  blockedKeywords: string[];
+  protectSettings: boolean;
+}
+
+export const DEFAULT_PARENTAL_CONFIG: ParentalConfig = {
+  enabled: true,
+  blockAdult: true,
+  blockHorror: false,
+  mode: 'pin',
+  blockedCategoryIds: [],
+  blockedKeywords: [],
+  protectSettings: false,
+};

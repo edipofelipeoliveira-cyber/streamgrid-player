@@ -1,21 +1,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
-  Columns2,
+  ArrowsOutSimple,
+  Broadcast,
+  CaretDown,
+  CaretUp,
+  ClockCounterClockwise,
+  Columns,
   Heart,
-  History,
-  Layers,
-  Maximize2,
+  ListBullets,
+  LockSimple,
+  MagnifyingGlass,
   Play,
-  Radio,
-  Search,
-  Signal,
-  Tv,
-} from 'lucide-react';
-import type { CategoryItem, EpgProgram, GroupedLiveChannel, LiveChannel, PlaylistSource } from '../types/media';
+  SlidersHorizontal,
+  SquaresFour,
+  Stack,
+  Television,
+  WifiHigh,
+} from '@phosphor-icons/react';
+import type {
+  CategoryItem,
+  EpgProgram,
+  GroupedLiveChannel,
+  LiveChannel,
+  LivePreferences,
+  ParentalConfig,
+  PlaylistSource,
+} from '../types/media';
 import { VideoSurface } from './VideoSurface';
 import { groupLiveChannels, smartMatch } from '../utils/dedupe';
+import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
 
 interface LiveTvViewProps {
   playlists: PlaylistSource[];
@@ -28,6 +41,11 @@ interface LiveTvViewProps {
   historyIds: Set<string>;
   groupDuplicates: boolean;
   onToggleGroupDuplicates: () => void;
+  prefs: LivePreferences;
+  onUpdatePrefs: (patch: Partial<LivePreferences>) => void;
+  parentalConfig: ParentalConfig;
+  parentalUnlocked: boolean;
+  onRequestParentalUnlock: (reason: string, onUnlocked: () => void) => void;
   selectedChannel: LiveChannel | null;
   previousChannel: LiveChannel | null;
   onSelectChannel: (ch: LiveChannel) => void;
@@ -47,6 +65,13 @@ function getCurrentProgram(programs: EpgProgram[] | undefined, now: number): Epg
   return programs.find((p) => p.start <= now && p.end >= now) || programs[0] || null;
 }
 
+function pickPreferredVariant(group: GroupedLiveChannel, preferred: LivePreferences['preferredQuality']): LiveChannel {
+  if (preferred === 'auto' || group.variants.length <= 1) return group.variants[0].channel;
+  const target = preferred.toUpperCase();
+  const exact = group.variants.find((v) => v.tags.some((t) => t.toUpperCase() === target));
+  return exact ? exact.channel : group.variants[0].channel;
+}
+
 export const LiveTvView: React.FC<LiveTvViewProps> = ({
   playlists,
   activePlaylistId,
@@ -58,6 +83,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   historyIds,
   groupDuplicates,
   onToggleGroupDuplicates,
+  prefs,
+  onUpdatePrefs,
+  parentalConfig,
+  parentalUnlocked,
+  onRequestParentalUnlock,
   selectedChannel,
   previousChannel,
   onSelectChannel,
@@ -71,6 +101,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [channelQuery, setChannelQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(80);
   const [playlistsOpen, setPlaylistsOpen] = useState(true);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -88,7 +119,22 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedChannel?.id]);
 
-  // Filter raw channels first by category/favorites/history
+  const handleSelectCategory = (catId: string, catName: string) => {
+    const restricted =
+      parentalConfig.enabled &&
+      !parentalUnlocked &&
+      isCategoryRestricted(catId, catName, parentalConfig);
+    if (restricted) {
+      onRequestParentalUnlock(`Desbloquear categoria "${catName}"`, () => {
+        setSelectedCat(catId);
+        setVisibleLimit(80);
+      });
+      return;
+    }
+    setSelectedCat(catId);
+    setVisibleLimit(80);
+  };
+
   const rawFilteredChannels = useMemo(() => {
     let list = channels;
     if (selectedCat === '__fav__') {
@@ -101,7 +147,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     return list;
   }, [channels, selectedCat, favorites, historyIds]);
 
-  // Smart channel grouping (merges 4K / FHD / HD / SD / H265 / Alt into 1 clean channel row)
   const groupedChannels = useMemo(() => {
     const grouped = groupLiveChannels(rawFilteredChannels, groupDuplicates);
     if (!channelQuery.trim()) return grouped;
@@ -119,14 +164,23 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     return Math.max(0, rawFilteredChannels.length - allGrouped.length);
   }, [groupDuplicates, rawFilteredChannels]);
 
-  const activeChannel = selectedChannel || groupedChannels[0]?.variants[0]?.channel || channels[0] || null;
+  const activeChannel = useMemo(() => {
+    const candidate = selectedChannel || groupedChannels[0]?.variants[0]?.channel || channels[0] || null;
+    if (!candidate) return null;
+    if (
+      parentalConfig.enabled &&
+      !parentalUnlocked &&
+      isItemRestricted(candidate.name, candidate.categoryId, candidate.categoryName, parentalConfig)
+    ) {
+      return null;
+    }
+    return candidate;
+  }, [selectedChannel, groupedChannels, channels, parentalConfig, parentalUnlocked]);
 
-  // Find the group containing the active channel so we can render its 1-click Signal/Quality switcher
   const activeGroup = useMemo(() => {
     if (!activeChannel) return null;
     const inFiltered = groupedChannels.find((g) => g.variants.some((v) => v.channel.id === activeChannel.id));
     if (inFiltered) return inFiltered;
-    // Fallback: search across full grouped catalog if user changed category filter
     const allGrouped = groupLiveChannels(channels, groupDuplicates);
     return allGrouped.find((g) => g.variants.some((v) => v.channel.id === activeChannel.id)) || null;
   }, [activeChannel, groupedChannels, channels, groupDuplicates]);
@@ -169,20 +223,43 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const favCount = useMemo(() => channels.filter((c) => favorites.has(c.id)).length, [channels, favorites]);
   const histCount = useMemo(() => channels.filter((c) => historyIds.has(c.id)).length, [channels, historyIds]);
 
+  const handleGroupClick = (group: GroupedLiveChannel, openDirect: boolean) => {
+    const locked =
+      parentalConfig.enabled &&
+      !parentalUnlocked &&
+      isItemRestricted(group.cleanName, group.categoryId, group.categoryName, parentalConfig);
+    const chosen = pickPreferredVariant(group, prefs.preferredQuality);
+    const isAlreadySelected = Boolean(
+      activeChannel && group.variants.some((v) => v.channel.id === activeChannel.id)
+    );
+    const playTarget = (isAlreadySelected && activeChannel) || chosen;
+
+    const execute = () => {
+      if (openDirect || isAlreadySelected) onOpenFullscreen(playTarget, group.variants);
+      else onSelectChannel(chosen);
+    };
+
+    if (locked) {
+      onRequestParentalUnlock(`Desbloquear canal "${group.cleanName}"`, execute);
+      return;
+    }
+    execute();
+  };
+
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden">
-      {/* DESKTOP / TV LEFT COLUMN: Playlists & Categories (>= md) */}
-      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 surface-panel border-r flex-col min-h-0">
-        <div className="p-3 border-b border-white/[0.06]">
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-[#080D16]">
+      {/* DESKTOP / TV LEFT CATEGORIES (>= md) */}
+      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-[#101827] border-r border-white/10 flex-col min-h-0">
+        <div className="p-3 border-b border-white/10">
           <button
             type="button"
             onClick={() => setPlaylistsOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.07] text-xs font-semibold text-white transition cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] transition cursor-pointer"
           >
             <span className="truncate">
               {playlists.find((p) => p.id === activePlaylistId)?.name || 'Playlist ativa'}
             </span>
-            {playlistsOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+            {playlistsOpen ? <CaretUp size={14} weight="bold" /> : <CaretDown size={14} weight="bold" />}
           </button>
 
           {playlistsOpen && playlists.length > 1 && (
@@ -195,10 +272,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     onSelectPlaylist(pl.id);
                     setSelectedCat('__all__');
                   }}
-                  className={`w-full text-left px-3 py-1.5 rounded-lg text-xs truncate transition cursor-pointer ${
+                  className={`w-full text-left px-3 py-1.5 rounded-[6px] text-xs truncate transition cursor-pointer ${
                     pl.id === activePlaylistId
-                      ? 'accent-soft-bg accent-text font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
+                      ? 'bg-[#172235] text-[#25DCC3] font-semibold'
+                      : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
                   }`}
                 >
                   {pl.name}
@@ -215,8 +292,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               setSelectedCat('__all__');
               setVisibleLimit(80);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
+              selectedCat === '__all__'
+                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
+                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
             }`}
           >
             <span>Todos os canais</span>
@@ -226,12 +305,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
+              selectedCat === '__fav__'
+                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
+                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Heart className="w-3.5 h-3.5 text-rose-400" />
+              <Heart size={14} weight="fill" className="text-[#E5484D]" />
               Favoritos
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
@@ -240,37 +321,43 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__hist__')}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-              selectedCat === '__hist__' ? 'bg-white text-slate-950 font-semibold shadow' : 'text-slate-300 hover:bg-white/5'
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium transition cursor-pointer ${
+              selectedCat === '__hist__'
+                ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
+                : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
             }`}
           >
             <span className="flex items-center gap-2">
-              <History className="w-3.5 h-3.5 text-sky-400" />
+              <ClockCounterClockwise size={14} weight="regular" className="text-[#477CF5]" />
               Recentes
             </span>
             <span className="text-[11px] tabular-nums opacity-70">{histCount}</span>
           </button>
 
-          <div className="my-2 h-px bg-white/[0.06]" />
+          <div className="my-2 h-px bg-white/10" />
 
           {categories.map((cat) => {
             const active = selectedCat === cat.id;
+            const locked =
+              parentalConfig.enabled &&
+              !parentalUnlocked &&
+              isCategoryRestricted(cat.id, cat.name, parentalConfig);
             return (
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => {
-                  setSelectedCat(cat.id);
-                  setVisibleLimit(80);
-                }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition cursor-pointer ${
+                onClick={() => handleSelectCategory(cat.id, cat.name)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] transition cursor-pointer ${
                   active
-                    ? 'accent-bg text-white font-semibold shadow-[0_4px_16px_-4px_var(--accent-glow)]'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                    ? 'bg-[#172235] text-[#F4F7FB] font-semibold border-l-2 border-[#25DCC3]'
+                    : 'text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5'
                 }`}
               >
-                <span className="truncate text-left">{cat.name}</span>
-                <span className="text-[10px] tabular-nums opacity-70 ml-2 shrink-0">{cat.count}</span>
+                <span className="truncate text-left flex items-center gap-1.5 min-w-0">
+                  {locked && <LockSimple size={13} weight="fill" className="text-[#E5484D] shrink-0" />}
+                  <span className="truncate">{cat.name}</span>
+                </span>
+                <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
               </button>
             );
           })}
@@ -280,10 +367,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       {/* MAIN LIVE WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP PLAYER & NOW PLAYING */}
-        <div className="shrink-0 md:p-4 border-b surface-panel flex flex-col lg:flex-row gap-3 lg:gap-5">
-          {/* 16:9 Live Preview Window */}
+        <div className="shrink-0 md:p-4 border-b border-white/10 bg-[#101827] flex flex-col lg:flex-row gap-3 lg:gap-5">
           <div
-            className="w-full lg:w-[390px] xl:w-[460px] aspect-video max-h-[30vh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer md:shadow-2xl"
+            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[28vh] md:max-h-none md:rounded-[10px] overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
           >
             {activeChannel ? (
@@ -293,10 +379,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   fallbackSrc={activeChannel.fallbackUrl}
                   isLive={true}
                   muted={false}
-                  autoPlay={true}
+                  autoPlay={prefs.autoPlayLastChannel}
                 />
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-bold tracking-wider text-white pointer-events-none">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#080D16]/85 border border-white/10 text-[10px] font-bold tracking-wider text-[#F4F7FB] pointer-events-none">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D]" />
                   AO VIVO
                 </div>
                 <button
@@ -305,65 +391,60 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     e.stopPropagation();
                     onOpenFullscreen(activeChannel, activeGroup?.variants);
                   }}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-xl bg-black/65 hover:bg-black/90 text-white border border-white/15 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
-                  title="Assistir em Tela Cheia"
+                  className="absolute top-2.5 right-2.5 p-2 rounded-[8px] bg-[#080D16]/80 hover:bg-[#080D16] text-[#F4F7FB] border border-white/10 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
+                  title="Tela cheia"
                 >
-                  <Maximize2 className="w-4 h-4" />
+                  <ArrowsOutSimple size={16} weight="bold" />
                 </button>
               </>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-slate-500 text-xs gap-2">
-                <Tv className="w-8 h-8 opacity-40" />
+              <div className="w-full h-full flex flex-col items-center justify-center text-[#8996A8] text-xs gap-2">
+                <Television size={28} weight="regular" className="opacity-50" />
                 <span>Selecione um canal abaixo</span>
               </div>
             )}
           </div>
 
-          {/* Active Channel, Signal Switcher & Program Details */}
           <div className="px-3.5 pb-3 md:px-0 md:pb-0 flex-1 min-w-0 flex flex-col justify-between">
             {activeChannel ? (
               <>
                 <div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                    <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-slate-300 font-mono tabular-nums">
-                      CH {activeGroup?.num || activeChannel.num}
-                    </span>
+                  <div className="flex items-center gap-2 text-[12px] text-[#8996A8] tabular-nums">
+                    {prefs.showChannelNumbers && (
+                      <span className="px-2 py-0.5 rounded-[5px] bg-[#172235] text-[#F4F7FB] font-mono">
+                        CH {activeGroup?.num || activeChannel.num}
+                      </span>
+                    )}
                     <span className="truncate">{activeChannel.categoryName}</span>
                   </div>
 
-                  <h1 className="mt-1 font-display text-base sm:text-lg lg:text-2xl font-bold text-white truncate">
+                  <h1 className="mt-1.5 font-display text-base sm:text-lg lg:text-2xl font-bold text-[#F4F7FB] truncate">
                     {currentProgram ? currentProgram.title : activeGroup?.cleanName || activeChannel.name}
                   </h1>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-300">
-                    <span className="font-semibold accent-text">{activeGroup?.cleanName || activeChannel.name}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] text-[#8996A8] tabular-nums">
+                    <span className="font-semibold text-[#25DCC3]">{activeGroup?.cleanName || activeChannel.name}</span>
                     {currentProgram && (
                       <>
-                        <span className="text-slate-600">•</span>
-                        <span className="tabular-nums text-slate-300">
+                        <span>•</span>
+                        <span>
                           {formatClock(currentProgram.start)} – {formatClock(currentProgram.end)}
                         </span>
-                        {remainingMins !== null && (
-                          <span className="text-slate-400 tabular-nums">({remainingMins} min)</span>
-                        )}
+                        {remainingMins !== null && <span>({remainingMins} min)</span>}
                       </>
                     )}
                   </div>
 
-                  {currentProgram && (
-                    <div className="mt-2 w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full rounded-full accent-bg transition-all duration-500"
-                        style={{ width: `${progressPct}%` }}
-                      />
+                  {currentProgram && prefs.showEpgProgress && (
+                    <div className="mt-2 w-full max-w-md h-[3px] rounded-full bg-white/15 overflow-hidden">
+                      <div className="h-full bg-[#25DCC3]" style={{ width: `${progressPct}%` }} />
                     </div>
                   )}
 
-                  {/* 1-CLICK SIGNAL / QUALITY SWITCHER FOR GROUPED CHANNELS */}
                   {activeGroup && activeGroup.variants.length > 1 && (
                     <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
-                        <Signal className="w-3 h-3 accent-text" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#8996A8] shrink-0 mr-1">
+                        <WifiHigh size={13} weight="bold" className="text-[#25DCC3]" />
                         Sinais:
                       </span>
                       {activeGroup.variants.map((v) => {
@@ -373,10 +454,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                             key={v.channel.id}
                             type="button"
                             onClick={() => onSelectChannel(v.channel)}
-                            className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                            className={`shrink-0 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold border transition cursor-pointer ${
                               isActiveSignal
-                                ? 'accent-bg border-transparent shadow'
-                                : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/10'
+                                ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
+                                : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
                             }`}
                             title={v.channel.name}
                           >
@@ -386,45 +467,37 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                       })}
                     </div>
                   )}
-
-                  {(!activeGroup || activeGroup.variants.length <= 1) && (
-                    <p className="hidden md:line-clamp-2 mt-2 text-xs text-slate-400 max-w-2xl leading-relaxed">
-                      {currentProgram?.description ||
-                        'Clique no preview ou pressione Enter no canal selecionado para abrir o player em tela cheia.'}
-                    </p>
-                  )}
                 </div>
 
-                {/* Action Pills */}
                 <div className="mt-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                   <button
                     type="button"
                     onClick={() => onOpenFullscreen(activeChannel, activeGroup?.variants)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-xs font-semibold hover:brightness-110 active:scale-95 transition cursor-pointer shadow-[0_6px_18px_-4px_var(--accent-glow)]"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play size={14} weight="fill" />
                     Tela Cheia
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(activeChannel.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border active:scale-95 transition cursor-pointer ${
-                      favorites.has(activeChannel.id)
-                        ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                        : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'
-                    }`}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium bg-[#172235] border border-white/10 text-[#F4F7FB] cursor-pointer"
                   >
-                    <Heart className={`w-3.5 h-3.5 ${favorites.has(activeChannel.id) ? 'fill-rose-500 text-rose-500' : ''}`} />
+                    <Heart
+                      size={14}
+                      weight={favorites.has(activeChannel.id) ? 'fill' : 'regular'}
+                      className={favorites.has(activeChannel.id) ? 'text-[#E5484D]' : ''}
+                    />
                     {favorites.has(activeChannel.id) ? 'Favorito' : 'Favoritar'}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onAddToMultiview(activeChannel)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 active:scale-95 transition cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-medium text-[#F4F7FB] cursor-pointer"
                   >
-                    <Columns2 className="w-3.5 h-3.5" />
+                    <Columns size={14} weight="regular" />
                     Multi-Tela
                   </button>
 
@@ -432,158 +505,269 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     <button
                       type="button"
                       onClick={onRecallPrevious}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 active:scale-95 transition cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-medium text-[#8996A8] hover:text-[#F4F7FB] cursor-pointer"
                       title="Atalho: R"
                     >
-                      <History className="w-3.5 h-3.5" />
+                      <ClockCounterClockwise size={14} weight="regular" />
                       <span className="max-w-28 truncate">{previousChannel.name}</span>
                     </button>
                   )}
                 </div>
               </>
             ) : (
-              <div className="text-sm text-slate-400">Nenhum canal encontrado nesta playlist.</div>
+              <div className="text-sm text-[#8996A8]">Selecione um canal livre ou desbloqueie via PIN.</div>
             )}
           </div>
         </div>
 
-        {/* MOBILE HORIZONTAL CATEGORY PILLS + SEARCH + GROUP TOGGLE (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2.5 surface-panel border-b space-y-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* MOBILE CATEGORIES (< md) */}
+        <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setSelectedCat('__all__')}
+            className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+              selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+            }`}
+          >
+            Todos ({channels.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedCat('__fav__')}
+            className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+              selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
+            }`}
+          >
+            Favoritos ({favCount})
+          </button>
+          {categories.map((cat) => (
             <button
+              key={cat.id}
               type="button"
-              onClick={() => setSelectedCat('__all__')}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                selectedCat === '__all__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
+              onClick={() => handleSelectCategory(cat.id, cat.name)}
+              className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer ${
+                selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
               }`}
             >
-              Todos ({channels.length})
+              {cat.name}
             </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCat('__fav__')}
-              className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                selectedCat === '__fav__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
-              }`}
-            >
-              <Heart className="w-3 h-3 text-rose-400" />
-              Favoritos ({favCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCat('__hist__')}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                selectedCat === '__hist__' ? 'bg-white text-slate-950' : 'bg-white/[0.06] text-slate-300'
-              }`}
-            >
-              Recentes
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setSelectedCat(cat.id);
-                  setVisibleLimit(80);
-                }}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                  selectedCat === cat.id ? 'accent-bg font-semibold' : 'bg-white/[0.06] text-slate-300'
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
+          ))}
+        </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+        {/* TOOLBAR + EPG HEADER */}
+        <div className="shrink-0 px-3.5 md:px-4 py-2.5 bg-[#080D16] border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 flex-1 min-w-[200px]">
+            {prefs.viewMode === 'epg' && (
+              <div className="hidden lg:flex items-center gap-4 flex-1">
+                <span className="text-xs font-semibold text-[#25DCC3] capitalize whitespace-nowrap tabular-nums w-40 shrink-0">
+                  {todayFormatted}
+                </span>
+                <div className="grid grid-cols-4 flex-1 text-[11px] text-[#8996A8] font-mono tabular-nums">
+                  {timelineTicks.map((tk) => (
+                    <span key={tk}>{formatClock(tk)}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="relative flex-1 lg:flex-none lg:w-52">
+              <MagnifyingGlass size={15} weight="regular" className="text-[#8996A8] absolute left-2.5 top-2" />
               <input
                 type="text"
                 value={channelQuery}
                 onChange={(e) => setChannelQuery(e.target.value)}
-                placeholder="Filtrar canal ao vivo..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-base sm:text-xs text-white placeholder-slate-500"
+                placeholder="Filtrar canal..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-[#101827] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
               />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleGroupDuplicates}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium border cursor-pointer ${
+                groupDuplicates
+                  ? 'bg-[#172235] border-[#25DCC3] text-[#F4F7FB]'
+                  : 'bg-[#101827] border-white/10 text-[#8996A8]'
+              }`}
+            >
+              <Stack size={14} weight="regular" />
+              <span className="hidden sm:inline">Agrupar sinais</span>
+              {groupDuplicates && savedRowsCount > 0 && (
+                <span className="text-[11px] text-[#25DCC3] tabular-nums">-{savedRowsCount}</span>
+              )}
+            </button>
+
+            <div className="flex items-center rounded-[8px] bg-[#101827] border border-white/10 p-0.5">
+              <button
+                type="button"
+                onClick={() => onUpdatePrefs({ viewMode: 'epg' })}
+                title="Guia EPG"
+                className={`px-2 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
+                  prefs.viewMode === 'epg' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                }`}
+              >
+                EPG
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdatePrefs({ viewMode: 'compact' })}
+                title="Lista compacta"
+                className={`p-1.5 rounded-[6px] cursor-pointer ${
+                  prefs.viewMode === 'compact' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                }`}
+              >
+                <ListBullets size={14} weight="regular" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
+                title="Grade de canais"
+                className={`p-1.5 rounded-[6px] cursor-pointer ${
+                  prefs.viewMode === 'grid' ? 'bg-[#172235] text-[#25DCC3]' : 'text-[#8996A8]'
+                }`}
+              >
+                <SquaresFour size={14} weight="regular" />
+              </button>
             </div>
 
             <button
               type="button"
-              onClick={onToggleGroupDuplicates}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                groupDuplicates
-                  ? 'accent-soft-bg accent-border text-white'
-                  : 'bg-white/[0.04] border-white/10 text-slate-400'
+              onClick={() => setPrefsOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-medium cursor-pointer ${
+                prefsOpen
+                  ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
+                  : 'bg-[#101827] border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
               }`}
-              title="Agrupar sinais 4K / FHD / HD / SD do mesmo canal"
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{savedRowsCount > 0 && groupDuplicates ? `-${savedRowsCount}` : 'Agrupar'}</span>
+              <SlidersHorizontal size={14} weight="regular" />
+              <span className="hidden sm:inline">Opções</span>
             </button>
           </div>
         </div>
 
-        {/* DESKTOP EPG HEADER BAR (>= md) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2.5 surface-panel border-b items-center gap-3">
-          <div className="w-56 lg:w-64 shrink-0 flex items-center gap-2">
-            <span className="text-xs font-semibold accent-text capitalize whitespace-nowrap tabular-nums">
-              {todayFormatted}
-            </span>
+        {/* INLINE LIVE TV PREFERENCES */}
+        {prefsOpen && (
+          <div className="shrink-0 px-4 py-3 bg-[#101827] border-b border-white/10 flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="text-[#8996A8]">Qualidade preferida:</span>
+              {(['auto', '4k', 'fhd', 'hd', 'sd'] as const).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => onUpdatePrefs({ preferredQuality: q })}
+                  className={`px-2 py-1 rounded-[6px] border uppercase cursor-pointer ${
+                    prefs.preferredQuality === q
+                      ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
+                      : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
+                  }`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prefs.showChannelNumbers}
+                onChange={(e) => onUpdatePrefs({ showChannelNumbers: e.target.checked })}
+                className="w-3.5 h-3.5 accent-[#25DCC3]"
+              />
+              <span>Número do canal</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prefs.showEpgProgress}
+                onChange={(e) => onUpdatePrefs({ showEpgProgress: e.target.checked })}
+                className="w-3.5 h-3.5 accent-[#25DCC3]"
+              />
+              <span>Progresso EPG</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prefs.autoPlayLastChannel}
+                onChange={(e) => onUpdatePrefs({ autoPlayLastChannel: e.target.checked })}
+                className="w-3.5 h-3.5 accent-[#25DCC3]"
+              />
+              <span>Auto-play preview</span>
+            </label>
           </div>
+        )}
 
-          <div className="grid grid-cols-4 flex-1 text-[11px] text-slate-400 font-mono tabular-nums">
-            {timelineTicks.map((tk) => (
-              <span key={tk}>{formatClock(tk)}</span>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleGroupDuplicates}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
-              groupDuplicates
-                ? 'accent-soft-bg accent-border text-white'
-                : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white'
-            }`}
-            title="Agrupa sinais 4K, FHD, HD, SD e Alt do mesmo canal em 1 única linha"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Agrupar sinais</span>
-            {groupDuplicates && savedRowsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-white/15 text-[10px] tabular-nums">
-                -{savedRowsCount}
-              </span>
-            )}
-          </button>
-
-          <div className="relative w-44 shrink-0">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
-            <input
-              type="text"
-              value={channelQuery}
-              onChange={(e) => setChannelQuery(e.target.value)}
-              placeholder="Filtrar canal..."
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-xs text-white placeholder-slate-500"
-            />
-          </div>
-        </div>
-
-        {/* GROUPED CHANNEL LIST & EPG TIMELINE */}
+        {/* CHANNEL LIST / GRID */}
         <div className="flex-1 overflow-y-auto relative">
           {groupedChannels.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-500 p-8 text-center">
-              <Radio className="w-10 h-10 mb-3 opacity-35" />
-              <p className="text-sm font-medium text-slate-300">Nenhum canal encontrado</p>
-              <p className="text-xs mt-1">Tente limpar o filtro ou escolher outra categoria.</p>
+            <div className="h-full flex flex-col items-center justify-center text-[#8996A8] p-8 text-center">
+              <Broadcast size={34} weight="regular" className="mb-3 opacity-40" />
+              <p className="text-sm font-medium text-[#F4F7FB]">Nenhum canal encontrado</p>
             </div>
-          ) : (
-            <div className="divide-y divide-white/[0.04] pb-6">
+          ) : prefs.viewMode === 'grid' ? (
+            /* TILE GRID VIEW */
+            <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
               {groupedChannels.slice(0, visibleLimit).map((group) => {
                 const isSelected = Boolean(
                   activeChannel && group.variants.some((v) => v.channel.id === activeChannel.id)
                 );
-                const primaryCh =
-                  (isSelected && activeChannel) || group.variants[0].channel;
+                const locked =
+                  parentalConfig.enabled &&
+                  !parentalUnlocked &&
+                  isItemRestricted(group.cleanName, group.categoryId, group.categoryName, parentalConfig);
+                return (
+                  <button
+                    key={group.groupKey}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => handleGroupClick(group, false)}
+                    className={`rounded-[10px] p-4 border text-left flex flex-col justify-between gap-3 cursor-pointer ${
+                      isSelected ? 'bg-[#172235] border-[#25DCC3]' : 'bg-[#101827] border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="w-11 h-11 rounded-[8px] bg-[#080D16] border border-white/10 flex items-center justify-center overflow-hidden">
+                        {group.logo && !locked ? (
+                          <img src={group.logo} alt={group.cleanName} className="w-full h-full object-contain p-1.5" />
+                        ) : locked ? (
+                          <LockSimple size={18} weight="fill" className="text-[#E5484D]" />
+                        ) : (
+                          <Television size={18} weight="regular" className="text-[#8996A8]" />
+                        )}
+                      </div>
+                      {prefs.showChannelNumbers && (
+                        <span className="text-[11px] font-mono tabular-nums text-[#8996A8]">{group.num}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{group.cleanName}</p>
+                      <p className="text-[12px] text-[#8996A8] truncate mt-0.5">
+                        {locked
+                          ? 'Protegido por PIN'
+                          : group.variants.length > 1
+                            ? `${group.variants.length} sinais`
+                            : group.categoryName}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            /* EPG OR COMPACT LIST VIEW */
+            <div className="divide-y divide-white/[0.06] pb-6">
+              {groupedChannels.slice(0, visibleLimit).map((group) => {
+                const isSelected = Boolean(
+                  activeChannel && group.variants.some((v) => v.channel.id === activeChannel.id)
+                );
+                const locked =
+                  parentalConfig.enabled &&
+                  !parentalUnlocked &&
+                  isItemRestricted(group.cleanName, group.categoryId, group.categoryName, parentalConfig);
+                const primaryCh = (isSelected && activeChannel) || group.variants[0].channel;
                 const chPrograms =
                   epgByChannel[group.epgChannelId || ''] ||
                   epgByChannel[primaryCh.epgChannelId || ''] ||
@@ -593,195 +777,127 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 const livePct = liveProg
                   ? Math.max(0, Math.min(100, ((now - liveProg.start) / Math.max(1, liveProg.end - liveProg.start)) * 100))
                   : 0;
-                const initials = group.cleanName
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((w) => w[0])
-                  .join('')
-                  .toUpperCase();
 
                 return (
                   <div
                     key={group.groupKey}
                     tabIndex={0}
-                    onClick={() => {
-                      if (isSelected) onOpenFullscreen(primaryCh, group.variants);
-                      else onSelectChannel(group.variants[0].channel);
-                    }}
-                    onDoubleClick={() => onOpenFullscreen(primaryCh, group.variants)}
+                    onClick={() => handleGroupClick(group, false)}
+                    onDoubleClick={() => handleGroupClick(group, true)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        if (isSelected) onOpenFullscreen(primaryCh, group.variants);
-                        else onSelectChannel(group.variants[0].channel);
-                      }
+                      if (e.key === 'Enter') handleGroupClick(group, false);
                     }}
-                    className={`flex items-stretch min-h-[64px] md:min-h-[58px] px-3.5 md:px-4 transition cursor-pointer ${
+                    className={`flex items-stretch ${
+                      prefs.viewMode === 'compact' ? 'min-h-[48px]' : 'min-h-[60px]'
+                    } px-3.5 md:px-4 transition cursor-pointer ${
                       isSelected
-                        ? 'bg-white/[0.08] border-l-2 accent-border'
-                        : 'hover:bg-white/[0.03] active:bg-white/[0.06]'
+                        ? 'bg-[#172235] border-l-2 border-[#25DCC3]'
+                        : 'hover:bg-[#101827]'
                     }`}
                   >
-                    {/* MOBILE CHANNEL CARD (< md) */}
-                    <div className="flex md:hidden items-center gap-3 w-full py-2.5">
-                      <div className="w-12 h-9 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                        {group.logo ? (
-                          <img
-                            src={group.logo}
-                            alt={group.cleanName}
-                            loading="lazy"
-                            className="w-full h-full object-contain p-1"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <span className="text-[11px] font-bold text-slate-300">{initials}</span>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-mono tabular-nums text-slate-500">{group.num}</span>
-                          <p className={`text-sm font-semibold truncate ${isSelected ? 'accent-text' : 'text-white'}`}>
-                            {group.cleanName}
-                          </p>
-                          {group.variants.length > 1 && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-md accent-soft-bg accent-text text-[9px] font-bold tabular-nums">
-                              {group.variants.length} sinais
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-400 truncate mt-0.5">
-                          {liveProg
-                            ? `${liveProg.title} · ${formatClock(liveProg.start)}–${formatClock(liveProg.end)}`
-                            : group.variants.length > 1
-                              ? group.variants.map((v) => v.label).join(' · ')
-                              : group.categoryName}
-                        </p>
-                        {liveProg && (
-                          <div className="mt-1.5 w-full h-1 rounded-full bg-white/10 overflow-hidden">
-                            <div className="h-full accent-bg rounded-full" style={{ width: `${livePct}%` }} />
-                          </div>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenFullscreen(primaryCh, group.variants);
-                        }}
-                        aria-label={`Assistir ${group.cleanName}`}
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition active:scale-95 ${
-                          isSelected ? 'accent-bg' : 'bg-white/[0.06] text-slate-300'
-                        }`}
-                      >
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </button>
-                    </div>
-
-                    {/* DESKTOP CHANNEL + HORIZONTAL EPG TIMELINE (>= md) */}
-                    <div className="hidden md:flex items-stretch w-full">
-                      <div className="w-64 lg:w-72 shrink-0 flex items-center gap-3 py-2 pr-3 border-r border-white/[0.06]">
+                    <div className="flex items-center gap-3 flex-1 md:flex-none md:w-72 py-2 pr-3 md:border-r border-white/10 min-w-0">
+                      {prefs.showChannelNumbers && (
                         <span
                           className={`text-xs font-mono tabular-nums w-7 text-right shrink-0 ${
-                            isSelected ? 'accent-text font-bold' : 'text-slate-500'
+                            isSelected ? 'text-[#25DCC3] font-bold' : 'text-[#8996A8]'
                           }`}
                         >
                           {group.num}
                         </span>
-
-                        <div className="w-11 h-8 rounded-lg bg-black/40 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                          {group.logo ? (
-                            <img
-                              src={group.logo}
-                              alt={group.cleanName}
-                              loading="lazy"
-                              className="w-full h-full object-contain p-0.5"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                            />
-                          ) : (
-                            <span className="text-[10px] font-bold text-slate-300 tracking-tight">{initials}</span>
+                      )}
+                      <div className="w-10 h-8 rounded-[6px] bg-[#080D16] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                        {group.logo && !locked ? (
+                          <img src={group.logo} alt={group.cleanName} loading="lazy" className="w-full h-full object-contain p-1" />
+                        ) : locked ? (
+                          <LockSimple size={15} weight="fill" className="text-[#E5484D]" />
+                        ) : (
+                          <Television size={15} weight="regular" className="text-[#8996A8]" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className={`text-[13px] font-semibold truncate ${isSelected ? 'text-[#25DCC3]' : 'text-[#F4F7FB]'}`}>
+                            {group.cleanName}
+                          </p>
+                          {group.variants.length > 1 && (
+                            <span className="shrink-0 text-[10px] font-semibold text-[#8996A8] tabular-nums">
+                              {group.variants.length}x
+                            </span>
                           )}
                         </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p
-                              className={`text-xs font-medium truncate ${
-                                isSelected ? 'accent-text font-semibold' : 'text-slate-100'
-                              }`}
-                            >
-                              {group.cleanName}
-                            </p>
-                            {group.variants.length > 1 && (
-                              <span className="shrink-0 px-1.5 py-0.5 rounded accent-soft-bg accent-text text-[9px] font-bold tabular-nums">
-                                {group.variants.length}x
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[10px] text-slate-500 truncate">
-                            {group.variants.length > 1
-                              ? group.variants.map((v) => v.label).join(' · ')
+                        <p className="text-[11px] text-[#8996A8] truncate">
+                          {locked
+                            ? 'Bloqueado por PIN Parental'
+                            : liveProg && prefs.viewMode === 'compact'
+                              ? liveProg.title
                               : group.categoryName}
-                          </p>
-                        </div>
-
-                        {isSelected && <Play className="w-3.5 h-3.5 accent-text fill-current shrink-0" />}
+                        </p>
+                        {liveProg && prefs.showEpgProgress && prefs.viewMode === 'compact' && (
+                          <div className="mt-1 w-40 h-[2px] bg-white/15 rounded-full overflow-hidden">
+                            <div className="h-full bg-[#25DCC3]" style={{ width: `${livePct}%` }} />
+                          </div>
+                        )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleGroupClick(group, true);
+                        }}
+                        aria-label={`Assistir ${group.cleanName}`}
+                        className="md:hidden w-8 h-8 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center shrink-0"
+                      >
+                        {locked ? <LockSimple size={14} weight="fill" /> : <Play size={14} weight="fill" />}
+                      </button>
+                    </div>
 
-                      <div className="flex-1 relative py-1.5 pl-3 flex items-center gap-1.5 overflow-hidden">
+                    {prefs.viewMode === 'epg' && (
+                      <div className="hidden md:flex flex-1 relative py-1.5 pl-3 items-center gap-1.5 overflow-hidden">
                         <div
-                          className="absolute top-0 bottom-0 w-px accent-bg opacity-70 pointer-events-none z-10"
+                          className="absolute top-0 bottom-0 w-px bg-[#25DCC3]/60 pointer-events-none z-10"
                           style={{ left: `${nowMarkerPct}%` }}
                         />
-
                         {chPrograms.length > 0 ? (
                           chPrograms.slice(0, 4).map((prog) => {
                             const isNow = prog.start <= now && prog.end >= now;
                             return (
                               <div
                                 key={prog.id}
-                                className={`flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border text-left truncate transition ${
+                                className={`flex-1 min-w-[140px] px-3 py-1.5 rounded-[8px] border text-left truncate ${
                                   isNow
-                                    ? isSelected
-                                      ? 'bg-white/[0.14] border-white/25 text-white'
-                                      : 'bg-white/[0.06] border-white/10 text-slate-100'
-                                    : 'bg-white/[0.02] border-white/[0.05] text-slate-400'
+                                    ? 'bg-[#172235] border-white/15 text-[#F4F7FB]'
+                                    : 'bg-[#101827] border-white/[0.06] text-[#8996A8]'
                                 }`}
                               >
                                 <p className="text-xs font-medium truncate">{prog.title}</p>
-                                <p className="text-[10px] opacity-70 font-mono tabular-nums">
+                                <p className="text-[10px] opacity-75 font-mono tabular-nums">
                                   {formatClock(prog.start)} – {formatClock(prog.end)}
                                 </p>
                               </div>
                             );
                           })
                         ) : (
-                          <div className="flex-1 px-3 py-1.5 rounded-xl bg-white/[0.02] border border-white/[0.05] text-xs text-slate-500 flex items-center justify-between">
-                            <span className="truncate">{liveProg?.title || 'Sem guia EPG carregado para este canal'}</span>
-                            <span className="text-[10px] text-slate-600 ml-2 shrink-0">Clique para assistir</span>
+                          <div className="flex-1 px-3 py-1.5 rounded-[8px] bg-[#101827] border border-white/[0.06] text-xs text-[#8996A8] flex items-center justify-between">
+                            <span className="truncate">{locked ? 'Conteúdo protegido por PIN' : 'Sem guia EPG carregado'}</span>
                           </div>
                         )}
                       </div>
-                    </div>
+                    )}
                   </div>
                 );
               })}
+            </div>
+          )}
 
-              {groupedChannels.length > visibleLimit && (
-                <div className="p-4 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleLimit((n) => n + 100)}
-                    className="px-5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
-                  >
-                    Carregar mais canais ({groupedChannels.length - visibleLimit} restantes)
-                  </button>
-                </div>
-              )}
+          {groupedChannels.length > visibleLimit && (
+            <div className="p-4 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + 100)}
+                className="px-5 py-2.5 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+              >
+                Carregar mais canais ({groupedChannels.length - visibleLimit} restantes)
+              </button>
             </div>
           )}
         </div>

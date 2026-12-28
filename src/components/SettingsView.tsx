@@ -1,21 +1,33 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ArrowClockwise,
   ArrowLeft,
-  Baby,
   Check,
-  Keyboard,
-  Layers,
-  Lock,
+  FilmSlate,
+  HardDrives,
+  House,
+  Key,
+  LockOpen,
+  LockSimple,
+  MonitorPlay,
   Palette,
   Plus,
-  RefreshCw,
-  Server,
   ShieldCheck,
-  Sparkles,
-  Trash2,
+  SlidersHorizontal,
+  Smiley,
+  Television,
+  Trash,
   User,
-} from 'lucide-react';
-import { SKELETON_THEMES, type AccentId, type PlaylistSource } from '../types/media';
+  X,
+} from '@phosphor-icons/react';
+import {
+  SKELETON_THEMES,
+  type AccentId,
+  type CategoryItem,
+  type ParentalConfig,
+  type PlaylistSource,
+  type UserPreferences,
+} from '../types/media';
 
 interface SettingsViewProps {
   playlists: PlaylistSource[];
@@ -25,8 +37,19 @@ interface SettingsViewProps {
   groupDuplicates: boolean;
   profileName: string;
   hasParentalPin: boolean;
-  onChangeProfileName: (name: string) => void;
+  parentalConfig: ParentalConfig;
+  parentalUnlocked: boolean;
+  hiddenByParentalCount: number;
+  liveCategories: CategoryItem[];
+  vodCategories: CategoryItem[];
+  seriesCategories: CategoryItem[];
+  userPrefs: UserPreferences;
+  onUpdateUserPrefs: (next: UserPreferences) => void;
+  onUpdateParentalConfig: (patch: Partial<ParentalConfig>) => void;
+  onSetupOrChangePin: () => void;
   onClearParentalPin: () => void;
+  onToggleParentalSessionLock: () => void;
+  onChangeProfileName: (name: string) => void;
   onOpenKidsMode: () => void;
   onChangeAccent: (accent: AccentId) => void;
   onToggleGroupDuplicates: () => void;
@@ -37,6 +60,8 @@ interface SettingsViewProps {
   onBack?: () => void;
 }
 
+type SettingsTab = 'parental' | 'views' | 'playlists' | 'appearance';
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   playlists,
   activePlaylistId,
@@ -45,8 +70,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   groupDuplicates,
   profileName,
   hasParentalPin,
-  onChangeProfileName,
+  parentalConfig,
+  parentalUnlocked,
+  hiddenByParentalCount,
+  liveCategories,
+  vodCategories,
+  seriesCategories,
+  userPrefs,
+  onUpdateUserPrefs,
+  onUpdateParentalConfig,
+  onSetupOrChangePin,
   onClearParentalPin,
+  onToggleParentalSessionLock,
+  onChangeProfileName,
   onOpenKidsMode,
   onChangeAccent,
   onToggleGroupDuplicates,
@@ -56,27 +92,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenAddModal,
   onBack,
 }) => {
+  const [tab, setTab] = useState<SettingsTab>('parental');
+  const [catScope, setCatScope] = useState<'live' | 'vod' | 'series'>('live');
+  const [catFilter, setCatFilter] = useState('');
+  const [keywordInput, setKeywordInput] = useState('');
+
+  const scopedCategories = useMemo(() => {
+    const raw =
+      catScope === 'live' ? liveCategories : catScope === 'vod' ? vodCategories : seriesCategories;
+    if (!catFilter.trim()) return raw;
+    const q = catFilter.toLowerCase();
+    return raw.filter((c) => c.name.toLowerCase().includes(q));
+  }, [catScope, liveCategories, vodCategories, seriesCategories, catFilter]);
+
+  const toggleBlockedCategory = (catId: string) => {
+    const exists = parentalConfig.blockedCategoryIds.includes(catId);
+    const next = exists
+      ? parentalConfig.blockedCategoryIds.filter((id) => id !== catId)
+      : [...parentalConfig.blockedCategoryIds, catId];
+    onUpdateParentalConfig({ blockedCategoryIds: next });
+  };
+
+  const addBlockedKeyword = () => {
+    const clean = keywordInput.trim();
+    if (!clean) return;
+    if (parentalConfig.blockedKeywords.includes(clean)) {
+      setKeywordInput('');
+      return;
+    }
+    onUpdateParentalConfig({ blockedKeywords: [...parentalConfig.blockedKeywords, clean] });
+    setKeywordInput('');
+  };
+
+  const removeBlockedKeyword = (kw: string) => {
+    onUpdateParentalConfig({
+      blockedKeywords: parentalConfig.blockedKeywords.filter((k) => k !== kw),
+    });
+  };
+
+  const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'parental', label: 'Controle Parental', icon: <ShieldCheck size={16} weight="regular" /> },
+    { id: 'views', label: 'Preferências por Aba', icon: <SlidersHorizontal size={16} weight="regular" /> },
+    { id: 'playlists', label: 'Minhas Playlists', icon: <HardDrives size={16} weight="regular" /> },
+    { id: 'appearance', label: 'Perfil e Aparência', icon: <Palette size={16} weight="regular" /> },
+  ];
+
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="max-w-4xl mx-auto space-y-5 pb-8">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex-1 overflow-y-auto bg-[#080D16] px-4 sm:px-8 lg:px-12 py-6">
+      <div className="max-w-5xl mx-auto space-y-6 pb-12">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
-                className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-white transition cursor-pointer shrink-0"
+                className="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-[#F4F7FB] cursor-pointer shrink-0"
                 title="Voltar"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft size={16} weight="bold" />
               </button>
             )}
             <div className="min-w-0">
-              <h1 className="font-display text-lg sm:text-xl font-extrabold text-white truncate">
-                Listas e Aparência
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Gerencie suas fontes (Xtream, M3U ou Demo) e troque o tema ao vivo.
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-[#F4F7FB]">Configurações</h1>
+              <p className="text-[13px] text-[#8996A8] mt-0.5">
+                Controle parental global, preferências de exibição em cada aba e gestão de listas.
               </p>
             </div>
           </div>
@@ -84,265 +164,857 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl accent-bg accent-shadow text-xs font-bold active:scale-95 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>Nova Lista</span>
+            <Plus size={15} weight="bold" />
+            Nova Lista
           </button>
         </div>
 
-        {/* 8 Curated Themes (Guaranteed HEX/RGBA on every Android WebView) */}
-        <section className="glass-surface rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-              <Palette className="w-4 h-4 accent-text" />
-              Temas de Aparência
-            </h2>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full accent-soft-bg accent-text text-[10px] font-bold">
-              <Sparkles className="w-3 h-3" />
-              8 temas
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 mb-4">
-            Cada tema transforma toda a paleta de fundo, barras, brilho e botões do app instantaneamente.
-          </p>
+        {/* Clean Tab Bar */}
+        <div className="flex items-center gap-2 border-b border-white/10 overflow-x-auto no-scrollbar">
+          {tabs.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`relative shrink-0 inline-flex items-center gap-2 px-3.5 pb-3 pt-1 text-[13px] font-semibold transition cursor-pointer ${
+                  active ? 'text-[#F4F7FB]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
+                }`}
+              >
+                {t.icon}
+                <span>{t.label}</span>
+                {active && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#25DCC3]" />}
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {SKELETON_THEMES.map((theme) => {
-              const selected = theme.id === accent;
-              return (
-                <button
-                  key={theme.id}
-                  type="button"
-                  onClick={() => onChangeAccent(theme.id)}
-                  className={`p-3.5 rounded-2xl border text-left transition active:scale-[0.98] cursor-pointer flex flex-col justify-between gap-2 ${
-                    selected
-                      ? 'accent-bg accent-shadow border-transparent'
-                      : 'bg-white/[0.04] border-white/10 text-slate-100 hover:bg-white/[0.08]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-xs font-bold">{theme.label}</span>
-                    {selected ? (
-                      <Check className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <span className="flex items-center -space-x-1">
-                        {theme.swatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            className="w-3.5 h-3.5 rounded-full border border-black/40"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </span>
-                    )}
-                  </div>
-                  <span className={`text-[11px] leading-snug ${selected ? 'text-white/90' : 'text-slate-400'}`}>
-                    {theme.tagline}
+        {/* TAB 1: GLOBAL PARENTAL CONTROL */}
+        {tab === 'parental' && (
+          <div className="space-y-5">
+            {/* Master PIN & Status Card */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#F4F7FB] flex items-center gap-2">
+                    <LockSimple size={18} weight="fill" className="text-[#25DCC3]" />
+                    Controle Parental Global (App Inteiro)
+                  </h2>
+                  <p className="text-[13px] text-[#8996A8] mt-1">
+                    Protege TV ao Vivo, Filmes, Séries, Busca, Início, Configurações e o Modo Infantil com um único PIN de 4 dígitos.
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer shrink-0">
+                  <span className="text-xs font-semibold text-[#F4F7FB]">
+                    {parentalConfig.enabled ? 'Ativado' : 'Desativado'}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                  <input
+                    type="checkbox"
+                    checked={parentalConfig.enabled}
+                    onChange={(e) => onUpdateParentalConfig({ enabled: e.target.checked })}
+                    className="w-4 h-4 accent-[#25DCC3] cursor-pointer"
+                  />
+                </label>
+              </div>
 
-        {/* Playlists Section */}
-        <section className="glass-surface rounded-2xl p-4 sm:p-5">
-          <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-4">
-            <Server className="w-4 h-4 accent-text" />
-            Minhas Playlists ({playlists.length})
-          </h2>
-
-          <div className="space-y-2.5">
-            {playlists.map((pl) => {
-              const isActive = pl.id === activePlaylistId;
-              const isSyncing = syncingId === pl.id;
-              return (
-                <div
-                  key={pl.id}
-                  className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                    isActive
-                      ? 'accent-soft-bg accent-border'
-                      : 'bg-white/[0.03] border-white/10'
-                  }`}
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={onSetupOrChangePin}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-white truncate">{pl.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold uppercase text-slate-200">
-                        {pl.type === 'xtream' ? 'Xtream API' : pl.type === 'm3u' ? 'M3U / M3U8' : 'Demo'}
-                      </span>
-                      {isActive && (
-                        <span className="px-2 py-0.5 rounded-md accent-bg text-[10px] font-bold">
-                          Ativa
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-300/80 mt-1 truncate">
-                      {pl.type === 'xtream'
-                        ? `${pl.xtream?.serverUrl} · usuário: ${pl.xtream?.username}`
-                        : pl.type === 'm3u'
-                          ? pl.m3u?.url || pl.m3u?.fileName || 'Arquivo local'
-                          : 'Streams públicos/abertos de demonstração'}
-                    </p>
-                    {pl.stats && (
-                      <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
-                        {pl.stats.live} canais · {pl.stats.movies} filmes · {pl.stats.series} séries
-                        {pl.accountInfo?.status ? ` · Status: ${pl.accountInfo.status}` : ''}
-                      </p>
-                    )}
-                  </div>
+                  <Key size={15} weight="bold" />
+                  {hasParentalPin ? 'Alterar PIN de 4 dígitos' : 'Criar PIN Mestre (4 dígitos)'}
+                </button>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {!isActive && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectPlaylist(pl.id)}
-                        className="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold cursor-pointer"
-                      >
-                        Usar
-                      </button>
-                    )}
+                {hasParentalPin && (
+                  <>
                     <button
                       type="button"
-                      disabled={isSyncing}
-                      onClick={() => onRefreshPlaylist(pl)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-                      title="Atualizar catálogo"
+                      onClick={onToggleParentalSessionLock}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                      <span>Atualizar</span>
+                      {parentalUnlocked ? (
+                        <>
+                          <LockSimple size={14} weight="fill" className="text-[#25DCC3]" />
+                          Trancar sessão agora
+                        </>
+                      ) : (
+                        <>
+                          <LockOpen size={14} weight="regular" />
+                          Desbloquear sessão temporariamente
+                        </>
+                      )}
                     </button>
+
                     <button
                       type="button"
-                      onClick={() => onDeletePlaylist(pl.id)}
-                      className="p-2 rounded-xl bg-white/10 hover:bg-rose-600 text-slate-200 hover:text-white transition cursor-pointer"
-                      title="Remover lista"
+                      onClick={onClearParentalPin}
+                      className="px-3.5 py-2 rounded-[8px] bg-transparent hover:bg-[#E5484D]/15 border border-white/10 text-xs font-medium text-[#E5484D] cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      Remover PIN
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onOpenKidsMode}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer ml-auto"
+                >
+                  <Smiley size={15} weight="fill" className="text-[#25DCC3]" />
+                  Abrir VISTUNO KIDS
+                </button>
+              </div>
+
+              {hiddenByParentalCount > 0 && (
+                <p className="text-xs text-[#25DCC3] tabular-nums">
+                  {hiddenByParentalCount} itens restritos estão ocultos no catálogo neste momento.
+                </p>
+              )}
+            </section>
+
+            {/* Rules & Behavior */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-3">
+                <h3 className="font-display text-sm font-semibold text-[#F4F7FB]">Filtros Automáticos</h3>
+
+                <label className="flex items-start justify-between gap-3 p-3 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F4F7FB]">Bloquear conteúdo Adulto (+18 / XXX)</p>
+                    <p className="text-[11px] text-[#8996A8] mt-0.5">
+                      Detecta automaticamente categorias e títulos adultos em TV ao Vivo, Filmes, Séries e Busca.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={parentalConfig.blockAdult}
+                    onChange={(e) => onUpdateParentalConfig({ blockAdult: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-start justify-between gap-3 p-3 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F4F7FB]">Bloquear Terror / Horror</p>
+                    <p className="text-[11px] text-[#8996A8] mt-0.5">
+                      Restringe automaticamente categorias e filmes marcados como Terror ou Horror.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={parentalConfig.blockHorror}
+                    onChange={(e) => onUpdateParentalConfig({ blockHorror: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-start justify-between gap-3 p-3 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F4F7FB]">Proteger Configurações e Listas com PIN</p>
+                    <p className="text-[11px] text-[#8996A8] mt-0.5">
+                      Exige o PIN mestre para abrir esta tela ou alterar playlists quando o PIN estiver configurado.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={parentalConfig.protectSettings}
+                    onChange={(e) => onUpdateParentalConfig({ protectSettings: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                  />
+                </label>
+              </section>
+
+              <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-[#F4F7FB]">Comportamento do Bloqueio</h3>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateParentalConfig({ mode: 'pin' })}
+                      className={`p-3 rounded-[8px] border text-left cursor-pointer transition ${
+                        parentalConfig.mode === 'pin'
+                          ? 'bg-[#172235] border-[#25DCC3]'
+                          : 'bg-[#080D16] border-white/10'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-[#F4F7FB]">Exigir PIN ao abrir</p>
+                      <p className="text-[11px] text-[#8996A8] mt-0.5">Mostra cadeado e pede PIN de 4 dígitos.</p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onUpdateParentalConfig({ mode: 'hide' })}
+                      className={`p-3 rounded-[8px] border text-left cursor-pointer transition ${
+                        parentalConfig.mode === 'hide'
+                          ? 'bg-[#172235] border-[#25DCC3]'
+                          : 'bg-[#080D16] border-white/10'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-[#F4F7FB]">Ocultar completamente</p>
+                      <p className="text-[11px] text-[#8996A8] mt-0.5">Remove da listagem até desbloquear a sessão.</p>
                     </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
 
-        {/* Smart Organization & Shortcuts */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <section className="glass-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <Layers className="w-4 h-4 accent-text" />
-              Organização Inteligente
-            </h2>
-            <label className="flex items-start justify-between gap-3 cursor-pointer">
-              <div>
-                <p className="text-xs font-semibold text-slate-100">
-                  Agrupar versões em TV ao Vivo e Filmes (4K, FHD, HD, SD, [L])
-                </p>
-                <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                  Unifica sinais repetidos do mesmo canal na TV e versões duplicadas do mesmo filme em um único item com seletor rápido de qualidade.
-                </p>
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-[#F4F7FB]">Palavras-chave bloqueadas extras</h3>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="text"
+                      value={keywordInput}
+                      onChange={(e) => setKeywordInput(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && addBlockedKeyword()}
+                      placeholder="Ex.: UFC, novela, aposta..."
+                      className="flex-1 px-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
+                    />
+                    <button
+                      type="button"
+                      onClick={addBlockedKeyword}
+                      className="px-3.5 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                    >
+                      Adicionar
+                    </button>
+                  </div>
+                  {parentalConfig.blockedKeywords.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {parentalConfig.blockedKeywords.map((kw) => (
+                        <span
+                          key={kw}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#172235] border border-white/10 text-xs text-[#F4F7FB]"
+                        >
+                          {kw}
+                          <button
+                            type="button"
+                            onClick={() => removeBlockedKeyword(kw)}
+                            className="text-[#8996A8] hover:text-[#E5484D] cursor-pointer"
+                          >
+                            <X size={12} weight="bold" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* Category-Level Lock Picker */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-[#F4F7FB]">
+                    Bloquear Categorias Específicas ({parentalConfig.blockedCategoryIds.length} marcadas)
+                  </h3>
+                  <p className="text-[12px] text-[#8996A8]">
+                    Escolha manualmente quaisquer pastas da sua playlist para travar com o PIN mestre.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: 'live' as const, label: `TV (${liveCategories.length})` },
+                    { id: 'vod' as const, label: `Filmes (${vodCategories.length})` },
+                    { id: 'series' as const, label: `Séries (${seriesCategories.length})` },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setCatScope(s.id)}
+                      className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold cursor-pointer ${
+                        catScope === s.id
+                          ? 'bg-[#25DCC3] text-[#080D16] font-bold'
+                          : 'bg-[#172235] text-[#8996A8] hover:text-[#F4F7FB]'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
               <input
-                type="checkbox"
-                checked={groupDuplicates}
-                onChange={onToggleGroupDuplicates}
-                className="mt-1 w-4 h-4 accent-blue-600 cursor-pointer shrink-0"
+                type="text"
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                placeholder="Filtrar categoria..."
+                className="w-full sm:max-w-xs px-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
               />
-            </label>
-          </section>
 
-          <section className="glass-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <Keyboard className="w-4 h-4 accent-text" />
-              Atalhos (Desktop / Controle TV)
-            </h2>
-            <ul className="text-xs text-slate-400 space-y-1.5">
-              <li className="flex justify-between">
-                <span>Busca rápida</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">/</kbd>
-              </li>
-              <li className="flex justify-between">
-                <span>Tela cheia no player</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">F</kbd>
-              </li>
-              <li className="flex justify-between">
-                <span>Canal anterior (Recall)</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">R</kbd>
-              </li>
-              <li className="flex justify-between">
-                <span>Trocar canal em tela cheia</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">↑ / ↓</kbd>
-              </li>
-              <li className="flex justify-between">
-                <span>Sair do player / modal</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">ESC</kbd>
-              </li>
-            </ul>
-          </section>
-        </div>
-
-        {/* Profile & Parental Control Quick Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <section className="glass-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <User className="w-4 h-4 accent-text" />
-              Nome do Perfil
-            </h2>
-            <input
-              type="text"
-              value={profileName}
-              onChange={(e) => onChangeProfileName(e.target.value)}
-              placeholder="Ex.: Eduardo"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/10 text-sm text-white placeholder-slate-500"
-            />
-          </section>
-
-          <section className="glass-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
-            <div>
-              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-                <Baby className="w-4 h-4 accent-text" />
-                Controle Parental · VISTUNO KIDS
-              </h2>
-              <p className="text-xs text-[#8996A8] mt-1">
-                {hasParentalPin
-                  ? 'PIN de 4 dígitos configurado para proteger a saída do Modo Infantil.'
-                  : 'Nenhum PIN configurado ainda. Configure diretamente na aba Infantil.'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onOpenKidsMode}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-xs font-extrabold cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Abrir Modo Infantil
-              </button>
-              {hasParentalPin && (
-                <button
-                  type="button"
-                  onClick={onClearParentalPin}
-                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-semibold text-slate-200 transition cursor-pointer"
-                >
-                  Remover PIN
-                </button>
-              )}
-            </div>
-          </section>
-        </div>
-
-        {/* Privacy Notice */}
-        <div className="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-start gap-3 text-xs">
-          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-bold text-emerald-300">Privacidade 100% Local · VISTUNO v1.0</p>
-            <p className="text-slate-300 mt-0.5 leading-relaxed">
-              O VISTUNO roda integralmente no seu dispositivo (Web / Smart TV / Android). Nenhuma credencial, URL de lista ou histórico é enviado para servidores externos.
-            </p>
+              <div className="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1">
+                {scopedCategories.map((cat) => {
+                  const locked = parentalConfig.blockedCategoryIds.includes(cat.id);
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => toggleBlockedCategory(cat.id)}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border text-left text-xs cursor-pointer transition ${
+                        locked
+                          ? 'bg-[#E5484D]/15 border-[#E5484D]/60 text-[#F4F7FB]'
+                          : 'bg-[#080D16] border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
+                      }`}
+                    >
+                      <span className="truncate">{cat.name}</span>
+                      {locked ? (
+                        <LockSimple size={14} weight="fill" className="text-[#E5484D] shrink-0" />
+                      ) : (
+                        <span className="text-[10px] tabular-nums opacity-60 shrink-0">{cat.count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+                {scopedCategories.length === 0 && (
+                  <p className="text-xs text-[#8996A8] col-span-full py-4">Nenhuma categoria encontrada.</p>
+                )}
+              </div>
+            </section>
           </div>
-        </div>
+        )}
+
+        {/* TAB 2: PER-VIEW PREFERENCES (HOME, MOVIES, SERIES, LIVE TV) */}
+        {tab === 'views' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Home Preferences */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2">
+                <House size={17} weight="fill" className="text-[#25DCC3]" />
+                Página Inicial (Google TV)
+              </h2>
+
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Estilo do destaque</span>
+                  <select
+                    value={userPrefs.home.heroStyle}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        home: { ...userPrefs.home, heroStyle: e.target.value as UserPreferences['home']['heroStyle'] },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="google_tv">Google TV (Inteligente)</option>
+                    <option value="carousel">Full-Bleed</option>
+                    <option value="compact">Compacto</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Rotação do carrossel</span>
+                  <select
+                    value={userPrefs.home.carouselIntervalSec}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        home: {
+                          ...userPrefs.home,
+                          carouselIntervalSec: Number(e.target.value) as UserPreferences['home']['carouselIntervalSec'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value={0}>Manual (Pausado)</option>
+                    <option value={5}>5 segundos</option>
+                    <option value={7}>7 segundos</option>
+                    <option value={12}>12 segundos</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Fonte do destaque</span>
+                  <select
+                    value={userPrefs.home.heroSource}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        home: { ...userPrefs.home, heroSource: e.target.value as UserPreferences['home']['heroSource'] },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="all">Filmes e Séries</option>
+                    <option value="movies">Apenas Filmes</option>
+                    <option value="series">Apenas Séries</option>
+                    <option value="recent">Recém adicionados</option>
+                  </select>
+                </div>
+
+                <div className="pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    { k: 'showContinueWatching' as const, label: 'Continuar assistindo' },
+                    { k: 'showQuickSpaces' as const, label: 'Seus espaços' },
+                    { k: 'showFeaturedRow' as const, label: 'Destaques VISTUNO' },
+                    { k: 'showLiveRail' as const, label: 'TV ao vivo agora' },
+                    { k: 'showTop10' as const, label: 'Top 10' },
+                    { k: 'showRecentlyAdded' as const, label: 'Recém adicionados' },
+                    { k: 'showSeriesRail' as const, label: 'Séries' },
+                    { k: 'showCollections' as const, label: 'Categorias' },
+                  ].map((item) => (
+                    <label key={item.k} className="flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={userPrefs.home[item.k]}
+                        onChange={(e) =>
+                          onUpdateUserPrefs({
+                            ...userPrefs,
+                            home: { ...userPrefs.home, [item.k]: e.target.checked },
+                          })
+                        }
+                        className="w-3.5 h-3.5 accent-[#25DCC3]"
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Live TV Preferences */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2">
+                <Television size={17} weight="fill" className="text-[#25DCC3]" />
+                TV ao Vivo
+              </h2>
+
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Layout padrão</span>
+                  <select
+                    value={userPrefs.live.viewMode}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        live: { ...userPrefs.live, viewMode: e.target.value as UserPreferences['live']['viewMode'] },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="epg">Guia EPG + Preview</option>
+                    <option value="compact">Lista Compacta</option>
+                    <option value="grid">Grade de Canais</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Qualidade preferida do sinal</span>
+                  <select
+                    value={userPrefs.live.preferredQuality}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        live: {
+                          ...userPrefs.live,
+                          preferredQuality: e.target.value as UserPreferences['live']['preferredQuality'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="auto">Automático (melhor)</option>
+                    <option value="4k">4K</option>
+                    <option value="fhd">FHD</option>
+                    <option value="hd">HD</option>
+                    <option value="sd">SD (mais leve)</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center justify-between pt-2 border-t border-white/10 text-[#F4F7FB] cursor-pointer">
+                  <span>Agrupar sinais repetidos (4K / FHD / HD / SD)</span>
+                  <input
+                    type="checkbox"
+                    checked={groupDuplicates}
+                    onChange={onToggleGroupDuplicates}
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-[#F4F7FB] cursor-pointer">
+                  <span>Exibir número dos canais</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.live.showChannelNumbers}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        live: { ...userPrefs.live, showChannelNumbers: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-[#F4F7FB] cursor-pointer">
+                  <span>Exibir barra de progresso do EPG</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.live.showEpgProgress}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        live: { ...userPrefs.live, showEpgProgress: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-[#F4F7FB] cursor-pointer">
+                  <span>Auto-reproduzir preview ao abrir TV</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.live.autoPlayLastChannel}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        live: { ...userPrefs.live, autoPlayLastChannel: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* Movies Preferences */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2">
+                <FilmSlate size={17} weight="fill" className="text-[#25DCC3]" />
+                Catálogo de Filmes
+              </h2>
+
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Visualização</span>
+                  <select
+                    value={userPrefs.movies.viewMode}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        movies: { ...userPrefs.movies, viewMode: e.target.value as 'grid' | 'list' },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="grid">Grade de Pôsteres</option>
+                    <option value="list">Lista Detalhada</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Densidade dos pôsteres</span>
+                  <select
+                    value={userPrefs.movies.density}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        movies: {
+                          ...userPrefs.movies,
+                          density: e.target.value as UserPreferences['movies']['density'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="compact">Compacta</option>
+                    <option value="comfortable">Padrão</option>
+                    <option value="large">Grande (TV)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Ordenação padrão</span>
+                  <select
+                    value={userPrefs.movies.defaultSort}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        movies: {
+                          ...userPrefs.movies,
+                          defaultSort: e.target.value as UserPreferences['movies']['defaultSort'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="default">Original da lista</option>
+                    <option value="recent">Recém adicionados</option>
+                    <option value="az">A → Z</option>
+                    <option value="rating">Melhor nota</option>
+                    <option value="year">Ano (mais novos)</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center justify-between pt-2 border-t border-white/10 text-[#F4F7FB] cursor-pointer">
+                  <span>Mostrar selos sobre a capa do filme</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.movies.showMetadataBadges}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        movies: { ...userPrefs.movies, showMetadataBadges: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* Series Preferences */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2">
+                <MonitorPlay size={17} weight="fill" className="text-[#25DCC3]" />
+                Catálogo de Séries
+              </h2>
+
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Visualização</span>
+                  <select
+                    value={userPrefs.series.viewMode}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        series: { ...userPrefs.series, viewMode: e.target.value as 'grid' | 'list' },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="grid">Grade de Pôsteres</option>
+                    <option value="list">Lista Detalhada</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Densidade dos pôsteres</span>
+                  <select
+                    value={userPrefs.series.density}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        series: {
+                          ...userPrefs.series,
+                          density: e.target.value as UserPreferences['series']['density'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="compact">Compacta</option>
+                    <option value="comfortable">Padrão</option>
+                    <option value="large">Grande (TV)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#8996A8]">Ordenação padrão</span>
+                  <select
+                    value={userPrefs.series.defaultSort}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        series: {
+                          ...userPrefs.series,
+                          defaultSort: e.target.value as UserPreferences['series']['defaultSort'],
+                        },
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
+                  >
+                    <option value="default">Original da lista</option>
+                    <option value="az">A → Z</option>
+                    <option value="rating">Melhor nota</option>
+                    <option value="year">Ano</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center justify-between pt-2 border-t border-white/10 text-[#F4F7FB] cursor-pointer">
+                  <span>Auto-play próximo episódio</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.series.autoPlayNextEpisode}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        series: { ...userPrefs.series, autoPlayNextEpisode: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-[#F4F7FB] cursor-pointer">
+                  <span>Mostrar selo de nota na capa</span>
+                  <input
+                    type="checkbox"
+                    checked={userPrefs.series.showMetadataBadges}
+                    onChange={(e) =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        series: { ...userPrefs.series, showMetadataBadges: e.target.checked },
+                      })
+                    }
+                    className="w-4 h-4 accent-[#25DCC3]"
+                  />
+                </label>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 3: PLAYLISTS */}
+        {tab === 'playlists' && (
+          <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB]">
+                Minhas Playlists ({playlists.length})
+              </h2>
+            </div>
+
+            <div className="space-y-2.5">
+              {playlists.map((pl) => {
+                const isActive = pl.id === activePlaylistId;
+                const isSyncing = syncingId === pl.id;
+                return (
+                  <div
+                    key={pl.id}
+                    className={`p-4 rounded-[10px] border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isActive ? 'bg-[#172235] border-[#25DCC3]' : 'bg-[#080D16] border-white/10'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-[#F4F7FB] truncate">{pl.name}</span>
+                        <span className="px-2 py-0.5 rounded-[5px] bg-white/10 text-[10px] font-semibold uppercase text-[#F4F7FB]">
+                          {pl.type === 'xtream' ? 'Xtream API' : pl.type === 'm3u' ? 'M3U' : 'Demo'}
+                        </span>
+                        {isActive && (
+                          <span className="px-2 py-0.5 rounded-[5px] bg-[#25DCC3] text-[#080D16] text-[10px] font-bold">
+                            Ativa
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#8996A8] mt-1 truncate">
+                        {pl.type === 'xtream'
+                          ? `${pl.xtream?.serverUrl} · usuário: ${pl.xtream?.username}`
+                          : pl.type === 'm3u'
+                            ? pl.m3u?.url || pl.m3u?.fileName || 'Arquivo local'
+                            : 'Streams públicos de demonstração'}
+                      </p>
+                      {pl.stats && (
+                        <p className="text-[11px] text-[#8996A8] mt-1 tabular-nums">
+                          {pl.stats.live} canais · {pl.stats.movies} filmes · {pl.stats.series} séries
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectPlaylist(pl.id)}
+                          className="px-3.5 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
+                        >
+                          Usar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isSyncing}
+                        onClick={() => onRefreshPlaylist(pl)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs font-semibold text-[#F4F7FB] disabled:opacity-50 cursor-pointer"
+                      >
+                        <ArrowClockwise size={14} weight="bold" className={isSyncing ? 'animate-spin' : ''} />
+                        Atualizar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeletePlaylist(pl.id)}
+                        className="p-2 rounded-[8px] bg-[#172235] hover:bg-[#E5484D] border border-white/10 text-[#F4F7FB] transition cursor-pointer"
+                        title="Remover lista"
+                      >
+                        <Trash size={15} weight="regular" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 4: PROFILE & APPEARANCE */}
+        {tab === 'appearance' && (
+          <div className="space-y-5">
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2 mb-3">
+                <User size={16} weight="regular" className="text-[#25DCC3]" />
+                Nome do Perfil
+              </h2>
+              <input
+                type="text"
+                value={profileName}
+                onChange={(e) => onChangeProfileName(e.target.value)}
+                placeholder="Ex.: Eduardo"
+                className="w-full sm:max-w-sm px-3.5 py-2.5 rounded-[8px] bg-[#080D16] border border-white/10 text-sm text-[#F4F7FB] placeholder-[#8996A8]"
+              />
+            </section>
+
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5">
+              <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2 mb-1">
+                <Palette size={16} weight="regular" className="text-[#25DCC3]" />
+                Paleta de Cores
+              </h2>
+              <p className="text-xs text-[#8996A8] mb-4">
+                Todos os temas seguem o sistema limpo sem brilho neon.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {SKELETON_THEMES.map((theme) => {
+                  const selected = theme.id === accent;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => onChangeAccent(theme.id)}
+                      className={`p-3.5 rounded-[10px] border text-left transition cursor-pointer flex flex-col justify-between gap-2 ${
+                        selected
+                          ? 'bg-[#172235] border-[#25DCC3]'
+                          : 'bg-[#080D16] border-white/10 hover:bg-[#172235]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-semibold text-[#F4F7FB]">{theme.label}</span>
+                        {selected ? (
+                          <Check size={15} weight="bold" className="text-[#25DCC3] shrink-0" />
+                        ) : (
+                          <span className="flex items-center -space-x-1">
+                            {theme.swatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="w-3.5 h-3.5 rounded-full border border-black/50"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#8996A8] leading-snug">{theme.tagline}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );
