@@ -191,7 +191,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <h2 className="font-display text-[18px] font-semibold text-[#F4F7FB] mb-3.5">
             Filmes ({results.matchedMovies.length})
           </h2>
-          <div className="flex gap-5 overflow-x-auto no-scrollbar py-2 -my-2 snap-x">
+          <div className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-4 -mx-4 snap-x">
             {results.matchedMovies.map((g) => (
               <button
                 key={g.groupKey}
@@ -231,7 +231,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <h2 className="font-display text-[18px] font-semibold text-[#F4F7FB] mb-3.5">
             Séries ({results.matchedSeries.length})
           </h2>
-          <div className="flex gap-5 overflow-x-auto no-scrollbar py-2 -my-2 snap-x">
+          <div className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-4 -mx-4 snap-x">
             {results.matchedSeries.map((s) => (
               <button
                 key={s.id}

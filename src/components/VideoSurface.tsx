@@ -179,26 +179,22 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
             proxyErr === 'underscore_hostname_unsupported' ||
             proxyErr === 'cloudflare_origin_530'
           ) {
-            const isUnderscore = proxyErr === 'underscore_hostname_unsupported' || /\/\/[^/]*_[^/]*\//.test(resolvedDirect);
             diag = {
-              title: isUnderscore
-                ? 'Bloqueio do navegador HTTPS (subdomínio com "_" em HTTP)'
-                : 'Servidor redirecionou para IP HTTP direto (bloqueio Cloudflare 530)',
-              detail: isUnderscore
-                ? 'O servidor de mídia redirecionou para um domínio HTTP com "_" (ex.: lati_1_45...), que o Cloudflare Workers rejeita (RFC 1123), e navegadores bloqueiam vídeo HTTP dentro de páginas HTTPS (GitHub Pages). No modo local (npm run dev) ou no APK Android/TV este vídeo toca 100% nativo dentro do VISTUNO.'
-                : 'A API carregou o catálogo, mas o vídeo aponta para um IP numérico HTTP sem domínio — o Cloudflare Workers bloqueia IPs diretos (Error 1003). No modo local (npm run dev) ou no APK Android/TV ele toca 100% nativo.',
+              title: 'Reprodução externa recomendada',
+              detail:
+                'Por uma limitação do navegador, este vídeo não pôde ser iniciado diretamente nesta janela. Clique em "Rodar em externo" abaixo para assistir agora.',
               directUrl: resolvedDirect,
             };
           } else if (probe.status === 403 || probe.status === 401) {
             diag = {
-              title: `Acesso recusado pelo servidor de mídia (HTTP ${probe.status})`,
-              detail: 'O provedor pode ter limite de conexões simultâneas atingido ou bloqueio de IP.',
+              title: 'Sinal indisponível no momento',
+              detail: 'O servidor da sua lista recusou a reprodução aqui. Tente novamente ou use "Rodar em externo".',
               directUrl: resolvedDirect,
             };
           } else if (probe.status === 404) {
             diag = {
-              title: 'Stream não encontrado (HTTP 404)',
-              detail: 'Este canal ou vídeo pode estar fora do ar temporariamente. Tente outro sinal ou versão.',
+              title: 'Conteúdo temporariamente fora do ar',
+              detail: 'Este canal ou episódio não respondeu na sua lista. Tente outra versão ou outro sinal.',
               directUrl: resolvedDirect,
             };
           }
@@ -208,9 +204,9 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       } else if (usedDirectUpgrade && typeof window !== 'undefined' && window.location.protocol === 'https:') {
         const httpDirect = activeUrl.replace(/^https:\/\//i, 'http://');
         diag = {
-          title: 'Vídeo disponível apenas em HTTP (bloqueado pelo navegador em HTTPS)',
+          title: 'Reprodução externa recomendada',
           detail:
-            'Tentamos carregar o vídeo nativamente em HTTPS direto, mas este servidor só entrega o arquivo em HTTP sem SSL. Navegadores bloqueiam vídeo HTTP dentro de sites HTTPS (Mixed Content). Rodando localmente (http://localhost:5173) ou no APK Android/TV, ele reproduz 100% nativo dentro do player.',
+            'Por uma restrição de segurança do navegador, este vídeo não pode ser reproduzido dentro desta janela. Clique em "Rodar em externo" abaixo para assistir normalmente.',
           directUrl: httpDirect,
         };
       }
@@ -499,53 +495,60 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       )}
 
       {errorDiag && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#080D16]/95 p-4 text-center overflow-y-auto">
-          <WarningCircle size={32} weight="regular" className="text-[#E5484D] mb-2 shrink-0" />
-          <p className={`text-[#F4F7FB] font-semibold leading-snug ${compactError ? 'text-xs' : 'text-sm max-w-md'}`}>
-            {errorDiag.title}
-          </p>
-          {!compactError && (
-            <p className="text-xs text-[#8996A8] mt-1.5 max-w-md leading-relaxed">{errorDiag.detail}</p>
-          )}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setErrorDiag(null);
-                setLoading(true);
-                setRetryTick((t) => t + 1);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
-            >
-              <ArrowClockwise size={14} weight="bold" />
-              Tentar novamente
-            </button>
-
-            {!compactError && errorDiag.directUrl && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition cursor-pointer"
-                  title="Copiar link direto para player externo"
-                >
-                  {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
-                  {copied ? 'Link copiado' : 'Copiar link'}
-                </button>
+        <div className="absolute inset-0 z-10 flex flex-col items-center bg-[#080D16]/95 px-5 py-8 pb-16 text-center overflow-y-auto">
+          <div className="my-auto w-full max-w-md flex flex-col items-center">
+            <WarningCircle size={32} weight="regular" className="text-[#E5484D] mb-2.5 shrink-0" />
+            <p className={`text-[#F4F7FB] font-semibold leading-snug ${compactError ? 'text-xs' : 'text-base'}`}>
+              {errorDiag.title}
+            </p>
+            {!compactError && (
+              <p className="text-[13px] text-[#8996A8] mt-2 leading-relaxed">{errorDiag.detail}</p>
+            )}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {!compactError && errorDiag.directUrl && (
                 <a
                   href={errorDiag.directUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-semibold text-[#F4F7FB] transition"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold hover:brightness-105 transition"
                   title="Rodar em reprodutor/aba externa"
                 >
-                  <ArrowSquareOut size={14} weight="regular" className="text-[#25DCC3]" />
+                  <ArrowSquareOut size={15} weight="bold" />
                   Rodar em externo
                 </a>
-              </>
-            )}
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setErrorDiag(null);
+                  setLoading(true);
+                  setRetryTick((t) => t + 1);
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] text-xs font-semibold transition cursor-pointer ${
+                  !compactError && errorDiag.directUrl
+                    ? 'bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-[#F4F7FB]'
+                    : 'bg-[#25DCC3] text-[#080D16] font-bold'
+                }`}
+              >
+                <ArrowClockwise size={14} weight="bold" />
+                Tentar novamente
+              </button>
+
+              {!compactError && errorDiag.directUrl && (
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition cursor-pointer"
+                  title="Copiar link direto"
+                >
+                  {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
+                  {copied ? 'Link copiado' : 'Copiar link'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -56,6 +56,17 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   const [seasonsMap, setSeasonsMap] = useState<Record<number, SeriesEpisode[]>>({});
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [expandSeriesPlot, setExpandSeriesPlot] = useState(false);
+  const [expandedEpisodeIds, setExpandedEpisodeIds] = useState<Record<string, boolean>>({});
+
+  const formatCleanEpisodeTitle = (seriesName: string, rawTitle: string, epNum: number): string => {
+    let clean = rawTitle.trim();
+    const esc = seriesName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    clean = clean.replace(new RegExp(`^${esc}\\s*[-–:|·]*\\s*`, 'i'), '');
+    clean = clean.replace(/^S\d{1,2}\s*E\d{1,3}\s*[-–:|·]*\s*/i, '');
+    clean = clean.replace(/^T\d{1,2}\s*[:x]?\s*E\d{1,3}\s*[-–:|·]*\s*/i, '');
+    return clean.trim() || `Episódio ${epNum}`;
+  };
 
   const handleSelectCategory = (catId: string, catName: string) => {
     const restricted =
@@ -97,6 +108,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
   const doOpenSeries = async (item: SeriesItem) => {
     setActiveSeries(item);
+    setExpandSeriesPlot(false);
+    setExpandedEpisodeIds({});
     if (item.seasons && Object.keys(item.seasons).length > 0) {
       setSeasonsMap(item.seasons);
       const firstSeason = Math.min(...Object.keys(item.seasons).map(Number));
@@ -520,7 +533,24 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     )}
                   </div>
                   {activeSeries.plot && (
-                    <p className="mt-2 text-[13px] text-[#cbd5e1] line-clamp-2 leading-relaxed">{activeSeries.plot}</p>
+                    <div className="mt-2.5">
+                      <p
+                        className={`text-[13px] text-[#cbd5e1] leading-relaxed ${
+                          expandSeriesPlot ? '' : 'line-clamp-3'
+                        }`}
+                      >
+                        {activeSeries.plot}
+                      </p>
+                      {activeSeries.plot.length > 180 && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandSeriesPlot((v) => !v)}
+                          className="mt-1 text-[12px] font-semibold text-[#25DCC3] hover:underline cursor-pointer"
+                        >
+                          {expandSeriesPlot ? 'Ver menos' : 'Ler sinopse completa'}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -577,33 +607,92 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   Nenhum episódio disponível para esta temporada.
                 </div>
               ) : (
-                (seasonsMap[selectedSeason] || []).map((ep) => (
-                  <button
-                    key={ep.id}
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => {
-                      onPlayEpisode(activeSeries, ep);
-                      setActiveSeries(null);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 p-3.5 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-left transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center shrink-0">
-                        <Play size={16} weight="fill" className="ml-0.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-[#F4F7FB] truncate tabular-nums">
-                          T{ep.season}:E{String(ep.episodeNum).padStart(2, '0')} · {ep.title}
-                        </p>
-                        {ep.plot && <p className="text-[12px] text-[#8996A8] line-clamp-1 mt-0.5">{ep.plot}</p>}
+                (seasonsMap[selectedSeason] || []).map((ep) => {
+                  const cleanEpTitle = formatCleanEpisodeTitle(activeSeries.name, ep.title, ep.episodeNum);
+                  const isExpanded = Boolean(expandedEpisodeIds[ep.id]);
+                  const hasLongPlot = Boolean(ep.plot && ep.plot.length > 165);
+                  return (
+                    <div
+                      key={ep.id}
+                      className="w-full rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 hover:border-[#25DCC3]/70 transition overflow-hidden"
+                    >
+                      <div className="flex items-start gap-3.5 p-3.5 sm:p-4">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onPlayEpisode(activeSeries, ep);
+                            setActiveSeries(null);
+                          }}
+                          className="relative w-24 sm:w-32 aspect-video rounded-[8px] bg-[#172235] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center group cursor-pointer"
+                          aria-label={`Assistir T${ep.season}:E${ep.episodeNum}`}
+                        >
+                          {ep.thumbnail ? (
+                            <img
+                              src={ep.thumbnail}
+                              alt={cleanEpTitle}
+                              loading="lazy"
+                              className="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition"
+                            />
+                          ) : null}
+                          <span className="absolute w-9 h-9 rounded-full bg-[#25DCC3] text-[#080D16] flex items-center justify-center shadow-lg">
+                            <Play size={15} weight="fill" className="ml-0.5" />
+                          </span>
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPlayEpisode(activeSeries, ep);
+                                setActiveSeries(null);
+                              }}
+                              className="text-left min-w-0 flex-1 cursor-pointer group"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-1.5 py-0.5 rounded-[5px] bg-[#172235] border border-white/10 text-[11px] font-semibold text-[#25DCC3] tabular-nums">
+                                  T{ep.season}:E{String(ep.episodeNum).padStart(2, '0')}
+                                </span>
+                                <span className="text-[14px] sm:text-[15px] font-semibold text-[#F4F7FB] group-hover:text-[#25DCC3] transition">
+                                  {cleanEpTitle}
+                                </span>
+                              </div>
+                            </button>
+                            {ep.duration && (
+                              <span className="text-xs font-mono tabular-nums text-[#8996A8] shrink-0 pt-0.5">
+                                {ep.duration}
+                              </span>
+                            )}
+                          </div>
+
+                          {ep.plot && (
+                            <div className="mt-1.5">
+                              <p
+                                className={`text-[13px] text-[#9aa7b8] leading-relaxed ${
+                                  isExpanded ? '' : 'line-clamp-3'
+                                }`}
+                              >
+                                {ep.plot}
+                              </p>
+                              {hasLongPlot && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedEpisodeIds((prev) => ({ ...prev, [ep.id]: !prev[ep.id] }));
+                                  }}
+                                  className="mt-1 text-[11px] font-semibold text-[#25DCC3] hover:underline cursor-pointer"
+                                >
+                                  {isExpanded ? 'Recolher resumo' : 'Ver resumo completo'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    {ep.duration && (
-                      <span className="text-xs font-mono tabular-nums text-[#8996A8] shrink-0">{ep.duration}</span>
-                    )}
-                  </button>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

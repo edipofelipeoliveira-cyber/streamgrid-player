@@ -97,32 +97,53 @@ const SECTION_META: Record<HomeSectionId, { label: string; toggleKey: keyof Home
   kidsCard: { label: 'Infantil & Controle Parental', toggleKey: 'showKidsCard' },
 };
 
-function scoreMovieHero(g: GroupedVod): number {
+function getCurrentDayKey(): number {
+  const now = new Date();
+  return now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+}
+
+/**
+ * Deterministic daily hash (0..1) keyed by calendar day + item id so Home highlights
+ * automatically rotate every 24 hours natively without changing mid-session.
+ */
+function dailyJitter(itemKey: string, dayKey: number): number {
+  let h = dayKey ^ 0x9e3779b9;
+  for (let i = 0; i < itemKey.length; i++) {
+    h = Math.imul(h ^ itemKey.charCodeAt(i), 0x85ebca6b);
+    h = (h ^ (h >>> 13)) >>> 0;
+  }
+  return (h % 1000) / 1000;
+}
+
+function scoreMovieHero(g: GroupedVod, dayKey: number): number {
   let score = 0;
-  if (g.backdrop) score += 50;
-  else if (g.poster) score += 35;
+  if (g.backdrop) score += 48;
+  else if (g.poster) score += 34;
   const yr = parseInt(g.year || '0', 10);
-  if (yr >= 2026) score += 26;
-  else if (yr === 2025) score += 18;
-  else if (yr === 2024) score += 12;
+  if (yr >= 2026) score += 24;
+  else if (yr === 2025) score += 17;
+  else if (yr === 2024) score += 11;
   const rating = parseFloat(g.rating || '0');
-  if (!Number.isNaN(rating) && rating > 0) score += Math.min(30, rating * 3);
-  if (g.variants.length > 1) score += 12;
+  if (!Number.isNaN(rating) && rating > 0) score += Math.min(28, rating * 2.8);
+  if (g.variants.length > 1) score += 10;
   if (g.plot) score += 10;
+  // Daily 24h native rotation factor among top qualified items
+  score += dailyJitter(g.groupKey, dayKey) * 22;
   return score;
 }
 
-function scoreSeriesHero(s: SeriesItem): number {
+function scoreSeriesHero(s: SeriesItem, dayKey: number): number {
   let score = 0;
-  if (s.backdrop) score += 50;
-  else if (s.poster) score += 35;
+  if (s.backdrop) score += 48;
+  else if (s.poster) score += 34;
   const yr = parseInt(s.year || '0', 10);
-  if (yr >= 2026) score += 26;
-  else if (yr === 2025) score += 18;
-  else if (yr === 2024) score += 12;
+  if (yr >= 2026) score += 24;
+  else if (yr === 2025) score += 17;
+  else if (yr === 2024) score += 11;
   const rating = parseFloat(s.rating || '0');
-  if (!Number.isNaN(rating) && rating > 0) score += Math.min(30, rating * 3);
+  if (!Number.isNaN(rating) && rating > 0) score += Math.min(28, rating * 2.8);
   if (s.plot) score += 10;
+  score += dailyJitter(`ser_${s.id}`, dayKey) * 22;
   return score;
 }
 
@@ -157,8 +178,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onPlayHistoryEntry,
   onToggleFavorite,
 }) => {
+  const [dayKey, setDayKey] = useState<number>(() => getCurrentDayKey());
   const [heroIdx, setHeroIdx] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+
+  // Automatically rotate Home highlights every 24 hours without user action
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const next = getCurrentDayKey();
+      setDayKey((curr) => (curr === next ? curr : next));
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, []);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('__for_you__');
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -243,7 +274,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         backdrop: g.backdrop,
         tags: Array.from(tagSet).slice(0, 2),
         movieGroup: g,
-        score: scoreMovieHero(g),
+        score: scoreMovieHero(g, dayKey),
       };
     });
 
@@ -262,7 +293,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       backdrop: s.backdrop,
       tags: ['SÉRIE'],
       seriesItem: s,
-      score: scoreSeriesHero(s),
+      score: scoreSeriesHero(s, dayKey),
     }));
 
     let pool: HeroItem[] = [];
@@ -295,7 +326,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       catCount.set(item.categoryId, c + 1);
     }
     return chosen.length > 0 ? chosen : pool.slice(0, 7);
-  }, [tabMovies, safeMovies, safeSeries, homePrefs.heroSource]);
+  }, [tabMovies, safeMovies, safeSeries, homePrefs.heroSource, dayKey]);
 
   useEffect(() => {
     setHeroIdx(0);
@@ -403,8 +434,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const featuredMovies = useMemo(() => {
     const pool = tabMovies.length > 0 ? tabMovies : safeMovies;
-    return [...pool].sort((a, b) => scoreMovieHero(b) - scoreMovieHero(a)).slice(0, 16);
-  }, [tabMovies, safeMovies]);
+    return [...pool].sort((a, b) => scoreMovieHero(b, dayKey) - scoreMovieHero(a, dayKey)).slice(0, 16);
+  }, [tabMovies, safeMovies, dayKey]);
 
   const top10Movies = useMemo(() => featuredMovies.slice(0, 10), [featuredMovies]);
 
