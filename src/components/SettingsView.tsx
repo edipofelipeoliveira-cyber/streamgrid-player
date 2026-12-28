@@ -553,9 +553,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     );
                   })}
                 </div>
+                <div className="pt-2 border-t border-white/10">
+                  <TvPillGroup
+                    label="Duração da animação"
+                    hint="Escolha a velocidade de transição entre as telas."
+                    value={userPrefs.pageTransitionDurationMs}
+                    options={[
+                      { value: 200, label: '0,2s (Rápida)' },
+                      { value: 350, label: '0,35s (Padrão)' },
+                      { value: 550, label: '0,55s (Cinema)' },
+                    ]}
+                    onChange={(pageTransitionDurationMs) => {
+                      onUpdateUserPrefs({ ...userPrefs, pageTransitionDurationMs });
+                      setPreviewTick((t) => t + 1);
+                    }}
+                  />
+                </div>
               </section>
-
-              {/* Preset Themes */}
               <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -574,7 +588,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="space-y-1.5">
                   {SKELETON_THEMES.map((theme) => {
                     const selected = theme.id === accent;
                     return (
@@ -582,33 +596,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         key={theme.id}
                         type="button"
                         onClick={() => onChangeAccent(theme.id)}
-                        className={`px-3 py-2.5 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`w-full px-3.5 py-2.5 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
                           selected
                             ? 'bg-elevated border-accent'
                             : 'bg-canvas border-white/10 hover:bg-elevated'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <p className="font-display text-xs font-semibold text-ink truncate">{theme.label}</p>
-                          <p className="text-[10px] text-muted truncate">{theme.tagline}</p>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2.5 min-w-0">
+                          <span className="font-display text-xs font-semibold text-ink truncate">{theme.label}</span>
+                          <span className="hidden sm:inline text-muted/40">•</span>
+                          <span className="text-[11px] text-muted truncate">{theme.tagline}</span>
                         </div>
-                        <span className="flex items-center gap-1 shrink-0">
+                        <span className="flex items-center gap-2 shrink-0">
                           <span className="flex items-center -space-x-1">
                             {theme.swatches.map((hex, i) => (
                               <span
                                 key={i}
-                                className="w-3 h-3 rounded-full border border-black/50"
+                                className="w-3.5 h-3.5 rounded-full border border-black/50"
                                 style={{ backgroundColor: hex }}
                               />
                             ))}
                           </span>
-                          {selected && <Check size={13} weight="bold" className="text-accent" />}
+                          {selected && <Check size={14} weight="bold" className="text-accent" />}
                         </span>
                       </button>
                     );
                   })}
 
-                  {/* Dynamic "Personalizado" theme card — appears automatically when user customizes any color */}
+                  {/* Dynamic "Personalizado" theme row — appears automatically when user customizes any color */}
                   {hasCustomPaletteOverrides(accent, customPalette) && (() => {
                     const customPreview = resolveActivePalette('custom', customPalette);
                     const selected = accent === 'custom';
@@ -621,27 +636,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onChangeAccent('custom')}
-                        className={`px-3 py-2.5 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`w-full px-3.5 py-2.5 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
                           selected
                             ? 'bg-elevated border-accent'
                             : 'bg-canvas border-white/10 hover:bg-elevated'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <p className="font-display text-xs font-semibold text-ink truncate">Personalizado</p>
-                          <p className="text-[10px] text-muted truncate">Suas cores escolhidas</p>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2.5 min-w-0">
+                          <span className="font-display text-xs font-semibold text-ink truncate">Personalizado</span>
+                          <span className="hidden sm:inline text-muted/40">•</span>
+                          <span className="text-[11px] text-muted truncate">Suas cores escolhidas</span>
                         </div>
-                        <span className="flex items-center gap-1 shrink-0">
+                        <span className="flex items-center gap-2 shrink-0">
                           <span className="flex items-center -space-x-1">
                             {swatches.map((hex, i) => (
                               <span
                                 key={i}
-                                className="w-3 h-3 rounded-full border border-black/50"
+                                className="w-3.5 h-3.5 rounded-full border border-black/50"
                                 style={{ backgroundColor: hex }}
                               />
                             ))}
                           </span>
-                          {selected && <Check size={13} weight="bold" className="text-accent" />}
+                          {selected && <Check size={14} weight="bold" className="text-accent" />}
                         </span>
                       </button>
                     );

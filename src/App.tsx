@@ -528,6 +528,13 @@ export default function App() {
     saveCustomPalette(customPalette, activeProfileId);
   }, [accent, customPalette, activeProfileId]);
 
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      '--page-trans-duration',
+      `${userPrefs.pageTransitionDurationMs || 350}ms`
+    );
+  }, [userPrefs.pageTransitionDurationMs]);
+
   // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
     const clearFocused = () => {

@@ -314,10 +314,12 @@ export interface LivePreferences {
 }
 
 export type PageTransitionStyle = 'slide' | 'zoom' | 'fade';
+export type PageTransitionDurationMs = 200 | 350 | 550;
 
 export interface UserPreferences {
   navLayout: 'side' | 'top';
   pageTransition: PageTransitionStyle;
+  pageTransitionDurationMs: PageTransitionDurationMs;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -327,6 +329,7 @@ export interface UserPreferences {
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   navLayout: 'side',
   pageTransition: 'slide',
+  pageTransitionDurationMs: 350,
   home: {
     carouselIntervalSec: 12,
     heroSource: 'all',

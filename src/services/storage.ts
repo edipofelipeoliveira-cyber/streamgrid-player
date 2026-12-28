@@ -355,9 +355,14 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
     ];
     const pageTransition =
       parsed.pageTransition === 'zoom' || parsed.pageTransition === 'fade' ? parsed.pageTransition : 'slide';
+    const pageTransitionDurationMs =
+      parsed.pageTransitionDurationMs === 200 || parsed.pageTransitionDurationMs === 550
+        ? parsed.pageTransitionDurationMs
+        : 350;
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
       pageTransition,
+      pageTransitionDurationMs,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),
