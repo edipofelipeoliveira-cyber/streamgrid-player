@@ -331,3 +331,73 @@ export async function fetchXtreamShortEpg(
     return [];
   }
 }
+
+export interface XtreamVodDetails {
+  tmdbId?: string;
+  poster?: string;
+  backdrop?: string;
+  plot?: string;
+  genre?: string;
+  year?: string;
+  duration?: string;
+  rating?: string;
+  cast?: string;
+  director?: string;
+}
+
+/**
+ * Fetches rich VOD metadata directly from the user's own Xtream Codes source (`get_vod_info`).
+ * 100% source-native: never alters playback URLs or relies on third-party scraping.
+ */
+export async function fetchXtreamVodInfo(
+  config: XtreamConfig,
+  vodStreamIdRaw: string
+): Promise<XtreamVodDetails | null> {
+  const cleanId = vodStreamIdRaw.split(':').pop() || vodStreamIdRaw;
+  interface VodInfoResp {
+    info?: {
+      tmdb_id?: string | number;
+      movie_image?: string;
+      cover_big?: string;
+      backdrop_path?: string[] | string;
+      plot?: string;
+      description?: string;
+      genre?: string;
+      releasedate?: string;
+      release_date?: string;
+      duration?: string;
+      rating?: string | number;
+      cast?: string;
+      actors?: string;
+      director?: string;
+    };
+  }
+
+  try {
+    const data = await xtreamFetchJson<VodInfoResp>(config, 'get_vod_info', { vod_id: cleanId });
+    const info = data?.info;
+    if (!info) return null;
+
+    const rawBackdrop = Array.isArray(info.backdrop_path)
+      ? info.backdrop_path[0]
+      : typeof info.backdrop_path === 'string'
+        ? info.backdrop_path
+        : undefined;
+
+    const relDate = info.releasedate || info.release_date || '';
+    return {
+      tmdbId: info.tmdb_id ? String(info.tmdb_id) : undefined,
+      poster: shouldProxyMediaUrl(info.cover_big || info.movie_image, config.proxyUrl),
+      backdrop: shouldProxyMediaUrl(rawBackdrop, config.proxyUrl),
+      plot: (info.plot || info.description || '').trim() || undefined,
+      genre: (info.genre || '').trim() || undefined,
+      year: relDate.slice(0, 4) || undefined,
+      duration: (info.duration || '').trim() || undefined,
+      rating: info.rating ? String(info.rating) : undefined,
+      cast: (info.cast || info.actors || '').trim() || undefined,
+      director: (info.director || '').trim() || undefined,
+    };
+  } catch {
+    return null;
+  }
+}

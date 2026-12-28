@@ -1,8 +1,12 @@
 import {
+  DEFAULT_HOME_SECTION_ORDER,
+  DEFAULT_METADATA_SETTINGS,
   DEFAULT_PARENTAL_CONFIG,
   DEFAULT_USER_PREFERENCES,
   SKELETON_THEMES,
   type AccentId,
+  type HomeSectionId,
+  type MetadataSettings,
   type ParentalConfig,
   type PlaylistCatalog,
   type PlaylistSource,
@@ -23,6 +27,7 @@ const KEYS = {
   profileName: 'vistuno_profile_name_v1',
   userPreferences: 'vistuno_user_prefs_v1',
   parentalConfig: 'vistuno_parental_config_v1',
+  metadataSettings: 'vistuno_metadata_settings_v1',
 };
 
 const DB_NAME = 'streamgrid_idb_v1';
@@ -196,8 +201,17 @@ export function loadUserPreferences(): UserPreferences {
     const raw = localStorage.getItem(KEYS.userPreferences);
     if (!raw) return DEFAULT_USER_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    const savedOrder = Array.isArray(parsed.home?.sectionOrder) ? parsed.home.sectionOrder : [];
+    const mergedOrder: HomeSectionId[] = [
+      ...savedOrder.filter((id): id is HomeSectionId => DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)),
+      ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
+    ];
     return {
-      home: { ...DEFAULT_USER_PREFERENCES.home, ...(parsed.home || {}) },
+      home: {
+        ...DEFAULT_USER_PREFERENCES.home,
+        ...(parsed.home || {}),
+        sectionOrder: mergedOrder,
+      },
       movies: { ...DEFAULT_USER_PREFERENCES.movies, ...(parsed.movies || {}) },
       series: { ...DEFAULT_USER_PREFERENCES.series, ...(parsed.series || {}) },
       live: { ...DEFAULT_USER_PREFERENCES.live, ...(parsed.live || {}) },
@@ -209,6 +223,21 @@ export function loadUserPreferences(): UserPreferences {
 
 export function saveUserPreferences(prefs: UserPreferences): void {
   localStorage.setItem(KEYS.userPreferences, JSON.stringify(prefs));
+}
+
+export function loadMetadataSettings(): MetadataSettings {
+  try {
+    const raw = localStorage.getItem(KEYS.metadataSettings);
+    if (!raw) return DEFAULT_METADATA_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<MetadataSettings>;
+    return { ...DEFAULT_METADATA_SETTINGS, ...parsed };
+  } catch {
+    return DEFAULT_METADATA_SETTINGS;
+  }
+}
+
+export function saveMetadataSettings(settings: MetadataSettings): void {
+  localStorage.setItem(KEYS.metadataSettings, JSON.stringify(settings));
 }
 
 export function loadParentalConfig(): ParentalConfig {

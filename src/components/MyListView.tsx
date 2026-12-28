@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { Clapperboard, Film, Heart, History, Play, Trash2, Tv } from 'lucide-react';
+import {
+  ClockCounterClockwise,
+  FilmSlate,
+  Heart,
+  MonitorPlay,
+  Play,
+  Television,
+  Trash,
+} from '@phosphor-icons/react';
 import type { LiveChannel, SeriesItem, VodItem, WatchHistoryEntry } from '../types/media';
 
 interface MyListViewProps {
@@ -10,6 +18,7 @@ interface MyListViewProps {
   history: WatchHistoryEntry[];
   onPlayChannel: (ch: LiveChannel) => void;
   onPlayMovie: (m: VodItem) => void;
+  onOpenSeries: () => void;
   onPlayHistoryEntry: (entry: WatchHistoryEntry) => void;
   onToggleFavorite: (id: string) => void;
   onClearHistory: () => void;
@@ -23,6 +32,7 @@ export const MyListView: React.FC<MyListViewProps> = ({
   history,
   onPlayChannel,
   onPlayMovie,
+  onOpenSeries,
   onPlayHistoryEntry,
   onToggleFavorite,
   onClearHistory,
@@ -32,30 +42,34 @@ export const MyListView: React.FC<MyListViewProps> = ({
   const favChannels = channels.filter((c) => favorites.has(c.id));
   const favMovies = movies.filter((m) => favorites.has(m.id));
   const favSeries = series.filter((s) => favorites.has(s.id));
+  const totalFavs = favChannels.length + favMovies.length + favSeries.length;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto glass-surface p-1 rounded-2xl">
+    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-[#080D16] px-5 sm:px-10 lg:px-14 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-white/10 pb-3">
+        <div className="flex items-center gap-6">
           <button
             type="button"
             onClick={() => setTab('history')}
-            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              tab === 'history' ? 'accent-bg text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`relative pb-2 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition ${
+              tab === 'history' ? 'text-[#F4F7FB]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
             }`}
           >
-            <History className="w-4 h-4 shrink-0" />
-            <span>Recentes ({history.length})</span>
+            <ClockCounterClockwise size={16} weight="regular" />
+            <span className="tabular-nums">Recentes ({history.length})</span>
+            {tab === 'history' && <span className="absolute left-0 right-0 -bottom-3 h-[2px] bg-[#25DCC3]" />}
           </button>
+
           <button
             type="button"
             onClick={() => setTab('favorites')}
-            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              tab === 'favorites' ? 'accent-bg text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`relative pb-2 text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition ${
+              tab === 'favorites' ? 'text-[#F4F7FB]' : 'text-[#8996A8] hover:text-[#F4F7FB]'
             }`}
           >
-            <Heart className="w-4 h-4 shrink-0" />
-            <span>Favoritos ({favChannels.length + favMovies.length + favSeries.length})</span>
+            <Heart size={16} weight="regular" />
+            <span className="tabular-nums">Favoritos ({totalFavs})</span>
+            {tab === 'favorites' && <span className="absolute left-0 right-0 -bottom-3 h-[2px] bg-[#25DCC3]" />}
           </button>
         </div>
 
@@ -63,9 +77,9 @@ export const MyListView: React.FC<MyListViewProps> = ({
           <button
             type="button"
             onClick={onClearHistory}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-xs font-medium text-slate-300 hover:text-rose-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-xs font-medium text-[#8996A8] hover:text-[#E5484D] transition cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash size={14} weight="regular" />
             Limpar histórico
           </button>
         )}
@@ -73,13 +87,13 @@ export const MyListView: React.FC<MyListViewProps> = ({
 
       {tab === 'history' ? (
         history.length === 0 ? (
-          <div className="py-20 text-center text-slate-500">
-            <History className="w-10 h-10 mx-auto mb-3 opacity-35" />
-            <p className="text-sm font-medium text-slate-300">Seu histórico está vazio</p>
+          <div className="py-20 text-center text-[#8996A8]">
+            <ClockCounterClockwise size={36} weight="regular" className="mx-auto mb-3 opacity-40" />
+            <p className="text-sm font-medium text-[#F4F7FB]">Seu histórico está vazio</p>
             <p className="text-xs mt-1">Tudo o que você assistir aparece aqui para retomar rapidamente.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {history.map((entry) => {
               const pct =
                 entry.durationSec && entry.progressSec
@@ -89,33 +103,34 @@ export const MyListView: React.FC<MyListViewProps> = ({
                 <button
                   key={`${entry.id}-${entry.watchedAt}`}
                   type="button"
+                  data-focusable="true"
                   onClick={() => onPlayHistoryEntry(entry)}
-                  className="group p-3.5 rounded-2xl bg-[#0e1422] border border-white/[0.07] hover:border-white/25 active:scale-[0.98] text-left transition cursor-pointer flex flex-col justify-between gap-3"
+                  className="p-3.5 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 text-left cursor-pointer flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#131b2c] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="w-12 h-12 rounded-[8px] bg-[#080D16] border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                       {entry.poster ? (
                         <img src={entry.poster} alt={entry.title} className="w-full h-full object-cover" />
                       ) : entry.mediaType === 'live' ? (
-                        <Tv className="w-5 h-5 accent-text" />
+                        <Television size={20} weight="regular" className="text-[#8996A8]" />
                       ) : entry.mediaType === 'movie' ? (
-                        <Film className="w-5 h-5 accent-text" />
+                        <FilmSlate size={20} weight="regular" className="text-[#8996A8]" />
                       ) : (
-                        <Clapperboard className="w-5 h-5 accent-text" />
+                        <MonitorPlay size={20} weight="regular" className="text-[#8996A8]" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                        {entry.mediaType === 'live' ? 'TV ao Vivo' : entry.mediaType === 'movie' ? 'Filme' : 'Série'}
+                      <span className="text-[11px] text-[#8996A8]">
+                        {entry.mediaType === 'live' ? 'TV ao vivo' : entry.mediaType === 'movie' ? 'Filme' : 'Série'}
                       </span>
-                      <p className="text-xs font-bold text-white truncate mt-0.5">{entry.title}</p>
-                      {entry.subtitle && <p className="text-[11px] text-slate-400 truncate">{entry.subtitle}</p>}
+                      <p className="text-[14px] font-semibold text-[#F4F7FB] truncate mt-0.5">{entry.title}</p>
+                      {entry.subtitle && <p className="text-[12px] text-[#8996A8] truncate">{entry.subtitle}</p>}
                     </div>
-                    <Play className="w-4 h-4 accent-text shrink-0 opacity-75 group-hover:opacity-100" />
+                    <Play size={15} weight="fill" className="text-[#25DCC3] shrink-0 mt-1" />
                   </div>
                   {pct > 0 && (
-                    <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
-                      <div className="h-full accent-bg rounded-full" style={{ width: `${pct}%` }} />
+                    <div className="w-full h-[3px] rounded-full bg-white/15 overflow-hidden">
+                      <div className="h-full bg-[#25DCC3]" style={{ width: `${pct}%` }} />
                     </div>
                   )}
                 </button>
@@ -123,42 +138,42 @@ export const MyListView: React.FC<MyListViewProps> = ({
             })}
           </div>
         )
-      ) : favChannels.length + favMovies.length + favSeries.length === 0 ? (
-        <div className="py-20 text-center text-slate-500">
-          <Heart className="w-10 h-10 mx-auto mb-3 opacity-35" />
-          <p className="text-sm font-medium text-slate-300">Nenhum favorito salvo ainda</p>
-          <p className="text-xs mt-1">Toque no coração em qualquer canal, filme ou série para fixar aqui.</p>
+      ) : totalFavs === 0 ? (
+        <div className="py-20 text-center text-[#8996A8]">
+          <Heart size={36} weight="regular" className="mx-auto mb-3 opacity-40" />
+          <p className="text-sm font-medium text-[#F4F7FB]">Nenhum favorito salvo ainda</p>
+          <p className="text-xs mt-1">Salve canais, filmes ou séries em Minha Lista para acessar aqui.</p>
         </div>
       ) : (
-        <div className="space-y-8 pb-4">
+        <div className="space-y-9 pb-8">
           {favChannels.length > 0 && (
             <section>
-              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                Canais Favoritos ({favChannels.length})
+              <h3 className="font-display text-[18px] font-semibold text-[#F4F7FB] mb-3.5">
+                Canais favoritos ({favChannels.length})
               </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {favChannels.map((ch) => (
                   <div
                     key={ch.id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#0e1422] border border-white/[0.07]"
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-[10px] bg-[#101827] border border-white/10"
                   >
                     <button
                       type="button"
                       onClick={() => onPlayChannel(ch)}
                       className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <Tv className="w-4 h-4 accent-text shrink-0" />
+                      <Television size={18} weight="regular" className="text-[#25DCC3] shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white truncate">{ch.name}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{ch.categoryName}</p>
+                        <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{ch.name}</p>
+                        <p className="text-[12px] text-[#8996A8] truncate">{ch.categoryName}</p>
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onToggleFavorite(ch.id)}
-                      className="p-2 rounded-xl hover:bg-white/5 cursor-pointer"
+                      className="p-2 rounded-[8px] hover:bg-white/5 cursor-pointer"
                     >
-                      <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
+                      <Heart size={16} weight="fill" className="text-[#E5484D]" />
                     </button>
                   </div>
                 ))}
@@ -168,27 +183,58 @@ export const MyListView: React.FC<MyListViewProps> = ({
 
           {favMovies.length > 0 && (
             <section>
-              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                Filmes Favoritos ({favMovies.length})
+              <h3 className="font-display text-[18px] font-semibold text-[#F4F7FB] mb-3.5">
+                Filmes favoritos ({favMovies.length})
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {favMovies.map((m) => (
                   <button
                     key={m.id}
                     type="button"
+                    data-focusable="true"
                     onClick={() => onPlayMovie(m)}
-                    className="poster-card rounded-2xl overflow-hidden bg-[#0e1422] border border-white/[0.07] text-left cursor-pointer"
+                    className="text-left rounded-[10px] cursor-pointer"
                   >
-                    <div className="aspect-[2/3] bg-[#131b2c]">
+                    <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                       {m.poster ? (
                         <img src={m.poster} alt={m.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-600">
-                          <Film className="w-7 h-7" />
+                        <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
+                          <FilmSlate size={26} weight="regular" />
                         </div>
                       )}
                     </div>
-                    <p className="p-2 text-xs font-semibold text-white truncate">{m.name}</p>
+                    <p className="pt-2 text-[14px] font-semibold text-[#F4F7FB] truncate">{m.name}</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {favSeries.length > 0 && (
+            <section>
+              <h3 className="font-display text-[18px] font-semibold text-[#F4F7FB] mb-3.5">
+                Séries favoritas ({favSeries.length})
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
+                {favSeries.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-focusable="true"
+                    onClick={onOpenSeries}
+                    className="text-left rounded-[10px] cursor-pointer"
+                  >
+                    <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                      {s.poster ? (
+                        <img src={s.poster} alt={s.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
+                          <MonitorPlay size={26} weight="regular" />
+                        </div>
+                      )}
+                    </div>
+                    <p className="pt-2 text-[14px] font-semibold text-[#F4F7FB] truncate">{s.name}</p>
                   </button>
                 ))}
               </div>

@@ -25,6 +25,7 @@ import {
   type GroupedLiveVariant,
   type LiveChannel,
   type M3uConfig,
+  type MetadataSettings,
   type MultiviewSlot,
   type NavSection,
   type ParentalConfig,
@@ -47,6 +48,7 @@ import {
   loadGroupDuplicates,
   loadHistory,
   loadKidsLocked,
+  loadMetadataSettings,
   loadParentalConfig,
   loadParentalPin,
   loadPlaylists,
@@ -59,6 +61,7 @@ import {
   saveGroupDuplicates,
   saveHistory,
   saveKidsLocked,
+  saveMetadataSettings,
   saveParentalConfig,
   saveParentalPin,
   savePlaylists,
@@ -130,6 +133,7 @@ export default function App() {
 
   const [profileName, setProfileNameState] = useState<string>(() => loadProfileName());
   const [userPrefs, setUserPrefsState] = useState<UserPreferences>(() => loadUserPreferences());
+  const [metadataSettings, setMetadataSettingsState] = useState<MetadataSettings>(() => loadMetadataSettings());
 
   const [nav, setNav] = useState<NavSection>(() => (loadKidsLocked() ? 'kids' : 'home'));
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
@@ -162,6 +166,14 @@ export default function App() {
   const updateUserPrefs = useCallback((next: UserPreferences) => {
     setUserPrefsState(next);
     saveUserPreferences(next);
+  }, []);
+
+  const updateMetadataSettings = useCallback((patch: Partial<MetadataSettings>) => {
+    setMetadataSettingsState((prev) => {
+      const next = { ...prev, ...patch };
+      saveMetadataSettings(next);
+      return next;
+    });
   }, []);
 
   const updateParentalConfig = useCallback((patch: Partial<ParentalConfig>) => {
@@ -656,6 +668,7 @@ export default function App() {
   };
 
   const handlePlayMovie = (movie: VodItem, variantLabel?: string) => {
+    const saved = history.find((h) => h.id === movie.id);
     recordHistory({
       id: movie.id,
       mediaType: 'movie',
@@ -664,6 +677,8 @@ export default function App() {
       subtitle: variantLabel || movie.categoryName,
       poster: movie.poster,
       streamUrl: movie.streamUrl,
+      progressSec: saved?.progressSec,
+      durationSec: saved?.durationSec,
     });
     setFullscreenTarget({
       id: movie.id,
@@ -673,10 +688,12 @@ export default function App() {
       subtitle: variantLabel ? `${movie.categoryName} · ${variantLabel}` : movie.categoryName,
       poster: movie.poster,
       streamUrl: movie.streamUrl,
+      initialTimeSec: saved?.progressSec || 0,
     });
   };
 
   const handlePlayEpisode = (seriesItem: SeriesItem, ep: SeriesEpisode) => {
+    const saved = history.find((h) => h.id === ep.id);
     const title = `${seriesItem.name} • T${ep.season}:E${String(ep.episodeNum).padStart(2, '0')}`;
     recordHistory({
       id: ep.id,
@@ -686,6 +703,8 @@ export default function App() {
       subtitle: ep.title,
       poster: ep.thumbnail || seriesItem.poster,
       streamUrl: ep.streamUrl,
+      progressSec: saved?.progressSec,
+      durationSec: saved?.durationSec,
     });
     setFullscreenTarget({
       id: ep.id,
@@ -695,6 +714,7 @@ export default function App() {
       subtitle: ep.title,
       poster: ep.thumbnail || seriesItem.poster,
       streamUrl: ep.streamUrl,
+      initialTimeSec: saved?.progressSec || 0,
     });
   };
 
@@ -1008,6 +1028,7 @@ export default function App() {
           </div>
         ) : nav === 'home' && catalog && filteredCatalog ? (
           <HomeView
+            activePlaylist={activePlaylist}
             vodCategories={filteredCatalog.vodCategories}
             channels={filteredCatalog.liveChannels}
             movies={filteredCatalog.vodItems}
@@ -1017,6 +1038,7 @@ export default function App() {
             favorites={favoritesSet}
             groupDuplicates={groupDuplicates}
             homePrefs={userPrefs.home}
+            metadataSettings={metadataSettings}
             parentalConfig={parentalConfig}
             parentalUnlocked={parentalUnlocked}
             onUpdateHomePrefs={(patch) =>
@@ -1035,6 +1057,7 @@ export default function App() {
                 poster: entry.poster,
                 streamUrl: entry.streamUrl,
                 fallbackUrl: entry.fallbackUrl,
+                initialTimeSec: entry.progressSec || 0,
               })
             }
             onToggleFavorite={toggleFavorite}
@@ -1155,6 +1178,7 @@ export default function App() {
             channels={filteredCatalog.liveChannels}
             movies={filteredCatalog.vodItems}
             series={filteredCatalog.seriesItems}
+            epgByChannel={catalog?.epgByChannel}
             groupDuplicates={groupDuplicates}
             onPlayChannel={handleOpenLiveFullscreen}
             onPlayMovie={(m) => handlePlayMovie(m)}
@@ -1169,6 +1193,7 @@ export default function App() {
             history={history}
             onPlayChannel={handleOpenLiveFullscreen}
             onPlayMovie={(m) => handlePlayMovie(m)}
+            onOpenSeries={() => navigateTo('series')}
             onPlayHistoryEntry={(entry) =>
               setFullscreenTarget({
                 id: entry.id,
@@ -1179,6 +1204,7 @@ export default function App() {
                 poster: entry.poster,
                 streamUrl: entry.streamUrl,
                 fallbackUrl: entry.fallbackUrl,
+                initialTimeSec: entry.progressSec || 0,
               })
             }
             onToggleFavorite={toggleFavorite}
@@ -1204,7 +1230,9 @@ export default function App() {
             vodCategories={catalog?.vodCategories || []}
             seriesCategories={catalog?.seriesCategories || []}
             userPrefs={userPrefs}
+            metadataSettings={metadataSettings}
             onUpdateUserPrefs={updateUserPrefs}
+            onUpdateMetadataSettings={updateMetadataSettings}
             onUpdateParentalConfig={updateParentalConfig}
             onSetupOrChangePin={handleSetupOrChangePin}
             onClearParentalPin={handleClearPinGuarded}

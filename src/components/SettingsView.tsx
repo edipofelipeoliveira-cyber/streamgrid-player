@@ -21,13 +21,16 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
+  DEFAULT_USER_PREFERENCES,
   SKELETON_THEMES,
   type AccentId,
   type CategoryItem,
+  type MetadataSettings,
   type ParentalConfig,
   type PlaylistSource,
   type UserPreferences,
 } from '../types/media';
+import { clearMetadataCache, getMetadataCacheCount } from '../services/metadataEnricher';
 
 interface SettingsViewProps {
   playlists: PlaylistSource[];
@@ -44,7 +47,9 @@ interface SettingsViewProps {
   vodCategories: CategoryItem[];
   seriesCategories: CategoryItem[];
   userPrefs: UserPreferences;
+  metadataSettings: MetadataSettings;
   onUpdateUserPrefs: (next: UserPreferences) => void;
+  onUpdateMetadataSettings: (patch: Partial<MetadataSettings>) => void;
   onUpdateParentalConfig: (patch: Partial<ParentalConfig>) => void;
   onSetupOrChangePin: () => void;
   onClearParentalPin: () => void;
@@ -77,7 +82,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   vodCategories,
   seriesCategories,
   userPrefs,
+  metadataSettings,
   onUpdateUserPrefs,
+  onUpdateMetadataSettings,
   onUpdateParentalConfig,
   onSetupOrChangePin,
   onClearParentalPin,
@@ -96,6 +103,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [catScope, setCatScope] = useState<'live' | 'vod' | 'series'>('live');
   const [catFilter, setCatFilter] = useState('');
   const [keywordInput, setKeywordInput] = useState('');
+  const [cacheCount, setCacheCount] = useState(() => getMetadataCacheCount());
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const scopedCategories = useMemo(() => {
     const raw =
@@ -479,32 +488,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* TAB 2: PER-VIEW PREFERENCES (HOME, MOVIES, SERIES, LIVE TV) */}
         {tab === 'views' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Home Preferences */}
+            {/* Home Preferences (Full-Bleed Fixed + Carousel Interval & Hero Source live here!) */}
             <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4">
               <h2 className="font-display text-sm font-semibold text-[#F4F7FB] flex items-center gap-2">
                 <House size={17} weight="fill" className="text-[#25DCC3]" />
-                Página Inicial (Google TV)
+                Página Inicial (Destaque Full-Bleed)
               </h2>
 
               <div className="space-y-3 text-xs">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Estilo do destaque</span>
-                  <select
-                    value={userPrefs.home.heroStyle}
-                    onChange={(e) =>
-                      onUpdateUserPrefs({
-                        ...userPrefs,
-                        home: { ...userPrefs.home, heroStyle: e.target.value as UserPreferences['home']['heroStyle'] },
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
-                  >
-                    <option value="google_tv">Google TV (Inteligente)</option>
-                    <option value="carousel">Full-Bleed</option>
-                    <option value="compact">Compacto</option>
-                  </select>
-                </div>
-
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[#8996A8]">Rotação do carrossel</span>
                   <select
@@ -523,12 +514,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <option value={0}>Manual (Pausado)</option>
                     <option value={5}>5 segundos</option>
                     <option value={7}>7 segundos</option>
-                    <option value={12}>12 segundos</option>
+                    <option value={12}>12 segundos (Padrão)</option>
+                    <option value={18}>18 segundos</option>
                   </select>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Fonte do destaque</span>
+                  <span className="text-[#8996A8]">Conteúdo no destaque do topo</span>
                   <select
                     value={userPrefs.home.heroSource}
                     onChange={(e) =>
@@ -546,32 +538,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </select>
                 </div>
 
-                <div className="pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {[
-                    { k: 'showContinueWatching' as const, label: 'Continuar assistindo' },
-                    { k: 'showQuickSpaces' as const, label: 'Seus espaços' },
-                    { k: 'showFeaturedRow' as const, label: 'Destaques VISTUNO' },
-                    { k: 'showLiveRail' as const, label: 'TV ao vivo agora' },
-                    { k: 'showTop10' as const, label: 'Top 10' },
-                    { k: 'showRecentlyAdded' as const, label: 'Recém adicionados' },
-                    { k: 'showSeriesRail' as const, label: 'Séries' },
-                    { k: 'showCollections' as const, label: 'Categorias' },
-                  ].map((item) => (
-                    <label key={item.k} className="flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={userPrefs.home[item.k]}
-                        onChange={(e) =>
-                          onUpdateUserPrefs({
-                            ...userPrefs,
-                            home: { ...userPrefs.home, [item.k]: e.target.checked },
-                          })
-                        }
-                        className="w-3.5 h-3.5 accent-[#25DCC3]"
-                      />
-                      <span>{item.label}</span>
-                    </label>
-                  ))}
+                <p className="text-[11px] text-[#8996A8] pt-2 border-t border-white/10 leading-relaxed">
+                  Para escolher quais seções aparecem e mudar a ordem dos trilhos na Home, use o botão <strong className="text-[#F4F7FB]">Seções</strong> no topo da página inicial.
+                </p>
+              </div>
+            </section>
+
+            {/* Legal Metadata Enrichment (Source-First + Optional Personal Validation Adapter) */}
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-sm font-semibold text-[#F4F7FB]">
+                    Enriquecimento de Metadados (Camadas & Conformidade)
+                  </h2>
+                  <p className="text-[12px] text-[#8996A8] mt-0.5">
+                    O VISTUNO atua exclusivamente como reprodutor: metadados apenas melhoram sinopse/capa de itens já existentes na sua lista e nunca criam nem alteram URLs de reprodução.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearMetadataCache();
+                    setCacheCount(0);
+                  }}
+                  className="px-3 py-1.5 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] cursor-pointer tabular-nums"
+                >
+                  Limpar cache ({cacheCount})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <label className="flex items-start justify-between gap-3 p-3.5 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
+                  <div>
+                    <p className="font-semibold text-[#F4F7FB]">
+                      Camada 1 — Detalhes da própria fonte (Xtream get_vod_info)
+                    </p>
+                    <p className="text-[11px] text-[#8996A8] mt-1 leading-relaxed">
+                      Consulta sinopse, backdrop horizontal, duração e elenco diretamente no servidor da sua própria lista sob demanda, com cache local.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={metadataSettings.enableSourceDetails}
+                    onChange={(e) => onUpdateMetadataSettings({ enableSourceDetails: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                  />
+                </label>
+
+                <div className="p-3.5 rounded-[8px] bg-[#172235] border border-white/10 space-y-2.5">
+                  <label className="flex items-start justify-between gap-3 cursor-pointer">
+                    <div>
+                      <p className="font-semibold text-[#F4F7FB]">
+                        Camada 2 (Opcional) — Validação via TMDB (chave pessoal)
+                      </p>
+                      <p className="text-[11px] text-[#8996A8] mt-0.5 leading-relaxed">
+                        Desativado por padrão. Apenas para validação pessoal usando sua própria API Key/Bearer Token TMDB (uso comercial exige licença TMDB). Só associa correspondências com confiança ≥ 78%.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={metadataSettings.enableExternalProvider}
+                      onChange={(e) => onUpdateMetadataSettings({ enableExternalProvider: e.target.checked })}
+                      className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                    />
+                  </label>
+
+                  {metadataSettings.enableExternalProvider && (
+                    <input
+                      type="password"
+                      value={metadataSettings.tmdbApiKey}
+                      onChange={(e) => onUpdateMetadataSettings({ tmdbApiKey: e.target.value })}
+                      placeholder="Cole sua TMDB API Key (v3) ou Read Access Token (v4)"
+                      className="w-full px-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
+                    />
+                  )}
                 </div>
               </div>
             </section>
@@ -1012,6 +1052,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   );
                 })}
               </div>
+            </section>
+            <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[#F4F7FB]">Restaurar preferências padrão</h2>
+                <p className="text-xs text-[#8996A8] mt-0.5">
+                  Restaura ordem das seções, densidade das grades e opções de exibição (sem apagar playlists ou favoritos).
+                </p>
+              </div>
+              {confirmReset ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateUserPrefs(DEFAULT_USER_PREFERENCES);
+                      setConfirmReset(false);
+                    }}
+                    className="px-3.5 py-2 rounded-[8px] bg-[#E5484D] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Confirmar restauração
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="px-3 py-2 rounded-[8px] bg-[#172235] border border-white/10 text-xs text-[#F4F7FB] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="px-4 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-semibold text-[#F4F7FB] cursor-pointer"
+                >
+                  Restaurar padrões
+                </button>
+              )}
             </section>
           </div>
         )}

@@ -1,8 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
-import { AlertCircle, Check, Copy, ExternalLink, Loader2, RefreshCw, Volume2, VolumeX } from 'lucide-react';
+import {
+  ArrowClockwise,
+  ArrowSquareOut,
+  Check,
+  CircleNotch,
+  Copy,
+  SpeakerHigh,
+  SpeakerSlash,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { unwrapProxiedUrl } from '../config/proxy';
+
+export interface MediaTrackOption {
+  id: number;
+  label: string;
+}
+
+export type AspectMode = 'contain' | 'cover' | 'fill';
 
 interface VideoSurfaceProps {
   src: string;
@@ -12,9 +28,16 @@ interface VideoSurfaceProps {
   autoPlay?: boolean;
   controls?: boolean;
   isLive?: boolean;
+  initialTimeSec?: number;
+  aspectMode?: AspectMode;
+  playbackRate?: number;
+  selectedAudioTrack?: number;
+  selectedSubtitleTrack?: number;
   className?: string;
   compactError?: boolean;
+  onTracksChanged?: (audio: MediaTrackOption[], subtitles: MediaTrackOption[]) => void;
   onPlaying?: () => void;
+  onEnded?: () => void;
   onFatalError?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   videoRefExternal?: React.RefObject<HTMLVideoElement | null>;
@@ -26,6 +49,8 @@ interface ErrorDiagnostic {
   directUrl?: string;
 }
 
+const BACKOFF_MS = [1500, 3000, 6000];
+
 export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   src,
   fallbackSrc,
@@ -34,19 +59,29 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   autoPlay = true,
   controls = false,
   isLive = false,
+  initialTimeSec = 0,
+  aspectMode = 'contain',
+  playbackRate = 1,
+  selectedAudioTrack,
+  selectedSubtitleTrack,
   className = '',
   compactError = false,
+  onTracksChanged,
   onPlaying,
+  onEnded,
   onFatalError,
   onTimeUpdate,
   videoRefExternal,
 }) => {
   const internalRef = useRef<HTMLVideoElement | null>(null);
   const videoRef = videoRefExternal || internalRef;
+  const hlsRef = useRef<Hls | null>(null);
+  const appliedInitialSeekRef = useRef(false);
 
   const [activeUrl, setActiveUrl] = useState(src);
   const [usedFallback, setUsedFallback] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [errorDiag, setErrorDiag] = useState<ErrorDiagnostic | null>(null);
   const [copied, setCopied] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
@@ -56,7 +91,9 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     setActiveUrl(src);
     setUsedFallback(false);
     setErrorDiag(null);
+    setReconnectAttempt(0);
     setLoading(true);
+    appliedInitialSeekRef.current = false;
   }, [src]);
 
   useEffect(() => {
@@ -67,15 +104,36 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   }, [muted, videoRef]);
 
   useEffect(() => {
+    if (videoRef.current && !isLive) {
+      videoRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, isLive, videoRef]);
+
+  useEffect(() => {
+    if (hlsRef.current && typeof selectedAudioTrack === 'number' && selectedAudioTrack >= 0) {
+      hlsRef.current.audioTrack = selectedAudioTrack;
+    }
+  }, [selectedAudioTrack]);
+
+  useEffect(() => {
+    if (hlsRef.current && typeof selectedSubtitleTrack === 'number') {
+      hlsRef.current.subtitleTrack = selectedSubtitleTrack;
+    }
+  }, [selectedSubtitleTrack]);
+
+  useEffect(() => {
     const video = videoRef.current;
     if (!video || !activeUrl) return;
 
     let hls: Hls | null = null;
     let tsPlayer: mpegts.Player | null = null;
+    let reconnectTimer: number | null = null;
     let cancelled = false;
+    let attempts = 0;
 
     setLoading(true);
     setErrorDiag(null);
+    setReconnectAttempt(0);
 
     const directFallbackUrl = unwrapProxiedUrl(activeUrl);
 
@@ -87,7 +145,6 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         return;
       }
 
-      // Inspect proxy response when available to explain exact reason (e.g. Cloudflare Error 1003 raw IP redirect)
       let diag: ErrorDiagnostic = {
         title: fallbackTitle,
         detail: fallbackDetail,
@@ -103,29 +160,30 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
             diag = {
               title: 'Servidor redirecionou para IP HTTP direto (bloqueio Cloudflare 530)',
               detail:
-                'A API carregou o catálogo, mas o vídeo aponta para um IP numérico HTTP sem domínio — o Cloudflare Workers bloqueia IPs diretos (Error 1003). Use o modo local (npm run dev), app Android/TV ou copie o link abaixo para abrir no VLC.',
+                'A API carregou o catálogo, mas o vídeo aponta para um IP numérico HTTP sem domínio — o Cloudflare Workers bloqueia IPs diretos (Error 1003). Use o modo local, o app Android/TV ou copie o link abaixo para o VLC.',
               directUrl: resolvedDirect,
             };
           } else if (probe.status === 403 || probe.status === 401) {
             diag = {
               title: `Acesso recusado pelo servidor de mídia (HTTP ${probe.status})`,
-              detail: 'O provedor pode ter limite de conexões simultâneas atingido ou bloqueio de IP de datacenter.',
+              detail: 'O provedor pode ter limite de conexões simultâneas atingido ou bloqueio de IP.',
               directUrl: resolvedDirect,
             };
           } else if (probe.status === 404) {
             diag = {
               title: 'Stream não encontrado (HTTP 404)',
-              detail: 'Este canal ou vídeo pode estar fora do ar temporariamente. Tente outro sinal/versão.',
+              detail: 'Este canal ou vídeo pode estar fora do ar temporariamente. Tente outro sinal ou versão.',
               directUrl: resolvedDirect,
             };
           }
         } catch {
-          // Keep default diagnostic
+          // keep default
         }
       }
 
       if (!cancelled) {
         setLoading(false);
+        setReconnectAttempt(0);
         setErrorDiag(diag);
         onFatalError?.();
       }
@@ -139,6 +197,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     const startPlayback = () => {
       if (!autoPlay || cancelled) return;
       video.muted = localMuted;
+      if (!isLive) video.playbackRate = playbackRate;
       const playPromise = video.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
@@ -151,6 +210,19 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       }
     };
 
+    const emitTracks = (h: Hls) => {
+      if (!onTracksChanged) return;
+      const audio: MediaTrackOption[] = (h.audioTracks || []).map((t, idx) => ({
+        id: idx,
+        label: t.name || t.lang || `Áudio ${idx + 1}`,
+      }));
+      const subs: MediaTrackOption[] = (h.subtitleTracks || []).map((t, idx) => ({
+        id: idx,
+        label: t.name || t.lang || `Legenda ${idx + 1}`,
+      }));
+      onTracksChanged(audio, subs);
+    };
+
     if (isHls && Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
@@ -158,22 +230,43 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         backBufferLength: isLive ? 30 : 90,
         maxBufferLength: 30,
       });
+      hlsRef.current = hls;
       hls.loadSource(activeUrl);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (cancelled) return;
         setLoading(false);
+        setReconnectAttempt(0);
+        if (hls) emitTracks(hls);
         startPlayback();
+      });
+
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+        if (hls) emitTracks(hls);
+      });
+
+      hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+        if (hls) emitTracks(hls);
       });
 
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-          void diagnoseAndShowError(
-            'Não foi possível carregar o fluxo HLS.',
-            'Falha de rede/CORS ou redirecionamento bloqueado pelo proxy. Tente outro sinal ou abrir no VLC.'
-          );
+          if (attempts < BACKOFF_MS.length) {
+            const delay = BACKOFF_MS[attempts];
+            attempts += 1;
+            setReconnectAttempt(attempts);
+            setLoading(true);
+            reconnectTimer = window.setTimeout(() => {
+              if (!cancelled && hls) hls.startLoad();
+            }, delay);
+          } else {
+            void diagnoseAndShowError(
+              'Não foi possível carregar o fluxo HLS.',
+              'Falha de rede/CORS ou redirecionamento bloqueado após 3 tentativas. Tente outro sinal ou abrir no VLC.'
+            );
+          }
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           hls?.recoverMediaError();
         } else {
@@ -185,16 +278,8 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       });
     } else if (isTs && mpegts.isSupported()) {
       tsPlayer = mpegts.createPlayer(
-        {
-          type: 'mpegts',
-          isLive: true,
-          url: activeUrl,
-        },
-        {
-          enableWorker: true,
-          lazyLoadMaxDuration: 3 * 60,
-          seekType: 'range',
-        }
+        { type: 'mpegts', isLive: true, url: activeUrl },
+        { enableWorker: true, lazyLoadMaxDuration: 3 * 60, seekType: 'range' }
       );
       tsPlayer.attachMediaElement(video);
       tsPlayer.load();
@@ -212,9 +297,22 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       startPlayback();
     }
 
+    const handleLoadedMetadata = () => {
+      if (cancelled || appliedInitialSeekRef.current || isLive) return;
+      if (initialTimeSec > 5 && Number.isFinite(video.duration) && initialTimeSec < video.duration * 0.95) {
+        try {
+          video.currentTime = initialTimeSec;
+        } catch {
+          // ignore if non-seekable
+        }
+      }
+      appliedInitialSeekRef.current = true;
+    };
+
     const handlePlaying = () => {
       if (cancelled) return;
       setLoading(false);
+      setReconnectAttempt(0);
       setErrorDiag(null);
       onPlaying?.();
     };
@@ -227,6 +325,10 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       if (!cancelled) setLoading(false);
     };
 
+    const handleEnded = () => {
+      if (!cancelled) onEnded?.();
+    };
+
     const handleError = () => {
       if (!hls && !tsPlayer) {
         const mediaCode = video.error?.code;
@@ -235,7 +337,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
             isMkv
               ? 'Arquivo .MKV / codec não suportado pelo navegador.'
               : 'Stream indisponível ou formato incompatível no navegador.',
-            'Navegadores web não decodificam alguns arquivos MKV/H.265/AC-3 ou origens com IP HTTP direto. Tente outra versão ou copie o link para o VLC.'
+            'Navegadores web não decodificam alguns arquivos MKV/H.265/AC-3 ou origens com IP HTTP direto. Tente outra versão ou abra no app Android/TV.'
           );
         } else {
           void diagnoseAndShowError(
@@ -252,20 +354,28 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       }
     };
 
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
     video.addEventListener('playing', handlePlaying);
     video.addEventListener('waiting', handleWaiting);
     video.addEventListener('canplay', handleCanPlay);
+    video.addEventListener('ended', handleEnded);
     video.addEventListener('error', handleError);
     video.addEventListener('timeupdate', handleTimeUpdate);
 
     return () => {
       cancelled = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
       video.removeEventListener('playing', handlePlaying);
       video.removeEventListener('waiting', handleWaiting);
       video.removeEventListener('canplay', handleCanPlay);
+      video.removeEventListener('ended', handleEnded);
       video.removeEventListener('error', handleError);
       video.removeEventListener('timeupdate', handleTimeUpdate);
-      if (hls) hls.destroy();
+      if (hls) {
+        hls.destroy();
+        hlsRef.current = null;
+      }
       if (tsPlayer) {
         try {
           tsPlayer.pause();
@@ -290,9 +400,12 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   };
+
+  const objectClass =
+    aspectMode === 'cover' ? 'object-cover' : aspectMode === 'fill' ? 'object-fill' : 'object-contain';
 
   return (
     <div className={`relative w-full h-full bg-black overflow-hidden select-none ${className}`}>
@@ -302,13 +415,17 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         muted={localMuted}
         playsInline
         controls={controls}
-        className="w-full h-full object-contain bg-black"
+        className={`w-full h-full ${objectClass} bg-black`}
       />
 
       {loading && !errorDiag && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/45 pointer-events-none">
-          <Loader2 className="w-8 h-8 animate-spin accent-text" />
-          {!compactError && <span className="mt-2 text-xs text-slate-300">Carregando stream...</span>}
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 pointer-events-none">
+          <CircleNotch size={30} weight="bold" className="animate-spin text-[#25DCC3]" />
+          {!compactError && (
+            <span className="mt-2 text-xs text-[#F4F7FB] tabular-nums">
+              {reconnectAttempt > 0 ? `Reconectando (${reconnectAttempt}/${BACKOFF_MS.length})...` : 'Carregando stream...'}
+            </span>
+          )}
         </div>
       )}
 
@@ -322,10 +439,10 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
               setLocalMuted(false);
             }
           }}
-          className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/75 hover:bg-black/90 text-xs text-slate-100 border border-white/15 backdrop-blur-sm transition cursor-pointer"
+          className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#101827]/90 hover:bg-[#172235] text-xs text-[#F4F7FB] border border-white/10 transition cursor-pointer"
           title="Ativar som"
         >
-          <VolumeX className="w-3.5 h-3.5 text-amber-400" />
+          <SpeakerSlash size={14} weight="fill" className="text-amber-400" />
           <span>Ativar som</span>
         </button>
       )}
@@ -340,25 +457,23 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
               setLocalMuted(true);
             }
           }}
-          className="absolute bottom-3 right-3 z-10 p-1.5 rounded-xl bg-black/60 hover:bg-black/85 text-slate-200 border border-white/10 opacity-0 hover:opacity-100 focus:opacity-100 transition cursor-pointer"
+          className="absolute bottom-3 right-3 z-10 p-2 rounded-[8px] bg-[#101827]/85 hover:bg-[#172235] text-[#F4F7FB] border border-white/10 opacity-0 hover:opacity-100 focus:opacity-100 transition cursor-pointer"
           title="Silenciar"
         >
-          <Volume2 className="w-4 h-4" />
+          <SpeakerHigh size={15} weight="regular" />
         </button>
       )}
 
       {errorDiag && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#080d18]/95 backdrop-blur-md p-4 text-center overflow-y-auto">
-          <AlertCircle className="w-8 h-8 text-rose-400 mb-2 shrink-0" />
-          <p className={`text-white font-semibold leading-snug ${compactError ? 'text-xs' : 'text-sm max-w-md'}`}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#080D16]/95 p-4 text-center overflow-y-auto">
+          <WarningCircle size={32} weight="regular" className="text-[#E5484D] mb-2 shrink-0" />
+          <p className={`text-[#F4F7FB] font-semibold leading-snug ${compactError ? 'text-xs' : 'text-sm max-w-md'}`}>
             {errorDiag.title}
           </p>
           {!compactError && (
-            <p className="text-[11px] sm:text-xs text-slate-300/90 mt-1.5 max-w-md leading-relaxed">
-              {errorDiag.detail}
-            </p>
+            <p className="text-xs text-[#8996A8] mt-1.5 max-w-md leading-relaxed">{errorDiag.detail}</p>
           )}
-          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={(e) => {
@@ -367,9 +482,9 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                 setLoading(true);
                 setRetryTick((t) => t + 1);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-semibold hover:brightness-110 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <ArrowClockwise size={14} weight="bold" />
               Tentar novamente
             </button>
 
@@ -378,21 +493,21 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium text-white transition cursor-pointer"
-                  title="Copiar link direto para abrir no VLC / MX Player"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition cursor-pointer"
+                  title="Copiar link direto para player externo"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Link copiado!' : 'Copiar p/ VLC'}
+                  {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
+                  {copied ? 'Link copiado' : 'Copiar p/ VLC'}
                 </button>
                 <a
                   href={errorDiag.directUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium text-white transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition"
                   title="Abrir URL do stream em nova aba"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ArrowSquareOut size={14} weight="regular" />
                   Abrir
                 </a>
               </>

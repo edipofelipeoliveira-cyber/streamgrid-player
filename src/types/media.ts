@@ -232,14 +232,41 @@ export interface PlaybackTarget {
   streamUrl: string;
   fallbackUrl?: string;
   channel?: LiveChannel;
+  initialTimeSec?: number;
 }
 
+export type HomeSectionId =
+  | 'continueWatching'
+  | 'quickSpaces'
+  | 'favoriteChannels'
+  | 'featuredRow'
+  | 'liveRail'
+  | 'top10'
+  | 'recentlyAdded'
+  | 'seriesRail'
+  | 'collections'
+  | 'kidsCard';
+
+export const DEFAULT_HOME_SECTION_ORDER: HomeSectionId[] = [
+  'continueWatching',
+  'quickSpaces',
+  'favoriteChannels',
+  'featuredRow',
+  'liveRail',
+  'top10',
+  'recentlyAdded',
+  'seriesRail',
+  'collections',
+  'kidsCard',
+];
+
 export interface HomePreferences {
-  heroStyle: 'google_tv' | 'carousel' | 'compact';
-  carouselIntervalSec: 0 | 5 | 7 | 12;
+  carouselIntervalSec: 0 | 5 | 7 | 12 | 18;
   heroSource: 'all' | 'movies' | 'series' | 'recent';
+  sectionOrder: HomeSectionId[];
   showQuickSpaces: boolean;
   showContinueWatching: boolean;
+  showFavoriteChannels: boolean;
   showFeaturedRow: boolean;
   showTop10: boolean;
   showRecentlyAdded: boolean;
@@ -281,11 +308,12 @@ export interface UserPreferences {
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   home: {
-    heroStyle: 'google_tv',
-    carouselIntervalSec: 7,
+    carouselIntervalSec: 12,
     heroSource: 'all',
+    sectionOrder: DEFAULT_HOME_SECTION_ORDER,
     showQuickSpaces: true,
     showContinueWatching: true,
+    showFavoriteChannels: true,
     showFeaturedRow: true,
     showTop10: true,
     showRecentlyAdded: true,
@@ -314,6 +342,41 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
     showEpgProgress: true,
     autoPlayLastChannel: true,
   },
+};
+
+export type MetadataProviderOrigin = 'source' | 'source_api' | 'tmdb_user_key';
+
+export interface EnrichedMetadataRecord {
+  itemKey: string;
+  provider: MetadataProviderOrigin;
+  externalId?: string;
+  confidence: number; // 0..1
+  fetchedAt: number;
+  language: string;
+  poster?: string;
+  backdrop?: string;
+  plot?: string;
+  genre?: string;
+  year?: string;
+  duration?: string;
+  rating?: string;
+  cast?: string;
+  director?: string;
+  attribution?: string;
+}
+
+export interface MetadataSettings {
+  enableSourceDetails: boolean; // Xtream get_vod_info (from user's own source)
+  enableExternalProvider: boolean; // Opt-in external provider (disabled by default)
+  tmdbApiKey: string; // Optional user-provided personal validation key
+  language: string; // e.g. 'pt-BR'
+}
+
+export const DEFAULT_METADATA_SETTINGS: MetadataSettings = {
+  enableSourceDetails: true,
+  enableExternalProvider: false,
+  tmdbApiKey: '',
+  language: 'pt-BR',
 };
 
 export interface ParentalConfig {
