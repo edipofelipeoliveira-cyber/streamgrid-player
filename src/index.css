@@ -267,6 +267,23 @@ h3,
   }
 }
 
+/* Avatar-only TV focus contract (prevents double border around avatar + label) */
+.tv-avatar-btn[data-focusable],
+.tv-avatar-btn[data-focusable][data-focused="true"],
+.tv-avatar-btn[data-focusable]:focus-visible,
+.tv-avatar-btn[data-focusable]:hover {
+  outline: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.tv-avatar-btn[data-focused="true"] .tv-avatar-frame {
+  transform: scale(1.06);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.68);
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
 /* Poster / media card surface (replaces glowing AI cards) */
 .poster-card {
   background-color: transparent;
