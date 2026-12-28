@@ -95,6 +95,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    cssTarget: 'chrome90',
     rollupOptions: {
       output: {
         manualChunks: {

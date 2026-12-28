@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Bookmark,
   Clapperboard,
   Columns2,
   Film,
   Loader2,
+  Menu,
   Palette,
   Plus,
   Search,
   Settings,
   Tv,
+  X,
 } from 'lucide-react';
 import {
   SKELETON_THEMES,
@@ -59,13 +62,13 @@ import { SettingsView } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
 
 const NAV_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'search', label: 'Buscar', shortLabel: 'Buscar', icon: Search },
   { id: 'live', label: 'TV ao Vivo', shortLabel: 'TV', icon: Tv },
   { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: Film },
   { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: Clapperboard },
   { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: Columns2 },
   { id: 'mylist', label: 'Minha Lista', shortLabel: 'Lista', icon: Bookmark },
-  { id: 'settings', label: 'Ajustes', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'search', label: 'Buscar', shortLabel: 'Buscar', icon: Search },
+  { id: 'settings', label: 'Listas & Ajustes', shortLabel: 'Ajustes', icon: Settings },
 ];
 
 const MOBILE_BOTTOM_NAV: NavSection[] = ['live', 'movies', 'series', 'multiview', 'mylist'];
@@ -78,7 +81,9 @@ export default function App() {
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
   const [nav, setNav] = useState<NavSection>('live');
+  const [navHistory, setNavHistory] = useState<NavSection[]>([]);
   const [railExpanded, setRailExpanded] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 
   const [accent, setAccent] = useState<AccentId>(() => loadAccent());
@@ -104,7 +109,55 @@ export default function App() {
     }, 3200);
   }, []);
 
-  // Apply active Skeleton v5 Theme dynamically via data-theme
+  const navigateTo = useCallback(
+    (next: NavSection) => {
+      setMobileDrawerOpen(false);
+      if (next === nav) return;
+      setNavHistory((prev) => [...prev.slice(-15), nav]);
+      setNav(next);
+      try {
+        window.history.pushState({ nav: next }, '');
+      } catch {
+        // ignore in restricted WebViews
+      }
+    },
+    [nav]
+  );
+
+  const handleGoBack = useCallback(() => {
+    if (fullscreenTarget) {
+      setFullscreenTarget(null);
+      return;
+    }
+    if (showAddModal) {
+      setShowAddModal(false);
+      return;
+    }
+    if (mobileDrawerOpen) {
+      setMobileDrawerOpen(false);
+      return;
+    }
+    if (navHistory.length > 0) {
+      const prev = navHistory[navHistory.length - 1];
+      setNavHistory((h) => h.slice(0, -1));
+      setNav(prev);
+      return;
+    }
+    if (nav !== 'live') {
+      setNav('live');
+    }
+  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, navHistory, nav]);
+
+  // Intercept Android system Back button / browser back via popstate
+  useEffect(() => {
+    const onPopState = () => {
+      handleGoBack();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [handleGoBack]);
+
+  // Apply active theme dynamically via data-theme
   useEffect(() => {
     const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'cerberus';
     document.documentElement.setAttribute('data-theme', validTheme);
@@ -115,7 +168,7 @@ export default function App() {
     setAccent((curr) => {
       const idx = SKELETON_THEMES.findIndex((t) => t.id === curr);
       const next = SKELETON_THEMES[(idx + 1) % SKELETON_THEMES.length];
-      showToast(`Tema Skeleton: ${next.label}`);
+      showToast(`Tema: ${next.label}`);
       return next.id;
     });
   }, [showToast]);
@@ -129,7 +182,9 @@ export default function App() {
 
       if (e.key === '/') {
         e.preventDefault();
-        setNav('search');
+        navigateTo('search');
+      } else if (e.key === 'Escape' && mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
       } else if ((e.key === 'r' || e.key === 'R') && previousChannel) {
         e.preventDefault();
         handleSelectChannel(previousChannel);
@@ -138,7 +193,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullscreenTarget, showAddModal, previousChannel]);
+  }, [fullscreenTarget, showAddModal, mobileDrawerOpen, previousChannel, navigateTo]);
 
   const favoritesSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const historyIdsSet = useMemo(() => new Set(history.map((h) => h.id)), [history]);
@@ -342,7 +397,7 @@ export default function App() {
     setCatalog(demoCat);
     setSelectedChannel(demoCat.liveChannels[0] || null);
     setNav('live');
-    showToast('Modo Demonstração carregado com streams públicos!');
+    showToast('Modo Demonstração carregado!');
   };
 
   const handleDeletePlaylist = async (id: string) => {
@@ -449,7 +504,7 @@ export default function App() {
       next[next.length - 1] = { ...next[next.length - 1], channel: ch };
       return next;
     });
-    setNav('multiview');
+    navigateTo('multiview');
     showToast(`"${ch.name}" adicionado ao Multi-Tela`);
   };
 
@@ -481,6 +536,9 @@ export default function App() {
     return {};
   };
 
+  const currentNavMeta = NAV_ITEMS.find((i) => i.id === nav) || NAV_ITEMS[0];
+  const canGoBack = nav !== 'live' || navHistory.length > 0;
+
   if (playlists.length === 0) {
     return (
       <PlaylistModal
@@ -493,19 +551,37 @@ export default function App() {
   }
 
   return (
-    <div className="h-[100dvh] w-screen overflow-hidden flex flex-col md:flex-row oled-ambient text-[#f2f4f8]">
-      {/* MOBILE TOP BAR (< md): Sleek Liquid-Glass Header */}
+    /* fixed inset-0 guarantees 100% viewport fit on Android WebView (no 100dvh bug!) */
+    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row oled-ambient text-slate-100">
+      {/* MOBILE TOP BAR (< md): Menu Drawer + Back Button + Title + Quick Actions */}
       <header className="md:hidden shrink-0 pt-safe glass-bar border-b z-30">
-        <div className="h-13 px-3.5 flex items-center justify-between gap-2">
+        <div className="h-14 px-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl accent-bg flex items-center justify-center shrink-0 shadow-[0_0_20px_var(--accent-glow)]">
-              <Tv className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold leading-none text-white tracking-tight">
-                Stream<span className="accent-text">Grid</span>
+            {canGoBack ? (
+              <button
+                type="button"
+                onClick={handleGoBack}
+                aria-label="Voltar"
+                className="w-10 h-10 rounded-xl bg-white/10 active:scale-95 text-white flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Abrir menu lateral"
+              className="w-10 h-10 rounded-xl accent-bg accent-shadow active:scale-95 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="min-w-0 pl-0.5">
+              <p className="font-display text-sm font-extrabold leading-tight text-white truncate">
+                {nav === 'live' ? 'StreamGrid' : currentNavMeta.label}
               </p>
-              <p className="text-[10px] text-slate-400 truncate max-w-[140px] mt-0.5">
+              <p className="text-[11px] text-slate-400 truncate max-w-[140px]">
                 {activePlaylist?.name}
               </p>
             </div>
@@ -515,18 +591,17 @@ export default function App() {
             <button
               type="button"
               onClick={cycleTheme}
-              aria-label="Trocar Tema Skeleton"
-              title="Trocar Tema Skeleton"
-              className="w-9 h-9 rounded-xl preset-tonal-primary flex items-center justify-center transition active:scale-95 cursor-pointer"
+              aria-label="Trocar Tema"
+              className="w-9 h-9 rounded-xl accent-soft-bg accent-text flex items-center justify-center active:scale-95 transition cursor-pointer"
             >
               <Palette className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => setNav('search')}
+              onClick={() => navigateTo('search')}
               aria-label="Buscar"
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                nav === 'search' ? 'preset-filled-primary-500' : 'bg-white/[0.06] text-surface-200'
+              className={`w-9 h-9 rounded-xl flex items-center justify-center active:scale-95 transition cursor-pointer ${
+                nav === 'search' ? 'accent-bg' : 'bg-white/10 text-slate-100'
               }`}
             >
               <Search className="w-4 h-4" />
@@ -535,23 +610,132 @@ export default function App() {
               type="button"
               onClick={() => setShowAddModal(true)}
               aria-label="Nova Lista"
-              className="w-9 h-9 rounded-xl bg-white/[0.06] text-surface-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center active:scale-95 transition cursor-pointer"
             >
               <Plus className="w-4 h-4 accent-text" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setNav('settings')}
-              aria-label="Ajustes"
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                nav === 'settings' ? 'preset-filled-primary-500' : 'bg-white/[0.06] text-surface-200'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
+
+      {/* MOBILE SLIDE-OUT LEFT NAVIGATION DRAWER (Coluna Lateral no Celular!) */}
+      {mobileDrawerOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/75 flex"
+          onClick={() => setMobileDrawerOpen(false)}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-72 max-w-[82vw] h-full surface-panel border-r flex flex-col justify-between pt-safe pb-safe shadow-2xl"
+          >
+            <div className="flex flex-col min-h-0 flex-1">
+              {/* Drawer Header */}
+              <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl accent-bg accent-shadow flex items-center justify-center">
+                    <Tv className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-display text-base font-extrabold text-white leading-none">
+                      Stream<span className="accent-text">Grid</span>
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">v1.0 · Menu Principal</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  aria-label="Fechar menu"
+                  className="w-9 h-9 rounded-xl bg-white/10 text-slate-200 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer Navigation Items */}
+              <div className="flex-1 overflow-y-auto p-3 space-y-1">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = nav === item.id;
+                  const count =
+                    item.id === 'live'
+                      ? catalog?.liveChannels.length
+                      : item.id === 'movies'
+                        ? catalog?.vodItems.length
+                        : item.id === 'series'
+                          ? catalog?.seriesItems.length
+                          : undefined;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateTo(item.id)}
+                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                        active
+                          ? 'accent-bg accent-shadow'
+                          : 'text-slate-200 hover:bg-white/10 active:bg-white/15'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="w-5 h-5 shrink-0" />
+                        <span>{item.label}</span>
+                      </span>
+                      {count !== undefined && count > 0 && (
+                        <span
+                          className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full ${
+                            active ? 'bg-black/25 text-white' : 'bg-white/10 text-slate-400'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {/* Quick Theme Swatches in Drawer */}
+                <div className="pt-4 mt-3 border-t border-white/10 px-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    Tema de Cores
+                  </p>
+                  <div className="flex items-center justify-between gap-1.5">
+                    {SKELETON_THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setAccent(t.id);
+                          showToast(`Tema: ${t.label}`);
+                        }}
+                        title={t.label}
+                        className={`w-7 h-7 rounded-full border-2 transition cursor-pointer ${
+                          accent === t.id ? 'border-white scale-110' : 'border-transparent opacity-75'
+                        }`}
+                        style={{ backgroundColor: t.swatches[0] }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Drawer Footer: Add Playlist */}
+            <div className="p-3 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  setShowAddModal(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl accent-bg accent-shadow text-sm font-bold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Adicionar Nova Lista</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* DESKTOP / TV LEFT NAVIGATION RAIL (>= md) */}
       <nav
@@ -562,22 +746,20 @@ export default function App() {
         }`}
       >
         <div className="space-y-6">
-          {/* Brand */}
           <div className="flex items-center gap-3 px-2">
-            <div className="w-9 h-9 rounded-xl accent-bg flex items-center justify-center shrink-0 shadow-[0_0_24px_var(--accent-glow)]">
-              <Tv className="w-4 h-4 text-white" />
+            <div className="w-9 h-9 rounded-xl accent-bg accent-shadow flex items-center justify-center shrink-0">
+              <Tv className="w-4 h-4" />
             </div>
             {railExpanded && (
               <div className="min-w-0">
                 <span className="font-display text-base font-extrabold tracking-tight text-white whitespace-nowrap block">
                   Stream<span className="accent-text">Grid</span>
                 </span>
-                <span className="text-[10px] text-slate-500 block leading-none">v1.0</span>
+                <span className="text-[10px] text-slate-400 block leading-none">v1.0</span>
               </div>
             )}
           </div>
 
-          {/* Primary Nav Items */}
           <div className="space-y-1.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -586,12 +768,12 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setNav(item.id)}
+                  onClick={() => navigateTo(item.id)}
                   title={item.label}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? 'accent-bg text-white shadow-[0_6px_20px_-4px_var(--accent-glow)]'
-                      : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                      ? 'accent-bg accent-shadow'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px] shrink-0" />
@@ -602,13 +784,12 @@ export default function App() {
           </div>
         </div>
 
-        {/* Quick Theme Switcher & Add Playlist Trigger */}
         <div className="space-y-1.5">
           <button
             type="button"
             onClick={cycleTheme}
-            title="Trocar Tema Skeleton v5"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl preset-tonal-primary text-xs font-semibold transition cursor-pointer"
+            title="Trocar Tema"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl accent-soft-bg accent-text text-xs font-semibold transition cursor-pointer"
           >
             <Palette className="w-[18px] h-[18px] shrink-0" />
             {railExpanded && (
@@ -622,7 +803,7 @@ export default function App() {
             type="button"
             onClick={() => setShowAddModal(true)}
             title="Adicionar Playlist"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-surface-100 transition cursor-pointer"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition cursor-pointer"
           >
             <Plus className="w-[18px] h-[18px] accent-text shrink-0" />
             {railExpanded && <span className="truncate">Nova Lista</span>}
@@ -717,7 +898,7 @@ export default function App() {
             groupDuplicates={groupDuplicates}
             onPlayChannel={handleOpenLiveFullscreen}
             onPlayMovie={(m) => handlePlayMovie(m)}
-            onOpenSeries={() => setNav('series')}
+            onOpenSeries={() => navigateTo('series')}
           />
         ) : nav === 'mylist' && catalog ? (
           <MyListView
@@ -764,18 +945,19 @@ export default function App() {
             onSelectPlaylist={(id) => {
               setActivePlaylistId(id);
               saveActivePlaylistId(id);
-              setNav('live');
+              navigateTo('live');
             }}
             onRefreshPlaylist={syncPlaylistSource}
             onDeletePlaylist={handleDeletePlaylist}
             onOpenAddModal={() => setShowAddModal(true)}
+            onBack={handleGoBack}
           />
         )}
       </main>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (< md): Apple TV / Streamyfin Floating Glass Pattern */}
+      {/* MOBILE BOTTOM NAVIGATION BAR (< md): Always visible inside fixed inset-0! */}
       <nav className="md:hidden shrink-0 glass-bar border-t pb-safe z-30">
-        <div className="grid grid-cols-5 px-2 pt-1.5">
+        <div className="grid grid-cols-5 px-1.5 pt-1.5 pb-1">
           {MOBILE_BOTTOM_NAV.map((id) => {
             const item = NAV_ITEMS.find((n) => n.id === id)!;
             const Icon = item.icon;
@@ -784,19 +966,19 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setNav(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl transition active:scale-95 cursor-pointer ${
+                onClick={() => navigateTo(id)}
+                className={`flex flex-col items-center justify-center gap-1 py-1 rounded-xl transition active:scale-95 cursor-pointer ${
                   active ? 'text-white' : 'text-slate-400'
                 }`}
               >
                 <span
-                  className={`flex items-center justify-center w-10 h-7 rounded-full transition-all ${
-                    active ? 'accent-bg text-white shadow-[0_0_16px_var(--accent-glow)]' : ''
+                  className={`flex items-center justify-center w-11 h-7 rounded-full transition-all ${
+                    active ? 'accent-bg accent-shadow' : ''
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px]" />
                 </span>
-                <span className={`text-[10px] font-medium leading-none ${active ? 'text-white font-semibold' : ''}`}>
+                <span className={`text-[10px] leading-none ${active ? 'text-white font-bold' : 'font-medium'}`}>
                   {item.shortLabel}
                 </span>
               </button>
@@ -831,7 +1013,7 @@ export default function App() {
         />
       )}
 
-      {/* Floating Glass Toast */}
+      {/* Floating Toast */}
       {toast && (
         <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-5 z-50 px-4 py-2.5 rounded-2xl glass-surface text-xs font-semibold text-white shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
           {toast}

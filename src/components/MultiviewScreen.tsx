@@ -196,7 +196,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[85dvh] glass-surface rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
+            className="w-full sm:max-w-lg max-h-[85vh] glass-surface rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
           >
             <div className="sm:hidden flex justify-center pt-2.5 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />

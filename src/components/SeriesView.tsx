@@ -74,7 +74,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-64 shrink-0 bg-surface-950/75 border-r border-surface-500/15 flex-col min-h-0">
+      <aside className="hidden md:flex w-56 lg:w-64 shrink-0 surface-panel border-r flex-col min-h-0">
         <div className="p-3.5 border-b border-white/[0.06]">
           <p className="font-display text-xs font-bold text-slate-300 uppercase tracking-wider px-2">Séries</p>
         </div>
@@ -133,7 +133,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       {/* MAIN SERIES GRID */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE HORIZONTAL PILLS (< md) */}
-        <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1 bg-surface-950/85 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1 surface-panel flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
@@ -171,7 +171,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         </div>
 
         {/* SEARCH BAR */}
-        <div className="shrink-0 px-3.5 md:px-5 py-2.5 md:py-3.5 border-b border-surface-500/15 bg-surface-950/70 backdrop-blur-md flex items-center justify-between gap-3">
+        <div className="shrink-0 px-3.5 md:px-5 py-2.5 md:py-3.5 border-b surface-panel flex items-center justify-between gap-3">
           <div className="relative flex-1 sm:max-w-xs">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
             <input
@@ -256,7 +256,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-3xl max-h-[90dvh] glass-surface rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
+            className="w-full sm:max-w-3xl max-h-[88vh] glass-surface rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col pb-safe sm:pb-0"
           >
             <div className="sm:hidden flex justify-center pt-2.5 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />

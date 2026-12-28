@@ -80,7 +80,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-64 shrink-0 bg-surface-950/75 border-r border-surface-500/15 flex-col min-h-0">
+      <aside className="hidden md:flex w-56 lg:w-64 shrink-0 surface-panel border-r flex-col min-h-0">
         <div className="p-3.5 border-b border-white/[0.06]">
           <p className="font-display text-xs font-bold text-slate-300 uppercase tracking-wider px-2">Filmes</p>
         </div>
@@ -139,7 +139,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
       {/* MAIN CONTENT */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE HORIZONTAL CATEGORY PILLS (< md) */}
-        <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1 bg-surface-950/85 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1 surface-panel flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
@@ -177,7 +177,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         </div>
 
         {/* TOOLBAR (Responsive) */}
-        <div className="shrink-0 px-3.5 md:px-5 py-2.5 md:py-3.5 border-b border-surface-500/15 bg-surface-950/70 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="shrink-0 px-3.5 md:px-5 py-2.5 md:py-3.5 border-b surface-panel flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 sm:max-w-xs">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
@@ -226,7 +226,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         <div className="flex-1 overflow-y-auto p-3.5 md:p-5 space-y-5">
           {/* CINEMATIC HERO SPOTLIGHT (Apple TV / Infuse inspired) */}
           {spotlight && (
-            <div className="relative rounded-2xl md:rounded-3xl overflow-hidden border border-surface-500/20 bg-surface-900 min-h-[190px] sm:min-h-[230px] flex items-end shadow-2xl">
+            <div className="relative rounded-2xl md:rounded-3xl overflow-hidden border border-white/15 surface-panel min-h-[190px] sm:min-h-[230px] flex items-end shadow-2xl">
               {spotlight.poster && (
                 <img
                   src={spotlight.poster}
@@ -391,7 +391,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto glass-surface rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
+            className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto glass-surface rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
           >
             {/* Mobile Drag Indicator */}
             <div className="sm:hidden flex justify-center pt-2.5 pb-1">

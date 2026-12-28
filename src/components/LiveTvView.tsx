@@ -172,7 +172,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* DESKTOP / TV LEFT COLUMN: Playlists & Categories (>= md) */}
-      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 bg-surface-950/75 border-r border-surface-500/15 flex-col min-h-0">
+      <aside className="hidden md:flex w-60 lg:w-64 shrink-0 surface-panel border-r flex-col min-h-0">
         <div className="p-3 border-b border-white/[0.06]">
           <button
             type="button"
@@ -280,10 +280,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       {/* MAIN LIVE WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP PLAYER & NOW PLAYING */}
-        <div className="shrink-0 md:p-4 border-b border-surface-500/15 bg-surface-950/70 backdrop-blur-md flex flex-col lg:flex-row gap-3 lg:gap-5">
+        <div className="shrink-0 md:p-4 border-b surface-panel flex flex-col lg:flex-row gap-3 lg:gap-5">
           {/* 16:9 Live Preview Window */}
           <div
-            className="w-full lg:w-[390px] xl:w-[460px] aspect-video max-h-[32dvh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer md:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.85)]"
+            className="w-full lg:w-[390px] xl:w-[460px] aspect-video max-h-[30vh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer md:shadow-2xl"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
           >
             {activeChannel ? (
@@ -448,7 +448,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
 
         {/* MOBILE HORIZONTAL CATEGORY PILLS + SEARCH + GROUP TOGGLE (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2.5 bg-surface-950/85 border-b border-surface-500/15 space-y-2">
+        <div className="md:hidden shrink-0 px-3 py-2.5 surface-panel border-b space-y-2">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
@@ -524,7 +524,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
 
         {/* DESKTOP EPG HEADER BAR (>= md) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-surface-900/70 border-b border-surface-500/15 items-center gap-3">
+        <div className="hidden md:flex shrink-0 px-4 py-2.5 surface-panel border-b items-center gap-3">
           <div className="w-56 lg:w-64 shrink-0 flex items-center gap-2">
             <span className="text-xs font-semibold accent-text capitalize whitespace-nowrap tabular-nums">
               {todayFormatted}
@@ -623,7 +623,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   >
                     {/* MOBILE CHANNEL CARD (< md) */}
                     <div className="flex md:hidden items-center gap-3 w-full py-2.5">
-                      <div className="w-12 h-9 rounded-xl bg-surface-900 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                      <div className="w-12 h-9 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                         {group.logo ? (
                           <img
                             src={group.logo}
@@ -646,7 +646,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                             {group.cleanName}
                           </p>
                           {group.variants.length > 1 && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-md preset-tonal-primary text-[9px] font-bold tabular-nums">
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-md accent-soft-bg accent-text text-[9px] font-bold tabular-nums">
                               {group.variants.length} sinais
                             </span>
                           )}
@@ -691,7 +691,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                           {group.num}
                         </span>
 
-                        <div className="w-11 h-8 rounded-lg bg-surface-900 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                        <div className="w-11 h-8 rounded-lg bg-black/40 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                           {group.logo ? (
                             <img
                               src={group.logo}
@@ -717,7 +717,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                               {group.cleanName}
                             </p>
                             {group.variants.length > 1 && (
-                              <span className="shrink-0 px-1.5 py-0.5 rounded preset-tonal-primary text-[9px] font-bold tabular-nums">
+                              <span className="shrink-0 px-1.5 py-0.5 rounded accent-soft-bg accent-text text-[9px] font-bold tabular-nums">
                                 {group.variants.length}x
                               </span>
                             )}

@@ -135,7 +135,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   };
 
   const content = (
-    <div className="w-full max-w-2xl max-h-[92dvh] flex flex-col glass-surface rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+    <div className="w-full max-w-2xl max-h-[90vh] flex flex-col glass-surface rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
       {/* Mobile drag indicator */}
       {!isWelcome && (
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
@@ -520,7 +520,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   if (isWelcome) {
     return (
-      <div className="min-h-[100dvh] w-full flex items-end sm:items-center justify-center sm:p-4 oled-ambient">
+      <div className="fixed inset-0 w-full h-full flex items-end sm:items-center justify-center sm:p-4 oled-ambient overflow-y-auto">
         {content}
       </div>
     );

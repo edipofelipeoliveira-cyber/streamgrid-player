@@ -1,40 +1,148 @@
 @import "tailwindcss";
-@import "@skeletonlabs/skeleton";
 
-/* Official Skeleton v5 Curated Themes */
-@import "@skeletonlabs/skeleton/themes/cerberus";
-@import "@skeletonlabs/skeleton/themes/catppuccin";
-@import "@skeletonlabs/skeleton/themes/crimson";
-@import "@skeletonlabs/skeleton/themes/dracula";
-@import "@skeletonlabs/skeleton/themes/wintry";
-@import "@skeletonlabs/skeleton/themes/vox";
-@import "@skeletonlabs/skeleton/themes/pine";
-@import "@skeletonlabs/skeleton/themes/mona";
+/* ============================================================================
+   StreamGrid v1 — 8 Curated Skeleton-Inspired Themes (Pure sRGB HEX/RGBA)
+   100% compatible with Android 9-16 WebView, Android TV, Appetize, iOS & Web
+   (Zero oklch / light-dark / color-mix / 100dvh breakage on older WebViews!)
+   ============================================================================ */
 
-@custom-variant dark (&:where(.dark, .dark *));
+:root,
+[data-theme="cerberus"] {
+  --sg-bg: #070b14;
+  --sg-panel: #0d1322;
+  --sg-surface: #131c31;
+  --sg-surface-glass: rgba(17, 25, 44, 0.92);
+  --sg-bar: rgba(9, 13, 24, 0.96);
+  --sg-border: rgba(148, 163, 184, 0.18);
+  --sg-accent: #2563eb;
+  --sg-accent-soft: rgba(37, 99, 235, 0.22);
+  --sg-accent-glow: rgba(37, 99, 235, 0.35);
+  --sg-accent-text: #60a5fa;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(139, 92, 246, 0.16);
+}
 
-/* Bind StreamGrid tokens directly to Skeleton v5 OKLCH Theme Tokens */
-:root {
-  --accent: var(--color-primary-500);
-  --accent-soft: color-mix(in oklab, var(--color-primary-500) 18%, transparent);
-  --accent-glow: color-mix(in oklab, var(--color-primary-500) 28%, transparent);
-  --accent-ring: var(--color-primary-400);
-  --glass-bg: color-mix(in oklab, var(--color-surface-900) 78%, transparent);
-  --glass-border: color-mix(in oklab, var(--color-surface-500) 24%, transparent);
-  --glass-highlight: color-mix(in oklab, var(--color-primary-400) 45%, transparent);
+[data-theme="crimson"] {
+  --sg-bg: #0d070a;
+  --sg-panel: #170d12;
+  --sg-surface: #23131b;
+  --sg-surface-glass: rgba(31, 16, 24, 0.92);
+  --sg-bar: rgba(16, 8, 12, 0.96);
+  --sg-border: rgba(244, 63, 94, 0.22);
+  --sg-accent: #e11d48;
+  --sg-accent-soft: rgba(225, 29, 72, 0.22);
+  --sg-accent-glow: rgba(225, 29, 72, 0.35);
+  --sg-accent-text: #fb7185;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(245, 158, 11, 0.14);
+}
+
+[data-theme="catppuccin"] {
+  --sg-bg: #11111b;
+  --sg-panel: #181825;
+  --sg-surface: #1e1e2e;
+  --sg-surface-glass: rgba(30, 30, 46, 0.94);
+  --sg-bar: rgba(17, 17, 27, 0.97);
+  --sg-border: rgba(180, 190, 254, 0.18);
+  --sg-accent: #7287fd;
+  --sg-accent-soft: rgba(114, 135, 253, 0.22);
+  --sg-accent-glow: rgba(114, 135, 253, 0.34);
+  --sg-accent-text: #b4befe;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(245, 194, 231, 0.14);
+}
+
+[data-theme="dracula"] {
+  --sg-bg: #0f1018;
+  --sg-panel: #191a26;
+  --sg-surface: #222436;
+  --sg-surface-glass: rgba(34, 36, 54, 0.94);
+  --sg-bar: rgba(18, 19, 28, 0.97);
+  --sg-border: rgba(189, 147, 249, 0.2);
+  --sg-accent: #9333ea;
+  --sg-accent-soft: rgba(147, 51, 234, 0.24);
+  --sg-accent-glow: rgba(147, 51, 234, 0.36);
+  --sg-accent-text: #c084fc;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(255, 121, 198, 0.16);
+}
+
+[data-theme="wintry"] {
+  --sg-bg: #050b14;
+  --sg-panel: #0b1526;
+  --sg-surface: #11203a;
+  --sg-surface-glass: rgba(15, 28, 52, 0.94);
+  --sg-bar: rgba(7, 14, 26, 0.97);
+  --sg-border: rgba(56, 189, 248, 0.2);
+  --sg-accent: #0284c7;
+  --sg-accent-soft: rgba(2, 132, 199, 0.24);
+  --sg-accent-glow: rgba(14, 165, 233, 0.36);
+  --sg-accent-text: #38bdf8;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(99, 102, 241, 0.16);
+}
+
+[data-theme="vox"] {
+  --sg-bg: #0b0816;
+  --sg-panel: #140f29;
+  --sg-surface: #1e163d;
+  --sg-surface-glass: rgba(26, 19, 54, 0.94);
+  --sg-bar: rgba(13, 9, 26, 0.97);
+  --sg-border: rgba(139, 92, 246, 0.24);
+  --sg-accent: #7c3aed;
+  --sg-accent-soft: rgba(124, 58, 237, 0.24);
+  --sg-accent-glow: rgba(124, 58, 237, 0.38);
+  --sg-accent-text: #a78bfa;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(6, 182, 212, 0.16);
+}
+
+[data-theme="pine"] {
+  --sg-bg: #050e0c;
+  --sg-panel: #0b1b17;
+  --sg-surface: #112822;
+  --sg-surface-glass: rgba(15, 36, 31, 0.94);
+  --sg-bar: rgba(7, 18, 15, 0.97);
+  --sg-border: rgba(16, 185, 129, 0.22);
+  --sg-accent: #059669;
+  --sg-accent-soft: rgba(5, 150, 105, 0.24);
+  --sg-accent-glow: rgba(16, 185, 129, 0.34);
+  --sg-accent-text: #34d399;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(20, 184, 166, 0.16);
+}
+
+[data-theme="mona"] {
+  --sg-bg: #0f0c08;
+  --sg-panel: #1a140e;
+  --sg-surface: #261e15;
+  --sg-surface-glass: rgba(34, 27, 19, 0.94);
+  --sg-bar: rgba(18, 14, 10, 0.97);
+  --sg-border: rgba(245, 158, 11, 0.22);
+  --sg-accent: #d97706;
+  --sg-accent-soft: rgba(217, 119, 6, 0.24);
+  --sg-accent-glow: rgba(245, 158, 11, 0.34);
+  --sg-accent-text: #fbbf24;
+  --sg-accent-contrast: #ffffff;
+  --sg-secondary-glow: rgba(251, 113, 133, 0.14);
 }
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
 body,
 #root {
   height: 100%;
-  height: 100dvh;
+  width: 100%;
   margin: 0;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--sg-bg);
+  color: #f1f5f9;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overscroll-behavior: none;
 }
 
@@ -50,44 +158,42 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
-/* Adaptive Skeleton + OLED Ambient Canvas */
 .oled-ambient {
-  background:
-    radial-gradient(ellipse 80% 45% at 50% -12%, color-mix(in oklab, var(--color-primary-500) 22%, transparent), transparent 65%),
-    radial-gradient(ellipse 50% 35% at 95% 5%, color-mix(in oklab, var(--color-secondary-500) 14%, transparent), transparent 60%),
-    var(--color-surface-950);
+  background-color: var(--sg-bg);
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, var(--sg-accent-soft), transparent 65%),
+    radial-gradient(ellipse 50% 35% at 95% 5%, var(--sg-secondary-glow), transparent 60%);
 }
 
-/* Skeleton-tinted Frosted Glass Surfaces */
+.surface-panel {
+  background-color: var(--sg-panel);
+  border-color: var(--sg-border);
+}
+
 .glass-surface {
-  background: var(--glass-bg);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid var(--glass-border);
+  background-color: var(--sg-surface-glass);
+  border: 1px solid var(--sg-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .glass-bar {
-  background: color-mix(in oklab, var(--color-surface-950) 86%, transparent);
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
-  border-color: color-mix(in oklab, var(--color-surface-500) 20%, transparent);
+  background-color: var(--sg-bar);
+  border-color: var(--sg-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
-/* Spatial streaming card hover/focus using Skeleton primary glow */
 .poster-card {
-  background: color-mix(in oklab, var(--color-surface-900) 82%, transparent);
-  border: 1px solid color-mix(in oklab, var(--color-surface-500) 18%, transparent);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.24s ease,
-    box-shadow 0.28s ease;
+  background-color: var(--sg-panel);
+  border: 1px solid var(--sg-border);
+  transition: transform 0.25s ease, border-color 0.2s ease, box-shadow 0.25s ease;
 }
 
 .poster-card:hover,
 .poster-card:focus-visible {
-  border-color: var(--glass-highlight);
-  box-shadow:
-    0 18px 38px -12px rgba(0, 0, 0, 0.72),
-    0 0 0 1px color-mix(in oklab, var(--color-primary-500) 32%, transparent);
+  border-color: var(--sg-accent-text);
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.78);
 }
 
 @media (hover: hover) {
@@ -100,7 +206,28 @@ h3,
   transform: scale(0.97);
 }
 
-/* Hide scrollbars cleanly for horizontal pill carousels on mobile */
+/* Guaranteed vivid semantic accents across ALL browsers & Android WebViews */
+.accent-bg {
+  background-color: var(--sg-accent) !important;
+  color: var(--sg-accent-contrast) !important;
+}
+
+.accent-soft-bg {
+  background-color: var(--sg-accent-soft) !important;
+}
+
+.accent-text {
+  color: var(--sg-accent-text) !important;
+}
+
+.accent-border {
+  border-color: var(--sg-accent) !important;
+}
+
+.accent-shadow {
+  box-shadow: 0 8px 22px -6px var(--sg-accent-glow);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -110,7 +237,20 @@ h3,
   scrollbar-width: none;
 }
 
-/* Safe area helpers for mobile notches & home indicator */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
@@ -119,29 +259,10 @@ h3,
   padding-top: env(safe-area-inset-top);
 }
 
-/* TV / D-pad keyboard focus ring using Skeleton primary token */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--color-primary-400);
+  outline: 2px solid var(--sg-accent-text);
   outline-offset: 2px;
-}
-
-/* Semantic accent helpers backed by Skeleton v5 tokens */
-.accent-bg {
-  background-color: var(--color-primary-500);
-  color: var(--color-primary-contrast-500);
-}
-
-.accent-soft-bg {
-  background-color: color-mix(in oklab, var(--color-primary-500) 18%, transparent);
-}
-
-.accent-text {
-  color: var(--color-primary-400);
-}
-
-.accent-border {
-  border-color: var(--color-primary-500);
 }

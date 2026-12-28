@@ -348,7 +348,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       )}
 
       {errorDiag && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-surface-950/92 backdrop-blur-md p-4 text-center overflow-y-auto">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#080d18]/95 backdrop-blur-md p-4 text-center overflow-y-auto">
           <AlertCircle className="w-8 h-8 text-rose-400 mb-2 shrink-0" />
           <p className={`text-white font-semibold leading-snug ${compactError ? 'text-xs' : 'text-sm max-w-md'}`}>
             {errorDiag.title}
