@@ -5,14 +5,18 @@ import {
   CircleNotch,
   FilmSlate,
   Gear,
+  HardDrives,
   House,
   List,
   LockOpen,
   LockSimple,
   MagnifyingGlass,
   MonitorPlay,
+  Palette,
   Plus,
+  ShieldCheck,
   Smiley,
+  Sparkle,
   SquaresFour,
   Television,
   X,
@@ -96,7 +100,7 @@ import { KidsView } from './components/KidsView';
 import { MultiviewScreen } from './components/MultiviewScreen';
 import { SearchView } from './components/SearchView';
 import { MyListView } from './components/MyListView';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, type SettingsTab } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
 
 const RAIL_PRIMARY_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: PhosphorIcon }[] = [
@@ -123,6 +127,14 @@ const ALL_NAV_LABELS: Record<NavSection, string> = {
 };
 
 const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
+
+const SETTINGS_SUB_ITEMS: { id: SettingsTab; label: string; icon: PhosphorIcon }[] = [
+  { id: 'appearance', label: 'Perfil & Visual', icon: Palette },
+  { id: 'parental', label: 'Controle Parental', icon: ShieldCheck },
+  { id: 'home_meta', label: 'Início & Artes HD', icon: Sparkle },
+  { id: 'catalogs', label: 'TV, Filmes & Séries', icon: Television },
+  { id: 'playlists', label: 'Minhas Playlists', icon: HardDrives },
+];
 
 interface PendingPinRequest {
   mode: 'verify' | 'setup';
@@ -162,6 +174,7 @@ export default function App() {
   const [nav, setNav] = useState<NavSection>(() =>
     loadKidsLocked(activeProfileId) || activeProfile?.isKids ? 'kids' : 'home'
   );
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -1137,50 +1150,216 @@ export default function App() {
         </div>
       </header>
 
-      {/* DESKTOP / SMART TV FLOATING ROUNDED NAVIGATION — Left Dock OR Top Dock per user preference */}
+      {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Sub-menu smoothly unfolds FROM INSIDE the main bar (Top OR Side) */}
       {isTopNav ? (
         <div className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
-          <header className="w-full max-w-6xl h-14 px-3.5 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex items-center justify-between gap-3 select-none">
+          <header className="w-full max-w-6xl rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden select-none">
+            {/* Primary Top Row */}
+            <div className="h-14 px-3.5 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => navigateTo('home')}
+                title="VISTUNO — Início"
+                className="px-1.5 py-1 rounded-[12px] hover:bg-white/5 transition cursor-pointer shrink-0"
+              >
+                <VistunoLogo size="sm" />
+              </button>
+
+              <nav
+                className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+                aria-label="Navegação principal"
+              >
+                {RAIL_PRIMARY_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = nav === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateTo(item.id)}
+                      title={item.label}
+                      aria-label={item.label}
+                      className={`relative h-9 px-3 rounded-[12px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
+                        active
+                          ? 'bg-elevated text-ink'
+                          : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                      <span className="hidden lg:inline">{item.shortLabel}</span>
+                      {active && (
+                        <span className="absolute bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-accent" />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {parentalConfig.enabled && parentalPin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (parentalUnlocked) {
+                        setParentalUnlocked(false);
+                        showToast('Controle Parental trancado.');
+                      } else {
+                        requestParentalUnlock('Desbloquear sessão parental', () => {});
+                      }
+                    }}
+                    title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
+                    aria-label="Status do Controle Parental"
+                    className={`w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                      parentalUnlocked
+                        ? 'text-accent bg-elevated'
+                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    {parentalUnlocked ? <LockOpen size={18} weight="regular" /> : <LockSimple size={18} weight="regular" />}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  title="Adicionar ou gerenciar playlist"
+                  aria-label="Adicionar playlist"
+                  className="w-9 h-9 rounded-[11px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                >
+                  <Plus size={18} weight="bold" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileGateDismissable(true);
+                    setShowProfileGate(true);
+                  }}
+                  title={`Perfil: ${profileName} • Trocar perfil`}
+                  aria-label="Trocar perfil"
+                  className="w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                >
+                  <ProfileAvatar
+                    avatarId={activeProfile?.avatarId}
+                    customImageUrl={activeProfile?.customAvatarDataUrl}
+                    name={profileName}
+                    size="xs"
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateTo('settings')}
+                  title="Configurações"
+                  aria-label="Configurações"
+                  className={`relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                    nav === 'settings'
+                      ? 'bg-elevated text-accent'
+                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <Gear size={19} weight={nav === 'settings' ? 'fill' : 'regular'} />
+                </button>
+              </div>
+            </div>
+
+            {/* Integrated Settings Sub-Menu — Unfolds smoothly FROM INSIDE the main top bar */}
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                nav === 'settings'
+                  ? 'grid-rows-[1fr] opacity-100'
+                  : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div className="h-11 px-3.5 border-t border-white/[0.08] bg-canvas/30 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    {SETTINGS_SUB_ITEMS.map((sub) => {
+                      const SubIcon = sub.icon;
+                      const active = settingsTab === sub.id;
+                      const showDot = sub.id === 'parental' && parentalConfig.enabled;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => setSettingsTab(sub.id)}
+                          className={`relative h-8 px-3 rounded-[10px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
+                            active
+                              ? 'bg-elevated text-ink'
+                              : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <SubIcon size={15} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                          <span className="whitespace-nowrap">{sub.label}</span>
+                          {showDot && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                parentalUnlocked ? 'bg-live' : 'bg-accent'
+                              }`}
+                            />
+                          )}
+                          {active && (
+                            <span className="absolute bottom-0.5 left-3 right-3 h-[2px] rounded-full bg-accent" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(true)}
+                    className="shrink-0 h-7 inline-flex items-center gap-1.5 px-3 rounded-[9px] bg-accent text-accent-fg text-[11px] font-bold hover:brightness-105 transition cursor-pointer"
+                  >
+                    <Plus size={13} weight="bold" />
+                    Nova Lista
+                  </button>
+                </div>
+              </div>
+            </div>
+          </header>
+        </div>
+      ) : (
+        <aside className="hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.48)] overflow-hidden z-20 select-none">
+          {/* Primary Vertical Icon Rail */}
+          <div className="w-[72px] shrink-0 flex flex-col items-center justify-between py-5">
             <button
               type="button"
               onClick={() => navigateTo('home')}
               title="VISTUNO — Início"
-              className="px-1.5 py-1 rounded-[12px] hover:bg-white/5 transition cursor-pointer shrink-0"
+              className="p-2 rounded-[12px] hover:bg-white/5 transition cursor-pointer"
             >
-              <VistunoLogo size="sm" />
+              <VistunoLogo size="md" showWordmark={false} />
             </button>
 
-            <nav
-              className="flex items-center gap-1 overflow-x-auto no-scrollbar"
-              aria-label="Navegação principal"
-            >
+            <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegação principal">
               {RAIL_PRIMARY_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = nav === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTo(item.id)}
-                    title={item.label}
-                    aria-label={item.label}
-                    className={`relative h-9 px-3 rounded-[12px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
-                      active
-                        ? 'bg-elevated text-ink'
-                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
-                    <span className="hidden lg:inline">{item.shortLabel}</span>
+                  <div key={item.id} className="relative w-full flex items-center justify-center">
                     {active && (
-                      <span className="absolute bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-accent" />
+                      <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(item.id)}
+                      title={item.label}
+                      aria-label={item.label}
+                      className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                        active
+                          ? 'bg-elevated text-ink'
+                          : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <Icon size={21} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                    </button>
+                  </div>
                 );
               })}
             </nav>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-col items-center gap-1.5 w-full px-2">
               {parentalConfig.enabled && parentalPin && (
                 <button
                   type="button"
@@ -1194,13 +1373,13 @@ export default function App() {
                   }}
                   title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
                   aria-label="Status do Controle Parental"
-                  className={`w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                  className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
                     parentalUnlocked
                       ? 'text-accent bg-elevated'
                       : 'text-muted hover:text-ink hover:bg-white/[0.05]'
                   }`}
                 >
-                  {parentalUnlocked ? <LockOpen size={18} weight="regular" /> : <LockSimple size={18} weight="regular" />}
+                  {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
                 </button>
               )}
 
@@ -1209,9 +1388,9 @@ export default function App() {
                 onClick={() => setShowAddModal(true)}
                 title="Adicionar ou gerenciar playlist"
                 aria-label="Adicionar playlist"
-                className="w-9 h-9 rounded-[11px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                className="w-11 h-11 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
               >
-                <Plus size={18} weight="bold" />
+                <Plus size={19} weight="bold" />
               </button>
 
               <button
@@ -1222,7 +1401,7 @@ export default function App() {
                 }}
                 title={`Perfil: ${profileName} • Trocar perfil`}
                 aria-label="Trocar perfil"
-                className="w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                className="w-11 h-11 rounded-[12px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
               >
                 <ProfileAvatar
                   avatarId={activeProfile?.avatarId}
@@ -1232,132 +1411,98 @@ export default function App() {
                 />
               </button>
 
-              <button
-                type="button"
-                onClick={() => navigateTo('settings')}
-                title="Configurações"
-                aria-label="Configurações"
-                className={`relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
-                  nav === 'settings'
-                    ? 'bg-elevated text-accent'
-                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                }`}
-              >
-                <Gear size={19} weight={nav === 'settings' ? 'fill' : 'regular'} />
-              </button>
+              <div className="relative w-full flex items-center justify-center">
+                {nav === 'settings' && (
+                  <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigateTo('settings')}
+                  title="Configurações"
+                  aria-label="Configurações"
+                  className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                    nav === 'settings'
+                      ? 'bg-elevated text-accent'
+                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <Gear size={21} weight={nav === 'settings' ? 'fill' : 'regular'} />
+                </button>
+              </div>
             </div>
-          </header>
-        </div>
-      ) : (
-        <aside className="hidden md:flex w-[72px] shrink-0 my-3 ml-3 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.48)] flex-col items-center justify-between py-5 z-20 select-none">
-          {/* Top: Isolated V Symbol only */}
-          <button
-            type="button"
-            onClick={() => navigateTo('home')}
-            title="VISTUNO — Início"
-            className="p-2 rounded-[12px] hover:bg-white/5 transition cursor-pointer"
-          >
-            <VistunoLogo size="md" showWordmark={false} />
-          </button>
+          </div>
 
-          {/* Center: Clean Monochrome Icons with floating left accent indicator */}
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegação principal">
-            {RAIL_PRIMARY_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = nav === item.id;
-              return (
-                <div key={item.id} className="relative w-full flex items-center justify-center">
-                  {active && (
-                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
-                  )}
+          {/* Integrated Settings Sub-Menu — Unfolds smoothly FROM INSIDE the main vertical bar */}
+          <div
+            className={`grid transition-[grid-template-columns,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              nav === 'settings'
+                ? 'grid-cols-[1fr] opacity-100'
+                : 'grid-cols-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden h-full">
+              <div className="w-[214px] h-full border-l border-white/[0.08] bg-canvas/25 flex flex-col justify-between py-5 px-2.5">
+                <div className="flex flex-col min-h-0 flex-1">
+                  <div className="px-2 pb-3.5 mb-2 border-b border-white/[0.08] flex items-center justify-between gap-2">
+                    <span className="font-display text-xs font-bold uppercase tracking-[0.08em] text-muted">
+                      Configurações
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleGoBack}
+                      title="Fechar Configurações"
+                      className="w-6 h-6 rounded-[7px] text-muted hover:text-ink hover:bg-white/[0.06] flex items-center justify-center transition cursor-pointer"
+                    >
+                      <X size={13} weight="bold" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto space-y-1">
+                    {SETTINGS_SUB_ITEMS.map((sub) => {
+                      const SubIcon = sub.icon;
+                      const active = settingsTab === sub.id;
+                      const showDot = sub.id === 'parental' && parentalConfig.enabled;
+                      return (
+                        <div key={sub.id} className="relative w-full">
+                          {active && (
+                            <span className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full bg-accent" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSettingsTab(sub.id)}
+                            className={`w-full h-9 px-2.5 rounded-[10px] flex items-center gap-2.5 text-left text-xs font-semibold transition cursor-pointer ${
+                              active
+                                ? 'bg-elevated text-ink'
+                                : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            <SubIcon size={16} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                            <span className="truncate flex-1">{sub.label}</span>
+                            {showDot && (
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  parentalUnlocked ? 'bg-live' : 'bg-accent'
+                                }`}
+                              />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08]">
                   <button
                     type="button"
-                    onClick={() => navigateTo(item.id)}
-                    title={item.label}
-                    aria-label={item.label}
-                    className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
-                      active
-                        ? 'bg-elevated text-ink'
-                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                    }`}
+                    onClick={() => setShowAddModal(true)}
+                    className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-[10px] bg-accent text-accent-fg text-xs font-bold hover:brightness-105 transition cursor-pointer"
                   >
-                    <Icon size={21} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                    <Plus size={14} weight="bold" />
+                    Nova Lista
                   </button>
                 </div>
-              );
-            })}
-          </nav>
-
-          {/* Bottom: Parental Session Status, Add Playlist, Profile Avatar & Settings */}
-          <div className="flex flex-col items-center gap-1.5 w-full px-2">
-            {parentalConfig.enabled && parentalPin && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (parentalUnlocked) {
-                    setParentalUnlocked(false);
-                    showToast('Controle Parental trancado.');
-                  } else {
-                    requestParentalUnlock('Desbloquear sessão parental', () => {});
-                  }
-                }}
-                title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
-                aria-label="Status do Controle Parental"
-                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
-                  parentalUnlocked
-                    ? 'text-accent bg-elevated'
-                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                }`}
-              >
-                {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              title="Adicionar ou gerenciar playlist"
-              aria-label="Adicionar playlist"
-              className="w-11 h-11 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
-            >
-              <Plus size={19} weight="bold" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setProfileGateDismissable(true);
-                setShowProfileGate(true);
-              }}
-              title={`Perfil: ${profileName} • Trocar perfil`}
-              aria-label="Trocar perfil"
-              className="w-11 h-11 rounded-[12px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
-            >
-              <ProfileAvatar
-                avatarId={activeProfile?.avatarId}
-                customImageUrl={activeProfile?.customAvatarDataUrl}
-                name={profileName}
-                size="xs"
-              />
-            </button>
-
-            <div className="relative w-full flex items-center justify-center">
-              {nav === 'settings' && (
-                <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
-              )}
-              <button
-                type="button"
-                onClick={() => navigateTo('settings')}
-                title="Configurações"
-                aria-label="Configurações"
-                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
-                  nav === 'settings'
-                    ? 'bg-elevated text-accent'
-                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                }`}
-              >
-                <Gear size={21} weight={nav === 'settings' ? 'fill' : 'regular'} />
-              </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -1566,6 +1711,8 @@ export default function App() {
           />
         ) : (
           <SettingsView
+            activeTab={settingsTab}
+            onSelectTab={setSettingsTab}
             playlists={playlists}
             activePlaylistId={activePlaylist?.id || null}
             syncingId={syncingId}

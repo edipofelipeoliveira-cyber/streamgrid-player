@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowClockwise,
-  ArrowLeft,
   Check,
   FilmSlate,
   HardDrives,
@@ -42,7 +41,11 @@ import {
   resolveActivePalette,
 } from '../utils/themeEngine';
 
+export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'playlists';
+
 interface SettingsViewProps {
+  activeTab: SettingsTab;
+  onSelectTab: (tab: SettingsTab) => void;
   playlists: PlaylistSource[];
   activePlaylistId: string | null;
   syncingId: string | null;
@@ -80,8 +83,6 @@ interface SettingsViewProps {
   onOpenAddModal: () => void;
   onBack?: () => void;
 }
-
-type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'playlists';
 
 interface TvToggleRowProps {
   title: string;
@@ -165,6 +166,8 @@ function TvPillGroup<T extends string | number>({
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
+  activeTab: tab,
+  onSelectTab: setTab,
   playlists,
   activePlaylistId,
   syncingId,
@@ -200,9 +203,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRefreshPlaylist,
   onDeletePlaylist,
   onOpenAddModal,
-  onBack,
 }) => {
-  const [tab, setTab] = useState<SettingsTab>('appearance');
   const [catScope, setCatScope] = useState<'live' | 'vod' | 'series'>('live');
   const [catFilter, setCatFilter] = useState('');
   const [keywordInput, setKeywordInput] = useState('');
@@ -210,8 +211,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [tmdbTesting, setTmdbTesting] = useState(false);
   const [tmdbStatus, setTmdbStatus] = useState<{ ok: boolean; message: string } | null>(null);
-
-  const isTopDock = userPrefs.navLayout === 'top';
 
   const scopedCategories = useMemo(() => {
     const raw =
@@ -295,12 +294,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const activeNavMeta = navItems.find((i) => i.id === tab) || navItems[0];
 
   return (
-    <div
-      className={`flex-1 flex flex-col ${
-        isTopDock ? '' : 'md:flex-row'
-      } min-h-0 overflow-hidden bg-canvas text-ink`}
-    >
-      {/* MOBILE FLOATING CATEGORY STRIP (< md) */}
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas text-ink">
+      {/* MOBILE FLOATING CATEGORY STRIP (< md — on Desktop/TV the sub-menu unfolds directly from inside the main floating dock) */}
       <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1">
         <div className="rounded-[14px] bg-surface border border-white/10 p-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
           {navItems.map((item) => {
@@ -321,138 +316,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           })}
         </div>
       </div>
-
-      {/* DESKTOP / SMART TV SEQUENTIAL FLOATING MENU — Exact same clean single-line motion & style as the Main Floating Dock */}
-      {isTopDock ? (
-        <div className="hidden md:flex shrink-0 px-4 pt-1 pb-1.5 justify-center z-10 tv-dock-seq-top">
-          <nav
-            aria-label="Menu de Configurações"
-            className="w-full max-w-6xl h-12 px-3 rounded-[18px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_10px_28px_rgba(0,0,0,0.40)] flex items-center justify-between gap-3 select-none"
-          >
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-              {navItems.map((item) => {
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className={`relative h-8 px-3 rounded-[10px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
-                      active
-                        ? 'bg-elevated text-ink'
-                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    {item.icon(active)}
-                    <span className="whitespace-nowrap">{item.label}</span>
-                    {item.statusDot && (
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          item.statusDot === 'accent' ? 'bg-accent' : 'bg-live'
-                        }`}
-                      />
-                    )}
-                    {active && (
-                      <span className="absolute bottom-0.5 left-3 right-3 h-[2px] rounded-full bg-accent" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="shrink-0 h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-accent text-accent-fg text-[11px] font-bold hover:brightness-105 transition cursor-pointer"
-            >
-              <Plus size={14} weight="bold" />
-              Nova Lista
-            </button>
-          </nav>
-        </div>
-      ) : (
-        <aside
-          aria-label="Menu de Configurações"
-          className="hidden md:flex w-[224px] shrink-0 my-3 ml-3 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.44)] flex-col justify-between overflow-hidden z-10 select-none tv-dock-seq-side"
-        >
-          <div className="flex flex-col min-h-0 flex-1">
-            {/* Compact Header */}
-            <div className="px-3.5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                {onBack && (
-                  <button
-                    type="button"
-                    onClick={onBack}
-                    title="Voltar"
-                    className="w-7 h-7 rounded-[8px] text-muted hover:text-ink hover:bg-white/[0.06] flex items-center justify-center shrink-0 transition cursor-pointer"
-                  >
-                    <ArrowLeft size={14} weight="bold" />
-                  </button>
-                )}
-                <h1 className="font-display text-sm font-bold text-ink truncate">Configurações</h1>
-              </div>
-
-              <button
-                type="button"
-                onClick={onOpenProfileSwitcher}
-                title={`Perfil: ${profileName}`}
-                className="rounded-[7px] shrink-0 cursor-pointer"
-              >
-                <ProfileAvatar
-                  avatarId={activeProfile.avatarId}
-                  customImageUrl={activeProfile.customAvatarDataUrl}
-                  name={profileName}
-                  size="xs"
-                />
-              </button>
-            </div>
-
-            {/* Single-line TV menu items matching the main left floating dock style & animation */}
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {navItems.map((item) => {
-                const active = tab === item.id;
-                return (
-                  <div key={item.id} className="relative w-full">
-                    {active && (
-                      <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-5 rounded-r-full bg-accent" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setTab(item.id)}
-                      className={`w-full h-10 px-3 rounded-[12px] flex items-center gap-2.5 text-left text-xs font-semibold transition cursor-pointer ${
-                        active
-                          ? 'bg-elevated text-ink'
-                          : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      {item.icon(active)}
-                      <span className="truncate flex-1">{item.label}</span>
-                      {item.statusDot && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            item.statusDot === 'accent' ? 'bg-accent' : 'bg-live'
-                          }`}
-                        />
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="p-2.5 border-t border-white/10">
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="w-full h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-[10px] bg-accent text-accent-fg text-xs font-bold hover:brightness-105 transition cursor-pointer"
-            >
-              <Plus size={14} weight="bold" />
-              Nova Lista
-            </button>
-          </div>
-        </aside>
-      )}
 
       {/* SINGLE-COLUMN FOCUSED TV SETTINGS VIEWPORT (One stacked card below the other) */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-5">
