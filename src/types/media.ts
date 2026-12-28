@@ -313,6 +313,7 @@ export interface LivePreferences {
 }
 
 export interface UserPreferences {
+  navLayout: 'side' | 'top';
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -320,6 +321,7 @@ export interface UserPreferences {
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  navLayout: 'side',
   home: {
     carouselIntervalSec: 12,
     heroSource: 'all',
@@ -393,6 +395,18 @@ export const DEFAULT_METADATA_SETTINGS: MetadataSettings = {
   tmdbApiKey: '',
   language: 'pt-BR',
 };
+
+export const MAX_PROFILES = 3;
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatarId: string; // 'avatar-01' .. 'avatar-10'
+  customAvatarDataUrl?: string; // Optional user-imported PNG/WebP preview
+  isKids: boolean;
+  pin?: string; // Optional 4-digit per-profile lock PIN
+  createdAt: number;
+}
 
 export interface ParentalConfig {
   enabled: boolean;

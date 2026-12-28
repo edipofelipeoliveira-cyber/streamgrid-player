@@ -3,6 +3,7 @@ import {
   DEFAULT_METADATA_SETTINGS,
   DEFAULT_PARENTAL_CONFIG,
   DEFAULT_USER_PREFERENCES,
+  MAX_PROFILES,
   SKELETON_THEMES,
   type AccentId,
   type CustomThemePalette,
@@ -12,25 +13,61 @@ import {
   type PlaylistCatalog,
   type PlaylistSource,
   type UserPreferences,
+  type UserProfile,
   type WatchHistoryEntry,
 } from '../types/media';
 
+export const DEFAULT_PROFILE_ID = 'profile_main';
+
 const KEYS = {
+  // Household / device-wide shared keys (playlists & catalog shared by all profiles)
   playlists: 'streamgrid_playlists_v1',
   activePlaylistId: 'streamgrid_active_playlist_v1',
-  accent: 'streamgrid_accent_v1',
-  favorites: 'streamgrid_favorites_v1',
-  history: 'streamgrid_history_v1',
   groupDuplicates: 'streamgrid_group_duplicates_v1',
-  hiddenCategories: 'streamgrid_hidden_categories_v1',
   parentalPin: 'vistuno_parental_pin_v1',
-  kidsLocked: 'vistuno_kids_locked_v1',
-  profileName: 'vistuno_profile_name_v1',
-  userPreferences: 'vistuno_user_prefs_v1',
-  parentalConfig: 'vistuno_parental_config_v1',
   metadataSettings: 'vistuno_metadata_settings_v1',
-  customPalette: 'vistuno_custom_palette_v1',
+  profiles: 'vistuno_profiles_v1',
+  activeProfileId: 'vistuno_active_profile_id_v1',
+
+  // Legacy global keys (read once as fallback for DEFAULT_PROFILE_ID migration)
+  legacyAccent: 'streamgrid_accent_v1',
+  legacyFavorites: 'streamgrid_favorites_v1',
+  legacyHistory: 'streamgrid_history_v1',
+  legacyHiddenCategories: 'streamgrid_hidden_categories_v1',
+  legacyKidsLocked: 'vistuno_kids_locked_v1',
+  legacyProfileName: 'vistuno_profile_name_v1',
+  legacyUserPreferences: 'vistuno_user_prefs_v1',
+  legacyParentalConfig: 'vistuno_parental_config_v1',
+  legacyCustomPalette: 'vistuno_custom_palette_v1',
+  legacySearchHistory: 'vistuno_search_history_v1',
 };
+
+const PROFILE_SCOPED_SUFFIXES = [
+  'accent',
+  'custom_palette',
+  'favorites',
+  'history',
+  'hidden_categories',
+  'kids_locked',
+  'user_prefs',
+  'parental_config',
+  'search_history',
+] as const;
+
+type ProfileScopedSuffix = (typeof PROFILE_SCOPED_SUFFIXES)[number];
+
+function profileKey(profileId: string, suffix: ProfileScopedSuffix): string {
+  return `vistuno_p_${profileId || DEFAULT_PROFILE_ID}_${suffix}`;
+}
+
+function readScopedRaw(profileId: string, suffix: ProfileScopedSuffix, legacyKey?: string): string | null {
+  const scoped = localStorage.getItem(profileKey(profileId, suffix));
+  if (scoped !== null) return scoped;
+  if (profileId === DEFAULT_PROFILE_ID && legacyKey) {
+    return localStorage.getItem(legacyKey);
+  }
+  return null;
+}
 
 const DB_NAME = 'streamgrid_idb_v1';
 const STORE_CATALOGS = 'catalogs';
@@ -91,6 +128,67 @@ export async function deleteCatalogCache(playlistId: string): Promise<void> {
   }
 }
 
+// ============================================================================
+// NETFLIX-STYLE PROFILES (Max 3, each with 100% isolated personal cache)
+// ============================================================================
+
+export function loadProfiles(): UserProfile[] {
+  try {
+    const raw = localStorage.getItem(KEYS.profiles);
+    if (raw) {
+      const parsed = JSON.parse(raw) as UserProfile[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.slice(0, MAX_PROFILES);
+      }
+    }
+  } catch {
+    // fall through to default
+  }
+
+  const legacyName = localStorage.getItem(KEYS.legacyProfileName) || 'Perfil Principal';
+  const initial: UserProfile[] = [
+    {
+      id: DEFAULT_PROFILE_ID,
+      name: legacyName,
+      avatarId: 'avatar-01',
+      isKids: false,
+      createdAt: Date.now(),
+    },
+  ];
+  saveProfiles(initial);
+  return initial;
+}
+
+export function saveProfiles(profiles: UserProfile[]): void {
+  localStorage.setItem(KEYS.profiles, JSON.stringify(profiles.slice(0, MAX_PROFILES)));
+}
+
+export function loadActiveProfileId(profiles?: UserProfile[]): string {
+  const list = profiles || loadProfiles();
+  const saved = localStorage.getItem(KEYS.activeProfileId);
+  if (saved && list.some((p) => p.id === saved)) {
+    return saved;
+  }
+  return list[0]?.id || DEFAULT_PROFILE_ID;
+}
+
+export function saveActiveProfileId(profileId: string): void {
+  localStorage.setItem(KEYS.activeProfileId, profileId);
+}
+
+/**
+ * Completely clears every isolated cache/storage key belonging to a removed profile.
+ */
+export function deleteProfileStorage(profileId: string): void {
+  for (const suffix of PROFILE_SCOPED_SUFFIXES) {
+    localStorage.removeItem(profileKey(profileId, suffix));
+  }
+}
+
+// ============================================================================
+// SHARED HOUSEHOLD STORAGE (Playlists & Global Master PIN)
+// ============================================================================
+
 export function loadPlaylists(): PlaylistSource[] {
   try {
     const raw = localStorage.getItem(KEYS.playlists);
@@ -113,63 +211,6 @@ export function saveActivePlaylistId(id: string | null): void {
   else localStorage.removeItem(KEYS.activePlaylistId);
 }
 
-export function loadAccent(): AccentId {
-  const saved = localStorage.getItem(KEYS.accent) as AccentId | null;
-  if (saved && SKELETON_THEMES.some((t) => t.id === saved)) {
-    return saved;
-  }
-  return 'vistuno';
-}
-
-export function saveAccent(accent: AccentId): void {
-  localStorage.setItem(KEYS.accent, accent);
-}
-
-export function loadCustomPalette(): Partial<CustomThemePalette> | null {
-  try {
-    const raw = localStorage.getItem(KEYS.customPalette);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CustomThemePalette>;
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveCustomPalette(palette: Partial<CustomThemePalette> | null): void {
-  if (!palette || Object.keys(palette).length === 0) {
-    localStorage.removeItem(KEYS.customPalette);
-    return;
-  }
-  localStorage.setItem(KEYS.customPalette, JSON.stringify(palette));
-}
-
-export function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(KEYS.favorites);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveFavorites(ids: string[]): void {
-  localStorage.setItem(KEYS.favorites, JSON.stringify(ids));
-}
-
-export function loadHistory(): WatchHistoryEntry[] {
-  try {
-    const raw = localStorage.getItem(KEYS.history);
-    return raw ? (JSON.parse(raw) as WatchHistoryEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHistory(entries: WatchHistoryEntry[]): void {
-  localStorage.setItem(KEYS.history, JSON.stringify(entries.slice(0, 60)));
-}
-
 export function loadGroupDuplicates(): boolean {
   const raw = localStorage.getItem(KEYS.groupDuplicates);
   return raw === null ? true : raw === 'true';
@@ -179,19 +220,6 @@ export function saveGroupDuplicates(enabled: boolean): void {
   localStorage.setItem(KEYS.groupDuplicates, String(enabled));
 }
 
-export function loadHiddenCategories(): string[] {
-  try {
-    const raw = localStorage.getItem(KEYS.hiddenCategories);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHiddenCategories(ids: string[]): void {
-  localStorage.setItem(KEYS.hiddenCategories, JSON.stringify(ids));
-}
-
 export function loadParentalPin(): string {
   return localStorage.getItem(KEYS.parentalPin) || '';
 }
@@ -199,51 +227,6 @@ export function loadParentalPin(): string {
 export function saveParentalPin(pin: string): void {
   if (pin) localStorage.setItem(KEYS.parentalPin, pin);
   else localStorage.removeItem(KEYS.parentalPin);
-}
-
-export function loadKidsLocked(): boolean {
-  return localStorage.getItem(KEYS.kidsLocked) === 'true';
-}
-
-export function saveKidsLocked(locked: boolean): void {
-  localStorage.setItem(KEYS.kidsLocked, String(locked));
-}
-
-export function loadProfileName(): string {
-  return localStorage.getItem(KEYS.profileName) || 'Perfil Principal';
-}
-
-export function saveProfileName(name: string): void {
-  localStorage.setItem(KEYS.profileName, name.trim() || 'Perfil Principal');
-}
-
-export function loadUserPreferences(): UserPreferences {
-  try {
-    const raw = localStorage.getItem(KEYS.userPreferences);
-    if (!raw) return DEFAULT_USER_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    const savedOrder = Array.isArray(parsed.home?.sectionOrder) ? parsed.home.sectionOrder : [];
-    const mergedOrder: HomeSectionId[] = [
-      ...savedOrder.filter((id): id is HomeSectionId => DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)),
-      ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
-    ];
-    return {
-      home: {
-        ...DEFAULT_USER_PREFERENCES.home,
-        ...(parsed.home || {}),
-        sectionOrder: mergedOrder,
-      },
-      movies: { ...DEFAULT_USER_PREFERENCES.movies, ...(parsed.movies || {}) },
-      series: { ...DEFAULT_USER_PREFERENCES.series, ...(parsed.series || {}) },
-      live: { ...DEFAULT_USER_PREFERENCES.live, ...(parsed.live || {}) },
-    };
-  } catch {
-    return DEFAULT_USER_PREFERENCES;
-  }
-}
-
-export function saveUserPreferences(prefs: UserPreferences): void {
-  localStorage.setItem(KEYS.userPreferences, JSON.stringify(prefs));
 }
 
 export function loadMetadataSettings(): MetadataSettings {
@@ -261,9 +244,138 @@ export function saveMetadataSettings(settings: MetadataSettings): void {
   localStorage.setItem(KEYS.metadataSettings, JSON.stringify(settings));
 }
 
-export function loadParentalConfig(): ParentalConfig {
+// ============================================================================
+// ISOLATED PER-PROFILE STORAGE (Unique Cache per Profile)
+// ============================================================================
+
+export function loadAccent(profileId: string = DEFAULT_PROFILE_ID): AccentId {
+  const saved = readScopedRaw(profileId, 'accent', KEYS.legacyAccent) as AccentId | null;
+  if (saved && SKELETON_THEMES.some((t) => t.id === saved)) {
+    return saved;
+  }
+  return 'vistuno';
+}
+
+export function saveAccent(accent: AccentId, profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'accent'), accent);
+}
+
+export function loadCustomPalette(profileId: string = DEFAULT_PROFILE_ID): Partial<CustomThemePalette> | null {
   try {
-    const raw = localStorage.getItem(KEYS.parentalConfig);
+    const raw = readScopedRaw(profileId, 'custom_palette', KEYS.legacyCustomPalette);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CustomThemePalette>;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomPalette(
+  palette: Partial<CustomThemePalette> | null,
+  profileId: string = DEFAULT_PROFILE_ID
+): void {
+  const k = profileKey(profileId, 'custom_palette');
+  if (!palette || Object.keys(palette).length === 0) {
+    localStorage.removeItem(k);
+    return;
+  }
+  localStorage.setItem(k, JSON.stringify(palette));
+}
+
+export function loadFavorites(profileId: string = DEFAULT_PROFILE_ID): string[] {
+  try {
+    const raw = readScopedRaw(profileId, 'favorites', KEYS.legacyFavorites);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavorites(ids: string[], profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'favorites'), JSON.stringify(ids));
+}
+
+export function loadHistory(profileId: string = DEFAULT_PROFILE_ID): WatchHistoryEntry[] {
+  try {
+    const raw = readScopedRaw(profileId, 'history', KEYS.legacyHistory);
+    return raw ? (JSON.parse(raw) as WatchHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(entries: WatchHistoryEntry[], profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'history'), JSON.stringify(entries.slice(0, 60)));
+}
+
+export function loadHiddenCategories(profileId: string = DEFAULT_PROFILE_ID): string[] {
+  try {
+    const raw = readScopedRaw(profileId, 'hidden_categories', KEYS.legacyHiddenCategories);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHiddenCategories(ids: string[], profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'hidden_categories'), JSON.stringify(ids));
+}
+
+export function loadKidsLocked(profileId: string = DEFAULT_PROFILE_ID): boolean {
+  return readScopedRaw(profileId, 'kids_locked', KEYS.legacyKidsLocked) === 'true';
+}
+
+export function saveKidsLocked(locked: boolean, profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'kids_locked'), String(locked));
+}
+
+export function loadSearchHistory(profileId: string = DEFAULT_PROFILE_ID): string[] {
+  try {
+    const raw = readScopedRaw(profileId, 'search_history', KEYS.legacySearchHistory);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSearchHistory(queries: string[], profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'search_history'), JSON.stringify(queries.slice(0, 10)));
+}
+
+export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): UserPreferences {
+  try {
+    const raw = readScopedRaw(profileId, 'user_prefs', KEYS.legacyUserPreferences);
+    if (!raw) return DEFAULT_USER_PREFERENCES;
+    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    const savedOrder = Array.isArray(parsed.home?.sectionOrder) ? parsed.home.sectionOrder : [];
+    const mergedOrder: HomeSectionId[] = [
+      ...savedOrder.filter((id): id is HomeSectionId => DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)),
+      ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
+    ];
+    return {
+      navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
+      home: {
+        ...DEFAULT_USER_PREFERENCES.home,
+        ...(parsed.home || {}),
+        sectionOrder: mergedOrder,
+      },
+      movies: { ...DEFAULT_USER_PREFERENCES.movies, ...(parsed.movies || {}) },
+      series: { ...DEFAULT_USER_PREFERENCES.series, ...(parsed.series || {}) },
+      live: { ...DEFAULT_USER_PREFERENCES.live, ...(parsed.live || {}) },
+    };
+  } catch {
+    return DEFAULT_USER_PREFERENCES;
+  }
+}
+
+export function saveUserPreferences(prefs: UserPreferences, profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'user_prefs'), JSON.stringify(prefs));
+}
+
+export function loadParentalConfig(profileId: string = DEFAULT_PROFILE_ID): ParentalConfig {
+  try {
+    const raw = readScopedRaw(profileId, 'parental_config', KEYS.legacyParentalConfig);
     if (!raw) return DEFAULT_PARENTAL_CONFIG;
     const parsed = JSON.parse(raw) as Partial<ParentalConfig>;
     return {
@@ -277,6 +389,6 @@ export function loadParentalConfig(): ParentalConfig {
   }
 }
 
-export function saveParentalConfig(config: ParentalConfig): void {
-  localStorage.setItem(KEYS.parentalConfig, JSON.stringify(config));
+export function saveParentalConfig(config: ParentalConfig, profileId: string = DEFAULT_PROFILE_ID): void {
+  localStorage.setItem(profileKey(profileId, 'parental_config'), JSON.stringify(config));
 }

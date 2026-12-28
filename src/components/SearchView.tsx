@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Broadcast,
   ClockCounterClockwise,
@@ -13,8 +13,10 @@ import {
 } from '@phosphor-icons/react';
 import type { EpgProgram, GroupedVod, LiveChannel, SeriesItem, VodItem } from '../types/media';
 import { groupVodItems, smartMatch } from '../utils/dedupe';
+import { loadSearchHistory, saveSearchHistory } from '../services/storage';
 
 interface SearchViewProps {
+  profileId: string;
   channels: LiveChannel[];
   movies: VodItem[];
   series: SeriesItem[];
@@ -25,18 +27,8 @@ interface SearchViewProps {
   onOpenSeries: (series: SeriesItem) => void;
 }
 
-const SEARCH_HIST_KEY = 'vistuno_search_history_v1';
-
-function loadSearchHistory(): string[] {
-  try {
-    const raw = localStorage.getItem(SEARCH_HIST_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 export const SearchView: React.FC<SearchViewProps> = ({
+  profileId,
   channels,
   movies,
   series,
@@ -47,14 +39,19 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onOpenSeries,
 }) => {
   const [query, setQuery] = useState('');
-  const [recentQueries, setRecentQueries] = useState<string[]>(() => loadSearchHistory());
+  const [recentQueries, setRecentQueries] = useState<string[]>(() => loadSearchHistory(profileId));
+
+  useEffect(() => {
+    setRecentQueries(loadSearchHistory(profileId));
+    setQuery('');
+  }, [profileId]);
 
   const saveQueryToHistory = (q: string) => {
     const clean = q.trim();
     if (clean.length < 2) return;
     setRecentQueries((prev) => {
       const next = [clean, ...prev.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
-      localStorage.setItem(SEARCH_HIST_KEY, JSON.stringify(next));
+      saveSearchHistory(next, profileId);
       return next;
     });
   };
@@ -146,7 +143,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               type="button"
               onClick={() => {
                 setRecentQueries([]);
-                localStorage.removeItem(SEARCH_HIST_KEY);
+                saveSearchHistory([], profileId);
               }}
               className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-live ml-1 cursor-pointer"
             >

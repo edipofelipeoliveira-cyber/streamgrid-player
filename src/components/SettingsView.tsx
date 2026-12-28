@@ -22,6 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import {
   DEFAULT_USER_PREFERENCES,
+  MAX_PROFILES,
   SKELETON_THEMES,
   type AccentId,
   type CategoryItem,
@@ -30,7 +31,9 @@ import {
   type ParentalConfig,
   type PlaylistSource,
   type UserPreferences,
+  type UserProfile,
 } from '../types/media';
+import { ProfileAvatar } from './ProfileAvatar';
 import { clearMetadataCache, getMetadataCacheCount, testUserTmdbKey } from '../services/metadataEnricher';
 import {
   getContrastForeground,
@@ -46,6 +49,8 @@ interface SettingsViewProps {
   accent: AccentId;
   customPalette: Partial<CustomThemePalette> | null;
   groupDuplicates: boolean;
+  activeProfile: UserProfile;
+  profilesCount: number;
   profileName: string;
   hasParentalPin: boolean;
   parentalConfig: ParentalConfig;
@@ -63,6 +68,7 @@ interface SettingsViewProps {
   onClearParentalPin: () => void;
   onToggleParentalSessionLock: () => void;
   onChangeProfileName: (name: string) => void;
+  onOpenProfileSwitcher: () => void;
   onOpenKidsMode: () => void;
   onChangeAccent: (accent: AccentId) => void;
   onUpdateCustomPalette: (patch: Partial<CustomThemePalette>) => void;
@@ -84,6 +90,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   accent,
   customPalette,
   groupDuplicates,
+  activeProfile,
+  profilesCount,
   profileName,
   hasParentalPin,
   parentalConfig,
@@ -101,6 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onClearParentalPin,
   onToggleParentalSessionLock,
   onChangeProfileName,
+  onOpenProfileSwitcher,
   onOpenKidsMode,
   onChangeAccent,
   onUpdateCustomPalette,
@@ -1001,18 +1010,100 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* TAB 4: PROFILE & APPEARANCE */}
         {tab === 'appearance' && (
           <div className="space-y-5">
-            <section className="rounded-[10px] bg-surface border border-white/10 p-5">
-              <h2 className="font-display text-sm font-semibold text-ink flex items-center gap-2 mb-3">
-                <User size={16} weight="regular" className="text-accent" />
-                Nome do Perfil
-              </h2>
-              <input
-                type="text"
-                value={profileName}
-                onChange={(e) => onChangeProfileName(e.target.value)}
-                placeholder="Ex.: Eduardo"
-                className="w-full sm:max-w-sm px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
-              />
+            <section className="rounded-[10px] bg-surface border border-white/10 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ProfileAvatar
+                    avatarId={activeProfile.avatarId}
+                    customImageUrl={activeProfile.customAvatarDataUrl}
+                    name={activeProfile.name}
+                    size="md"
+                    showSlotHint={true}
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-semibold text-ink flex items-center gap-2">
+                      <User size={15} weight="regular" className="text-accent" />
+                      Perfil Ativo ({profilesCount}/{MAX_PROFILES})
+                    </h2>
+                    <p className="text-xs text-muted mt-0.5">
+                      Cada perfil possui favoritos, histórico, buscas, tema e preferências totalmente isolados.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenProfileSwitcher}
+                  className="px-4 py-2 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Trocar ou Gerenciar Perfis
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-white/10">
+                <label className="block text-xs font-medium text-muted mb-1.5">Nome deste perfil</label>
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => onChangeProfileName(e.target.value)}
+                  placeholder="Ex.: Eduardo"
+                  className="w-full sm:max-w-sm px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
+                />
+              </div>
+            </section>
+
+            {/* FLOATING NAVIGATION DOCK POSITION (LEFT SIDE vs TOP) */}
+            <section className="rounded-[10px] bg-surface border border-white/10 p-5 space-y-3.5">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-ink">
+                  Barra de Navegação Flutuante (Desktop / TV)
+                </h2>
+                <p className="text-xs text-muted mt-0.5">
+                  Escolha se prefere a barra arredondada flutuando na lateral esquerda ou na parte superior da tela.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => onUpdateUserPrefs({ ...userPrefs, navLayout: 'side' })}
+                  className={`p-4 rounded-[12px] border text-left transition cursor-pointer flex items-center gap-3.5 ${
+                    userPrefs.navLayout === 'side'
+                      ? 'bg-elevated border-accent'
+                      : 'bg-canvas border-white/10 hover:bg-elevated'
+                  }`}
+                >
+                  {/* Visual schematic: Floating Left Rail */}
+                  <div className="w-14 h-10 rounded-[8px] bg-surface border border-white/10 p-1.5 flex items-center gap-1.5 shrink-0">
+                    <div className="w-2.5 h-full rounded-[4px] bg-accent/85" />
+                    <div className="flex-1 h-full rounded-[4px] bg-white/[0.06]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink">Lateral Flutuante</p>
+                    <p className="text-[11px] text-muted mt-0.5">Barra vertical arredondada à esquerda.</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onUpdateUserPrefs({ ...userPrefs, navLayout: 'top' })}
+                  className={`p-4 rounded-[12px] border text-left transition cursor-pointer flex items-center gap-3.5 ${
+                    userPrefs.navLayout === 'top'
+                      ? 'bg-elevated border-accent'
+                      : 'bg-canvas border-white/10 hover:bg-elevated'
+                  }`}
+                >
+                  {/* Visual schematic: Floating Top Dock */}
+                  <div className="w-14 h-10 rounded-[8px] bg-surface border border-white/10 p-1.5 flex flex-col gap-1.5 shrink-0">
+                    <div className="w-full h-2.5 rounded-[4px] bg-accent/85" />
+                    <div className="flex-1 w-full rounded-[4px] bg-white/[0.06]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink">Topo Flutuante</p>
+                    <p className="text-[11px] text-muted mt-0.5">Barra horizontal arredondada no topo.</p>
+                  </div>
+                </button>
+              </div>
             </section>
 
             <section className="rounded-[10px] bg-surface border border-white/10 p-5 space-y-4">

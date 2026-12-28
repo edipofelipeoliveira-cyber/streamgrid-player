@@ -15,11 +15,11 @@ import {
   Smiley,
   SquaresFour,
   Television,
-  UserCircle,
   X,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
 import {
+  MAX_PROFILES,
   SKELETON_THEMES,
   type AccentId,
   type CustomThemePalette,
@@ -37,14 +37,18 @@ import {
   type SeriesEpisode,
   type SeriesItem,
   type UserPreferences,
+  type UserProfile,
   type VodItem,
   type WatchHistoryEntry,
   type XtreamConfig,
 } from './types/media';
 import {
+  DEFAULT_PROFILE_ID,
   deleteCatalogCache,
+  deleteProfileStorage,
   loadAccent,
   loadActivePlaylistId,
+  loadActiveProfileId,
   loadCatalogCache,
   loadCustomPalette,
   loadFavorites,
@@ -55,10 +59,11 @@ import {
   loadParentalConfig,
   loadParentalPin,
   loadPlaylists,
-  loadProfileName,
+  loadProfiles,
   loadUserPreferences,
   saveAccent,
   saveActivePlaylistId,
+  saveActiveProfileId,
   saveCatalogCache,
   saveCustomPalette,
   saveFavorites,
@@ -69,7 +74,7 @@ import {
   saveParentalConfig,
   saveParentalPin,
   savePlaylists,
-  saveProfileName,
+  saveProfiles,
   saveUserPreferences,
 } from './services/storage';
 import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './services/demoCatalog';
@@ -79,6 +84,8 @@ import { applyParentalFilter } from './utils/parental';
 import { applyThemeToDocument } from './utils/themeEngine';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
+import { ProfileAvatar } from './components/ProfileAvatar';
+import { ProfileSelectorOverlay } from './components/ProfileSelectorOverlay';
 import { PlaylistModal } from './components/PlaylistModal';
 import { ParentalPinModal } from './components/ParentalPinModal';
 import { HomeView } from './components/HomeView';
@@ -121,36 +128,51 @@ interface PendingPinRequest {
   mode: 'verify' | 'setup';
   title?: string;
   subtitle?: string;
+  expectedPin?: string;
   onSuccess: (pin: string) => void;
 }
 
 export default function App() {
+  const [profiles, setProfiles] = useState<UserProfile[]>(() => loadProfiles());
+  const [activeProfileId, setActiveProfileId] = useState<string>(() => loadActiveProfileId());
+  const [showProfileGate, setShowProfileGate] = useState<boolean>(() => loadProfiles().length > 1);
+  const [profileGateDismissable, setProfileGateDismissable] = useState<boolean>(() => loadProfiles().length <= 1);
+
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === activeProfileId) || profiles[0],
+    [profiles, activeProfileId]
+  );
+  const profileName = activeProfile?.name || 'Perfil Principal';
+
   const [playlists, setPlaylists] = useState<PlaylistSource[]>(() => loadPlaylists());
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(() => loadActivePlaylistId());
   const [catalog, setCatalog] = useState<PlaylistCatalog | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
-  const [kidsLocked, setKidsLockedState] = useState<boolean>(() => loadKidsLocked());
+  const [kidsLocked, setKidsLockedState] = useState<boolean>(() => loadKidsLocked(activeProfileId));
   const [parentalPin, setParentalPinState] = useState<string>(() => loadParentalPin());
-  const [parentalConfig, setParentalConfigState] = useState<ParentalConfig>(() => loadParentalConfig());
+  const [parentalConfig, setParentalConfigState] = useState<ParentalConfig>(() => loadParentalConfig(activeProfileId));
   const [parentalUnlocked, setParentalUnlocked] = useState<boolean>(false);
   const [pinRequest, setPinRequest] = useState<PendingPinRequest | null>(null);
 
-  const [profileName, setProfileNameState] = useState<string>(() => loadProfileName());
-  const [userPrefs, setUserPrefsState] = useState<UserPreferences>(() => loadUserPreferences());
+  const [userPrefs, setUserPrefsState] = useState<UserPreferences>(() => loadUserPreferences(activeProfileId));
   const [metadataSettings, setMetadataSettingsState] = useState<MetadataSettings>(() => loadMetadataSettings());
 
-  const [nav, setNav] = useState<NavSection>(() => (loadKidsLocked() ? 'kids' : 'home'));
+  const [nav, setNav] = useState<NavSection>(() =>
+    loadKidsLocked(activeProfileId) || activeProfile?.isKids ? 'kids' : 'home'
+  );
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 
-  const [accent, setAccent] = useState<AccentId>(() => loadAccent());
-  const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() => loadCustomPalette());
+  const [accent, setAccent] = useState<AccentId>(() => loadAccent(activeProfileId));
+  const [customPalette, setCustomPalette] = useState<Partial<CustomThemePalette> | null>(() =>
+    loadCustomPalette(activeProfileId)
+  );
   const [groupDuplicates, setGroupDuplicates] = useState<boolean>(() => loadGroupDuplicates());
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
-  const [history, setHistory] = useState<WatchHistoryEntry[]>(() => loadHistory());
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites(activeProfileId));
+  const [history, setHistory] = useState<WatchHistoryEntry[]>(() => loadHistory(activeProfileId));
 
   const [selectedChannel, setSelectedChannel] = useState<LiveChannel | null>(null);
   const [previousChannel, setPreviousChannel] = useState<LiveChannel | null>(null);
@@ -172,10 +194,13 @@ export default function App() {
     }, 3200);
   }, []);
 
-  const updateUserPrefs = useCallback((next: UserPreferences) => {
-    setUserPrefsState(next);
-    saveUserPreferences(next);
-  }, []);
+  const updateUserPrefs = useCallback(
+    (next: UserPreferences) => {
+      setUserPrefsState(next);
+      saveUserPreferences(next, activeProfileId);
+    },
+    [activeProfileId]
+  );
 
   const updateMetadataSettings = useCallback((patch: Partial<MetadataSettings>) => {
     setMetadataSettingsState((prev) => {
@@ -185,13 +210,16 @@ export default function App() {
     });
   }, []);
 
-  const updateParentalConfig = useCallback((patch: Partial<ParentalConfig>) => {
-    setParentalConfigState((prev) => {
-      const next = { ...prev, ...patch };
-      saveParentalConfig(next);
-      return next;
-    });
-  }, []);
+  const updateParentalConfig = useCallback(
+    (patch: Partial<ParentalConfig>) => {
+      setParentalConfigState((prev) => {
+        const next = { ...prev, ...patch };
+        saveParentalConfig(next, activeProfileId);
+        return next;
+      });
+    },
+    [activeProfileId]
+  );
 
   const handleSaveParentalPin = useCallback(
     (pin: string) => {
@@ -239,7 +267,7 @@ export default function App() {
   const handleSetKidsLocked = useCallback(
     (locked: boolean) => {
       setKidsLockedState(locked);
-      saveKidsLocked(locked);
+      saveKidsLocked(locked, activeProfileId);
       if (locked) {
         setNav('kids');
         setNavHistory([]);
@@ -249,14 +277,119 @@ export default function App() {
         showToast('Trava Infantil desativada.');
       }
     },
+    [activeProfileId, showToast]
+  );
+
+  const activateProfile = useCallback(
+    (prof: UserProfile) => {
+      const pid = prof.id || DEFAULT_PROFILE_ID;
+      setActiveProfileId(pid);
+      saveActiveProfileId(pid);
+
+      // Load 100% isolated personal cache for this profile
+      const nextAccent = loadAccent(pid);
+      const nextPalette = loadCustomPalette(pid);
+      const nextKidsLocked = loadKidsLocked(pid);
+
+      setAccent(nextAccent);
+      setCustomPalette(nextPalette);
+      setFavoriteIds(loadFavorites(pid));
+      setHistory(loadHistory(pid));
+      setUserPrefsState(loadUserPreferences(pid));
+      setParentalConfigState(loadParentalConfig(pid));
+      setKidsLockedState(nextKidsLocked);
+
+      setParentalUnlocked(false);
+      setFullscreenTarget(null);
+      setPendingOpenMovie(null);
+      setPendingOpenSeries(null);
+      setNavHistory([]);
+      setMobileDrawerOpen(false);
+      setNav(nextKidsLocked || prof.isKids ? 'kids' : 'home');
+      setShowProfileGate(false);
+      setProfileGateDismissable(true);
+      showToast(`Perfil ativo: ${prof.name}`);
+    },
     [showToast]
   );
 
-  const handleSaveProfileName = useCallback((name: string) => {
-    const clean = name.trim() || 'Perfil Principal';
-    setProfileNameState(clean);
-    saveProfileName(clean);
-  }, []);
+  const handleSelectProfileFromGate = useCallback(
+    (prof: UserProfile) => {
+      if (prof.pin && prof.pin.length === 4) {
+        setPinRequest({
+          mode: 'verify',
+          title: `Perfil: ${prof.name}`,
+          subtitle: 'Digite o PIN de 4 dígitos deste perfil para entrar.',
+          expectedPin: prof.pin,
+          onSuccess: () => {
+            setPinRequest(null);
+            activateProfile(prof);
+          },
+        });
+        return;
+      }
+      activateProfile(prof);
+    },
+    [activateProfile]
+  );
+
+  const handleCreateProfile = useCallback(
+    (draft: Omit<UserProfile, 'id' | 'createdAt'>) => {
+      if (profiles.length >= MAX_PROFILES) {
+        showToast(`Limite atual de ${MAX_PROFILES} perfis atingido.`);
+        return;
+      }
+      const newProf: UserProfile = {
+        ...draft,
+        id: `prof_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now(),
+      };
+      const next = [...profiles, newProf];
+      setProfiles(next);
+      saveProfiles(next);
+      activateProfile(newProf);
+    },
+    [profiles, activateProfile, showToast]
+  );
+
+  const handleUpdateProfile = useCallback(
+    (profileId: string, patch: Partial<Omit<UserProfile, 'id' | 'createdAt'>>) => {
+      setProfiles((prev) => {
+        const next = prev.map((p) => (p.id === profileId ? { ...p, ...patch } : p));
+        saveProfiles(next);
+        return next;
+      });
+      showToast('Perfil atualizado.');
+    },
+    [showToast]
+  );
+
+  const handleDeleteProfile = useCallback(
+    (profileId: string) => {
+      if (profiles.length <= 1) return;
+      deleteProfileStorage(profileId);
+      const next = profiles.filter((p) => p.id !== profileId);
+      setProfiles(next);
+      saveProfiles(next);
+      if (profileId === activeProfileId && next[0]) {
+        activateProfile(next[0]);
+      }
+      showToast('Perfil e cache local excluídos.');
+    },
+    [profiles, activeProfileId, activateProfile, showToast]
+  );
+
+  const handleSaveProfileName = useCallback(
+    (name: string) => {
+      const clean = name.trim() || 'Perfil Principal';
+      setProfiles((prev) => {
+        const next = prev.map((p) => (p.id === activeProfileId ? { ...p, name: clean } : p));
+        saveProfiles(next);
+        return next;
+      });
+    },
+    [activeProfileId]
+  );
 
   const navigateTo = useCallback(
     (next: NavSection) => {
@@ -294,6 +427,10 @@ export default function App() {
       setPinRequest(null);
       return;
     }
+    if (showProfileGate && profileGateDismissable) {
+      setShowProfileGate(false);
+      return;
+    }
     if (fullscreenTarget) {
       setFullscreenTarget(null);
       return;
@@ -316,7 +453,17 @@ export default function App() {
     if (nav !== 'home') {
       setNav('home');
     }
-  }, [pinRequest, fullscreenTarget, showAddModal, mobileDrawerOpen, kidsLocked, navHistory, nav]);
+  }, [
+    pinRequest,
+    showProfileGate,
+    profileGateDismissable,
+    fullscreenTarget,
+    showAddModal,
+    mobileDrawerOpen,
+    kidsLocked,
+    navHistory,
+    nav,
+  ]);
 
   useEffect(() => {
     const onPopState = () => handleGoBack();
@@ -327,9 +474,9 @@ export default function App() {
   useEffect(() => {
     const validTheme = SKELETON_THEMES.some((t) => t.id === accent) ? accent : 'vistuno';
     applyThemeToDocument(validTheme, customPalette);
-    saveAccent(validTheme);
-    saveCustomPalette(customPalette);
-  }, [accent, customPalette]);
+    saveAccent(validTheme, activeProfileId);
+    saveCustomPalette(customPalette, activeProfileId);
+  }, [accent, customPalette, activeProfileId]);
 
   // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
@@ -476,37 +623,46 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePlaylist?.id]);
 
-  const recordHistory = useCallback((entry: Omit<WatchHistoryEntry, 'watchedAt'>) => {
-    setHistory((prev) => {
-      const next: WatchHistoryEntry[] = [
-        { ...entry, watchedAt: Date.now() },
-        ...prev.filter((item) => item.id !== entry.id),
-      ].slice(0, 60);
-      saveHistory(next);
-      return next;
-    });
-  }, []);
+  const recordHistory = useCallback(
+    (entry: Omit<WatchHistoryEntry, 'watchedAt'>) => {
+      setHistory((prev) => {
+        const next: WatchHistoryEntry[] = [
+          { ...entry, watchedAt: Date.now() },
+          ...prev.filter((item) => item.id !== entry.id),
+        ].slice(0, 60);
+        saveHistory(next, activeProfileId);
+        return next;
+      });
+    },
+    [activeProfileId]
+  );
 
-  const updateHistoryProgress = useCallback((id: string, progressSec: number, durationSec: number) => {
-    if (progressSec < 3 || durationSec < 10) return;
-    setHistory((prev) => {
-      const idx = prev.findIndex((h) => h.id === id);
-      if (idx === -1) return prev;
-      const updated = [...prev];
-      updated[idx] = { ...updated[idx], progressSec, durationSec };
-      saveHistory(updated);
-      return updated;
-    });
-  }, []);
+  const updateHistoryProgress = useCallback(
+    (id: string, progressSec: number, durationSec: number) => {
+      if (progressSec < 3 || durationSec < 10) return;
+      setHistory((prev) => {
+        const idx = prev.findIndex((h) => h.id === id);
+        if (idx === -1) return prev;
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], progressSec, durationSec };
+        saveHistory(updated, activeProfileId);
+        return updated;
+      });
+    },
+    [activeProfileId]
+  );
 
-  const toggleFavorite = useCallback((id: string) => {
-    setFavoriteIds((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((x) => x !== id) : [id, ...prev];
-      saveFavorites(next);
-      return next;
-    });
-  }, []);
+  const toggleFavorite = useCallback(
+    (id: string) => {
+      setFavoriteIds((prev) => {
+        const exists = prev.includes(id);
+        const next = exists ? prev.filter((x) => x !== id) : [id, ...prev];
+        saveFavorites(next, activeProfileId);
+        return next;
+      });
+    },
+    [activeProfileId]
+  );
 
   const persistPlaylists = (nextList: PlaylistSource[], nextActiveId: string | null) => {
     setPlaylists(nextList);
@@ -907,8 +1063,14 @@ export default function App() {
     );
   }
 
+  const isTopNav = userPrefs.navLayout === 'top';
+
   return (
-    <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row bg-canvas text-ink">
+    <div
+      className={`fixed inset-0 w-full h-full overflow-hidden flex flex-col ${
+        isTopNav ? '' : 'md:flex-row'
+      } bg-canvas text-ink`}
+    >
       {/* MOBILE TOP BAR (< md) — Ultra-clean, compact, zero clutter */}
       <header className="md:hidden shrink-0 pt-safe bg-surface border-b border-white/10 z-30">
         <div className="h-12 px-3 flex items-center justify-between gap-2">
@@ -942,114 +1104,264 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigateTo('search')}
-            aria-label="Buscar"
-            className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
-              nav === 'search' ? 'bg-accent text-accent-fg' : 'text-ink hover:bg-white/5'
-            }`}
-          >
-            <MagnifyingGlass size={19} weight="regular" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigateTo('search')}
+              aria-label="Buscar"
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
+                nav === 'search' ? 'bg-accent text-accent-fg' : 'text-ink hover:bg-white/5'
+              }`}
+            >
+              <MagnifyingGlass size={19} weight="regular" />
+            </button>
 
-      {/* DESKTOP / SMART TV COLLAPSED NARROW RAIL (76px–80px) — Exact DESIGN.md & Reference Mockup */}
-      <aside className="hidden md:flex w-[80px] shrink-0 bg-surface border-r border-white/10 flex-col items-center justify-between py-6 z-20 select-none">
-        {/* Top: Isolated V Symbol only */}
-        <button
-          type="button"
-          onClick={() => navigateTo('home')}
-          title="VISTUNO — Início"
-          className="p-2 rounded-[10px] hover:bg-white/5 transition cursor-pointer"
-        >
-          <VistunoLogo size="md" showWordmark={false} />
-        </button>
-
-        {/* Center: Clean Monochrome Icons with 3.5px left #25DCC3 active indicator */}
-        <nav className="flex flex-col items-center gap-2 w-full" aria-label="Navegação principal">
-          {RAIL_PRIMARY_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = nav === item.id;
-            return (
-              <div key={item.id} className="relative w-full flex items-center justify-center">
-                {active && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-accent" />
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
-                    active
-                      ? 'bg-elevated text-ink'
-                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <Icon size={22} weight={active ? 'fill' : 'regular'} />
-                </button>
-              </div>
-            );
-          })}
-        </nav>
-
-        {/* Bottom: Parental Session Status, Profile & Settings */}
-        <div className="flex flex-col items-center gap-2 w-full">
-          {parentalConfig.enabled && parentalPin && (
             <button
               type="button"
               onClick={() => {
-                if (parentalUnlocked) {
-                  setParentalUnlocked(false);
-                  showToast('Controle Parental trancado.');
-                } else {
-                  requestParentalUnlock('Desbloquear sessão parental', () => {});
-                }
+                setProfileGateDismissable(true);
+                setShowProfileGate(true);
               }}
-              title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
-              aria-label="Status do Controle Parental"
-              className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
-                parentalUnlocked
-                  ? 'text-accent bg-elevated'
-                  : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-              }`}
+              aria-label={`Trocar perfil (${profileName})`}
+              title={`Perfil: ${profileName}`}
+              className="rounded-[7px] cursor-pointer shrink-0"
             >
-              {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            title={`${profileName} • Adicionar playlist`}
-            aria-label="Perfil e playlists"
-            className="w-11 h-11 rounded-[10px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
-          >
-            <UserCircle size={22} weight="regular" />
-          </button>
-
-          <div className="relative w-full flex items-center justify-center">
-            {nav === 'settings' && (
-              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-7 rounded-r-full bg-accent" />
-            )}
-            <button
-              type="button"
-              onClick={() => navigateTo('settings')}
-              title="Configurações"
-              aria-label="Configurações"
-              className={`w-11 h-11 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
-                nav === 'settings'
-                  ? 'bg-elevated text-ink'
-                  : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-              }`}
-            >
-              <Gear size={22} weight={nav === 'settings' ? 'fill' : 'regular'} />
+              <ProfileAvatar
+                avatarId={activeProfile?.avatarId}
+                customImageUrl={activeProfile?.customAvatarDataUrl}
+                name={profileName}
+                size="xs"
+              />
             </button>
           </div>
         </div>
-      </aside>
+      </header>
+
+      {/* DESKTOP / SMART TV FLOATING ROUNDED NAVIGATION — Left Dock OR Top Dock per user preference */}
+      {isTopNav ? (
+        <div className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
+          <header className="w-full max-w-6xl h-14 px-3.5 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex items-center justify-between gap-3 select-none">
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              title="VISTUNO — Início"
+              className="px-1.5 py-1 rounded-[12px] hover:bg-white/5 transition cursor-pointer shrink-0"
+            >
+              <VistunoLogo size="sm" />
+            </button>
+
+            <nav
+              className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+              aria-label="Navegação principal"
+            >
+              {RAIL_PRIMARY_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = nav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`relative h-9 px-3 rounded-[12px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
+                      active
+                        ? 'bg-elevated text-ink'
+                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                    <span className="hidden lg:inline">{item.shortLabel}</span>
+                    {active && (
+                      <span className="absolute bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-accent" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {parentalConfig.enabled && parentalPin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (parentalUnlocked) {
+                      setParentalUnlocked(false);
+                      showToast('Controle Parental trancado.');
+                    } else {
+                      requestParentalUnlock('Desbloquear sessão parental', () => {});
+                    }
+                  }}
+                  title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
+                  aria-label="Status do Controle Parental"
+                  className={`w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                    parentalUnlocked
+                      ? 'text-accent bg-elevated'
+                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {parentalUnlocked ? <LockOpen size={18} weight="regular" /> : <LockSimple size={18} weight="regular" />}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                title="Adicionar ou gerenciar playlist"
+                aria-label="Adicionar playlist"
+                className="w-9 h-9 rounded-[11px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+              >
+                <Plus size={18} weight="bold" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileGateDismissable(true);
+                  setShowProfileGate(true);
+                }}
+                title={`Perfil: ${profileName} • Trocar perfil`}
+                aria-label="Trocar perfil"
+                className="w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+              >
+                <ProfileAvatar
+                  avatarId={activeProfile?.avatarId}
+                  customImageUrl={activeProfile?.customAvatarDataUrl}
+                  name={profileName}
+                  size="xs"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('settings')}
+                title="Configurações"
+                aria-label="Configurações"
+                className={`relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                  nav === 'settings'
+                    ? 'bg-elevated text-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                }`}
+              >
+                <Gear size={19} weight={nav === 'settings' ? 'fill' : 'regular'} />
+              </button>
+            </div>
+          </header>
+        </div>
+      ) : (
+        <aside className="hidden md:flex w-[72px] shrink-0 my-3 ml-3 rounded-[20px] bg-surface/95 backdrop-blur-md border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.48)] flex-col items-center justify-between py-5 z-20 select-none">
+          {/* Top: Isolated V Symbol only */}
+          <button
+            type="button"
+            onClick={() => navigateTo('home')}
+            title="VISTUNO — Início"
+            className="p-2 rounded-[12px] hover:bg-white/5 transition cursor-pointer"
+          >
+            <VistunoLogo size="md" showWordmark={false} />
+          </button>
+
+          {/* Center: Clean Monochrome Icons with floating left accent indicator */}
+          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegação principal">
+            {RAIL_PRIMARY_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = nav === item.id;
+              return (
+                <div key={item.id} className="relative w-full flex items-center justify-center">
+                  {active && (
+                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                      active
+                        ? 'bg-elevated text-ink'
+                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <Icon size={21} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
+                  </button>
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Bottom: Parental Session Status, Add Playlist, Profile Avatar & Settings */}
+          <div className="flex flex-col items-center gap-1.5 w-full px-2">
+            {parentalConfig.enabled && parentalPin && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (parentalUnlocked) {
+                    setParentalUnlocked(false);
+                    showToast('Controle Parental trancado.');
+                  } else {
+                    requestParentalUnlock('Desbloquear sessão parental', () => {});
+                  }
+                }}
+                title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
+                aria-label="Status do Controle Parental"
+                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                  parentalUnlocked
+                    ? 'text-accent bg-elevated'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                }`}
+              >
+                {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              title="Adicionar ou gerenciar playlist"
+              aria-label="Adicionar playlist"
+              className="w-11 h-11 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+            >
+              <Plus size={19} weight="bold" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setProfileGateDismissable(true);
+                setShowProfileGate(true);
+              }}
+              title={`Perfil: ${profileName} • Trocar perfil`}
+              aria-label="Trocar perfil"
+              className="w-11 h-11 rounded-[12px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+            >
+              <ProfileAvatar
+                avatarId={activeProfile?.avatarId}
+                customImageUrl={activeProfile?.customAvatarDataUrl}
+                name={profileName}
+                size="xs"
+              />
+            </button>
+
+            <div className="relative w-full flex items-center justify-center">
+              {nav === 'settings' && (
+                <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
+              )}
+              <button
+                type="button"
+                onClick={() => navigateTo('settings')}
+                title="Configurações"
+                aria-label="Configurações"
+                className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                  nav === 'settings'
+                    ? 'bg-elevated text-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                }`}
+              >
+                <Gear size={21} weight={nav === 'settings' ? 'fill' : 'regular'} />
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
 
       {/* MAIN CONTENT VIEWPORT */}
       <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-canvas">
@@ -1212,6 +1524,7 @@ export default function App() {
           />
         ) : nav === 'search' && filteredCatalog ? (
           <SearchView
+            profileId={activeProfileId}
             channels={filteredCatalog.liveChannels}
             movies={filteredCatalog.vodItems}
             series={filteredCatalog.seriesItems}
@@ -1247,7 +1560,7 @@ export default function App() {
             onToggleFavorite={toggleFavorite}
             onClearHistory={() => {
               setHistory([]);
-              saveHistory([]);
+              saveHistory([], activeProfileId);
               showToast('Histórico limpo.');
             }}
           />
@@ -1259,6 +1572,8 @@ export default function App() {
             accent={accent}
             customPalette={customPalette}
             groupDuplicates={groupDuplicates}
+            activeProfile={activeProfile}
+            profilesCount={profiles.length}
             profileName={profileName}
             hasParentalPin={Boolean(parentalPin)}
             parentalConfig={parentalConfig}
@@ -1283,6 +1598,10 @@ export default function App() {
               }
             }}
             onChangeProfileName={handleSaveProfileName}
+            onOpenProfileSwitcher={() => {
+              setProfileGateDismissable(true);
+              setShowProfileGate(true);
+            }}
             onOpenKidsMode={() => navigateTo('kids')}
             onChangeAccent={(nextTheme) => {
               setAccent(nextTheme);
@@ -1325,15 +1644,43 @@ export default function App() {
             className="w-72 max-w-[82vw] h-full bg-surface border-r border-white/10 flex flex-col justify-between pt-safe pb-safe shadow-2xl"
           >
             <div className="flex flex-col min-h-0 flex-1">
-              <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between">
-                <VistunoLogo size="sm" subtitle={profileName} />
+              <div className="px-4 py-4 border-b border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <VistunoLogo size="sm" />
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    aria-label="Fechar menu"
+                    className="w-9 h-9 rounded-[8px] bg-elevated text-ink flex items-center justify-center cursor-pointer"
+                  >
+                    <X size={18} weight="bold" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  aria-label="Fechar menu"
-                  className="w-9 h-9 rounded-[8px] bg-elevated text-ink flex items-center justify-center cursor-pointer"
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    setProfileGateDismissable(true);
+                    setShowProfileGate(true);
+                  }}
+                  className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-[10px] bg-canvas border border-white/10 text-left cursor-pointer"
                 >
-                  <X size={18} weight="bold" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ProfileAvatar
+                      avatarId={activeProfile?.avatarId}
+                      customImageUrl={activeProfile?.customAvatarDataUrl}
+                      name={profileName}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-ink truncate">{profileName}</p>
+                      <p className="text-[10px] text-muted">{profiles.length}/{MAX_PROFILES} perfis</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded-[6px] bg-elevated text-[10px] font-semibold text-accent shrink-0">
+                    Trocar
+                  </span>
                 </button>
               </div>
 
@@ -1415,13 +1762,27 @@ export default function App() {
         />
       )}
 
-      {/* Global Parental Control PIN Prompt */}
+      {/* Netflix-style "Quem está assistindo?" Profile Switcher Overlay */}
+      {showProfileGate && (
+        <ProfileSelectorOverlay
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          canDismiss={profileGateDismissable}
+          onSelectProfile={handleSelectProfileFromGate}
+          onCreateProfile={handleCreateProfile}
+          onUpdateProfile={handleUpdateProfile}
+          onDeleteProfile={handleDeleteProfile}
+          onClose={() => setShowProfileGate(false)}
+        />
+      )}
+
+      {/* Global Parental Control / Profile PIN Prompt */}
       {pinRequest && (
         <ParentalPinModal
           mode={pinRequest.mode}
           title={pinRequest.title}
           subtitle={pinRequest.subtitle}
-          expectedPin={parentalPin}
+          expectedPin={pinRequest.expectedPin ?? parentalPin}
           onSuccess={pinRequest.onSuccess}
           onCancel={() => setPinRequest(null)}
         />
