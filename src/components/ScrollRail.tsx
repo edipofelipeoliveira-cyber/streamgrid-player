@@ -68,10 +68,10 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
         </div>
       </div>
 
-      {/* Generous padding around scroll track guarantees scale(1.03) + 3px outline-offset NEVER clips on any edge */}
+      {/* Generous padding + matching scroll-px-5 ensures snap-start keeps a 20px left buffer so the 1st card's scale + focus ring NEVER clip */}
       <div
         ref={scrollerRef}
-        className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-4 -mx-4 snap-x scroll-smooth"
+        className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-5 -mx-5 scroll-px-5 snap-x scroll-smooth"
       >
         {children}
       </div>

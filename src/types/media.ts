@@ -344,7 +344,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   },
 };
 
-export type MetadataProviderOrigin = 'source' | 'source_api' | 'tmdb_user_key';
+export type MetadataProviderOrigin = 'source' | 'source_api' | 'tvmaze_open' | 'tmdb_user_key';
 
 export interface EnrichedMetadataRecord {
   itemKey: string;
@@ -366,14 +366,16 @@ export interface EnrichedMetadataRecord {
 }
 
 export interface MetadataSettings {
-  enableSourceDetails: boolean; // Xtream get_vod_info (from user's own source)
-  enableExternalProvider: boolean; // Opt-in external provider (disabled by default)
-  tmdbApiKey: string; // Optional user-provided personal validation key
+  enableSourceDetails: boolean; // Xtream get_vod_info & get_series_info (from user's own source)
+  enableOpenHeroArtwork: boolean; // Free CC BY-SA 4.0 TVMaze 1080p backdrops for Home Hero Series
+  enableExternalProvider: boolean; // Opt-in personal validation TMDB key (disabled by default)
+  tmdbApiKey: string; // Optional user-provided personal validation key/token
   language: string; // e.g. 'pt-BR'
 }
 
 export const DEFAULT_METADATA_SETTINGS: MetadataSettings = {
   enableSourceDetails: true,
+  enableOpenHeroArtwork: true,
   enableExternalProvider: false,
   tmdbApiKey: '',
   language: 'pt-BR',

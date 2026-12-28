@@ -39,7 +39,12 @@ import type {
 } from '../types/media';
 import { groupLiveChannels, groupVodItems } from '../utils/dedupe';
 import { isItemRestricted } from '../utils/parental';
-import { getCachedMetadata, removeCachedMetadata, resolveEnrichedMetadata } from '../services/metadataEnricher';
+import {
+  getCachedMetadata,
+  removeCachedMetadata,
+  resolveEnrichedMetadata,
+  upgradeKnownImageUrl,
+} from '../services/metadataEnricher';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
 
@@ -192,6 +197,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return () => window.clearInterval(id);
   }, []);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [heroUseRawArt, setHeroUseRawArt] = useState(false);
+  const [heroImgRatio, setHeroImgRatio] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<string>('__for_you__');
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailMovie, setDetailMovie] = useState<GroupedVod | null>(null);
@@ -336,40 +343,55 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const safeHeroIdx = heroSlides.length > 0 ? heroIdx % heroSlides.length : 0;
   const activeHero = heroSlides[safeHeroIdx] || null;
 
+  const activeHeroEnrichedBackdrop = activeHero ? enrichedMap[activeHero.id]?.backdrop : undefined;
+
   useEffect(() => {
     setHeroImgFailed(false);
-  }, [activeHero?.id]);
+    setHeroUseRawArt(false);
+    setHeroImgRatio(null);
+  }, [activeHero?.id, activeHeroEnrichedBackdrop]);
 
-  // Background enrichment of active Hero item (layer 2: user's own Xtream get_vod_info; layer 3: opt-in user TMDB key)
+  // Background sequential enrichment strictly for the 7 daily Home Hero Carousel items
+  // Layer 1: source get_vod_info & get_series_info; Layer 2: opt-in TMDB personal key; Layer 3: free TVMaze CC BY-SA for series
   useEffect(() => {
-    if (!activeHero) return;
-    const cached = getCachedMetadata(activeHero.id);
-    if (cached) {
-      setEnrichedMap((prev) => (prev[activeHero.id] ? prev : { ...prev, [activeHero.id]: cached }));
-      return;
-    }
-    if (activeHero.backdrop && activeHero.plot) return;
-
+    if (heroSlides.length === 0) return;
     let cancelled = false;
-    resolveEnrichedMetadata({
-      itemKey: activeHero.id,
-      itemId: activeHero.itemId,
-      kind: activeHero.kind,
-      rawTitle: activeHero.rawTitle,
-      year: activeHero.year,
-      hasBackdrop: Boolean(activeHero.backdrop),
-      hasPlot: Boolean(activeHero.plot),
-      playlist: activePlaylist,
-      settings: metadataSettings,
-    }).then((rec) => {
-      if (rec && !cancelled) {
-        setEnrichedMap((prev) => ({ ...prev, [activeHero.id]: rec }));
+
+    const orderedSlides = activeHero
+      ? [activeHero, ...heroSlides.filter((s) => s.id !== activeHero.id)]
+      : heroSlides;
+
+    (async () => {
+      for (const slide of orderedSlides) {
+        if (cancelled) break;
+        const rec = await resolveEnrichedMetadata({
+          itemKey: slide.id,
+          itemId: slide.itemId,
+          kind: slide.kind,
+          rawTitle: slide.rawTitle,
+          year: slide.year,
+          hasBackdrop: Boolean(slide.backdrop),
+          hasPlot: Boolean(slide.plot),
+          heroOnly: true,
+          playlist: activePlaylist,
+          settings: metadataSettings,
+        });
+        if (rec && !cancelled) {
+          setEnrichedMap((prev) => {
+            const existing = prev[slide.id];
+            if (existing && existing.fetchedAt === rec.fetchedAt && existing.backdrop === rec.backdrop) {
+              return prev;
+            }
+            return { ...prev, [slide.id]: rec };
+          });
+        }
       }
-    });
+    })();
+
     return () => {
       cancelled = true;
     };
-  }, [activeHero, activePlaylist, metadataSettings]);
+  }, [heroSlides, activeHero?.id, activePlaylist, metadataSettings]);
 
   // Enrich detail modal movie on open
   useEffect(() => {
@@ -423,15 +445,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const activeHeroFavId = activeHeroPrimaryMovie?.id || activeHero?.seriesItem?.id || '';
   const heroIsFav = activeHeroFavId ? favorites.has(activeHeroFavId) : false;
 
-  const heroArtUrl =
+  const rawHeroArtUrl =
     activeHeroEnriched?.backdrop ||
     activeHero?.backdrop ||
     activeHeroEnriched?.poster ||
     activeHero?.poster;
-  const heroPlot = activeHero?.plot || activeHeroEnriched?.plot;
+  const upgradedHeroArtUrl = upgradeKnownImageUrl(rawHeroArtUrl, 'w1280');
+  const heroArtUrl = heroUseRawArt ? rawHeroArtUrl : upgradedHeroArtUrl;
+  const isHeroPortraitArt = heroImgRatio !== null && heroImgRatio < 1.2;
+  const heroPlot = activeHeroEnriched?.plot || activeHero?.plot;
   const heroYear = activeHero?.year || activeHeroEnriched?.year;
-  const heroRating = activeHero?.rating || activeHeroEnriched?.rating;
+  const heroRating = activeHeroEnriched?.rating || activeHero?.rating;
   const heroGenre = activeHeroEnriched?.genre || activeHero?.categoryName;
+  const heroExternalCredit =
+    activeHeroEnriched?.provider === 'tmdb_user_key'
+      ? 'Arte: TMDB'
+      : activeHeroEnriched?.provider === 'tvmaze_open'
+        ? 'Arte: TVMaze (CC BY-SA)'
+        : null;
 
   const featuredMovies = useMemo(() => {
     const pool = tabMovies.length > 0 ? tabMovies : safeMovies;
@@ -960,31 +991,61 @@ export const HomeView: React.FC<HomeViewProps> = ({
         className="relative w-full min-h-[280px] sm:min-h-[440px] lg:min-h-[510px] flex items-end overflow-hidden group/hero"
       >
         {heroArtUrl && !heroImgFailed ? (
-          <img
-            key={`${activeHero?.id}-${heroArtUrl}`}
-            src={heroArtUrl}
-            alt=""
-            aria-hidden="true"
-            onError={() => setHeroImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-[70%_25%] opacity-75 transition-opacity duration-500"
-          />
+          <>
+            <img
+              key={`${activeHero?.id}-${heroArtUrl}`}
+              src={heroArtUrl}
+              alt=""
+              aria-hidden="true"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                  setHeroImgRatio(img.naturalWidth / img.naturalHeight);
+                }
+              }}
+              onError={() => {
+                if (!heroUseRawArt && rawHeroArtUrl && rawHeroArtUrl !== upgradedHeroArtUrl) {
+                  setHeroUseRawArt(true);
+                } else {
+                  setHeroImgFailed(true);
+                }
+              }}
+              className={
+                isHeroPortraitArt
+                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-35 blur-2xl scale-110 transition-opacity duration-500'
+                  : 'absolute inset-0 w-full h-full object-cover object-[68%_22%] opacity-90 transition-opacity duration-500'
+              }
+            />
+
+            {/* When source only supplies a vertical 2:3 poster, display crisp uncropped key art on the right instead of zooming across faces */}
+            {isHeroPortraitArt && (
+              <div className="hidden sm:flex absolute right-10 lg:right-20 top-1/2 -translate-y-1/2 z-[5] pointer-events-none">
+                <img
+                  src={heroArtUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="max-h-[320px] lg:max-h-[400px] w-auto rounded-[12px] object-contain shadow-2xl border border-white/15"
+                />
+              </div>
+            )}
+          </>
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-[#101827] via-[#0b1220] to-[#080D16]" />
         )}
 
-        {/* Directional #080D16 Masks per DESIGN.md */}
+        {/* Directional #080D16 Masks per DESIGN.md — clear text legibility on left, vivid HD art on right */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(90deg, #080D16 0%, rgba(8,13,22,0.92) 38%, rgba(8,13,22,0.42) 68%, rgba(8,13,22,0.12) 100%)',
+              'linear-gradient(90deg, #080D16 0%, rgba(8,13,22,0.88) 32%, rgba(8,13,22,0.34) 58%, rgba(8,13,22,0.06) 100%)',
           }}
         />
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(0deg, #080D16 0%, rgba(8,13,22,0.68) 28%, rgba(8,13,22,0.08) 65%, rgba(8,13,22,0.35) 100%)',
+              'linear-gradient(0deg, #080D16 0%, rgba(8,13,22,0.58) 22%, rgba(8,13,22,0.04) 55%, rgba(8,13,22,0.22) 100%)',
           }}
         />
 
@@ -1121,35 +1182,42 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {heroSlides.length > 1 && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              {heroSlides.map((slide, idx) => {
-                const isActive = idx === safeHeroIdx;
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    onClick={() => setHeroIdx(idx)}
-                    aria-label={`Slide ${idx + 1}: ${slide.title}`}
-                    className={`relative h-[3px] rounded-full overflow-hidden transition-all cursor-pointer ${
-                      isActive ? 'w-10 bg-white/25' : 'w-3 bg-white/20 hover:bg-white/40'
-                    }`}
-                  >
-                    {isActive && (
-                      <span
-                        key={`${safeHeroIdx}-${heroPaused ? 'p' : 'r'}-${homePrefs.carouselIntervalSec}`}
-                        style={
-                          {
-                            '--hero-duration': `${homePrefs.carouselIntervalSec || 12}s`,
-                          } as React.CSSProperties
-                        }
-                        className={`block h-full w-full bg-[#25DCC3] rounded-full ${
-                          heroPaused || homePrefs.carouselIntervalSec === 0 ? '' : 'hero-progress-fill'
-                        }`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
+            <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+              {heroExternalCredit && (
+                <span className="text-[10px] font-medium text-[#8996A8]/80 tracking-wide">
+                  {heroExternalCredit}
+                </span>
+              )}
+              <div className="flex items-center gap-1.5">
+                {heroSlides.map((slide, idx) => {
+                  const isActive = idx === safeHeroIdx;
+                  return (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      onClick={() => setHeroIdx(idx)}
+                      aria-label={`Slide ${idx + 1}: ${slide.title}`}
+                      className={`relative h-[3px] rounded-full overflow-hidden transition-all cursor-pointer ${
+                        isActive ? 'w-10 bg-white/25' : 'w-3 bg-white/20 hover:bg-white/40'
+                      }`}
+                    >
+                      {isActive && (
+                        <span
+                          key={`${safeHeroIdx}-${heroPaused ? 'p' : 'r'}-${homePrefs.carouselIntervalSec}`}
+                          style={
+                            {
+                              '--hero-duration': `${homePrefs.carouselIntervalSec || 12}s`,
+                            } as React.CSSProperties
+                          }
+                          className={`block h-full w-full bg-[#25DCC3] rounded-full ${
+                            heroPaused || homePrefs.carouselIntervalSec === 0 ? '' : 'hero-progress-fill'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

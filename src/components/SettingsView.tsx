@@ -30,7 +30,7 @@ import {
   type PlaylistSource,
   type UserPreferences,
 } from '../types/media';
-import { clearMetadataCache, getMetadataCacheCount } from '../services/metadataEnricher';
+import { clearMetadataCache, getMetadataCacheCount, testUserTmdbKey } from '../services/metadataEnricher';
 
 interface SettingsViewProps {
   playlists: PlaylistSource[];
@@ -105,6 +105,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [keywordInput, setKeywordInput] = useState('');
   const [cacheCount, setCacheCount] = useState(() => getMetadataCacheCount());
   const [confirmReset, setConfirmReset] = useState(false);
+  const [tmdbTesting, setTmdbTesting] = useState(false);
+  const [tmdbStatus, setTmdbStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
   const scopedCategories = useMemo(() => {
     const raw =
@@ -544,15 +546,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </section>
 
-            {/* Legal Metadata Enrichment (Source-First + Optional Personal Validation Adapter) */}
+            {/* Legal Metadata Enrichment (Source-First + Open TVMaze + Optional Personal TMDB Key for Home Hero) */}
             <section className="rounded-[10px] bg-[#101827] border border-white/10 p-5 space-y-4 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-sm font-semibold text-[#F4F7FB]">
-                    Enriquecimento de Metadados (Camadas & Conformidade)
+                    Arte &amp; Metadados em Alta Qualidade (Carrossel da Home)
                   </h2>
                   <p className="text-[12px] text-[#8996A8] mt-0.5">
-                    O VISTUNO atua exclusivamente como reprodutor: metadados apenas melhoram sinopse/capa de itens já existentes na sua lista e nunca criam nem alteram URLs de reprodução.
+                    O VISTUNO atua exclusivamente como reprodutor: o enriquecimento busca banners 16:9 em Full HD e sinopses apenas para os 7 destaques da Home e detalhes de títulos já presentes na sua lista.
                   </p>
                 </div>
                 <button
@@ -560,6 +562,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => {
                     clearMetadataCache();
                     setCacheCount(0);
+                    setTmdbStatus(null);
                   }}
                   className="px-3 py-1.5 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] cursor-pointer tabular-nums"
                 >
@@ -571,10 +574,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <label className="flex items-start justify-between gap-3 p-3.5 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
                   <div>
                     <p className="font-semibold text-[#F4F7FB]">
-                      Camada 1 — Detalhes da própria fonte (Xtream get_vod_info)
+                      Camada 1 — Própria fonte (Filmes e Séries)
                     </p>
                     <p className="text-[11px] text-[#8996A8] mt-1 leading-relaxed">
-                      Consulta sinopse, backdrop horizontal, duração e elenco diretamente no servidor da sua própria lista sob demanda, com cache local.
+                      Consulta <code className="text-[#F4F7FB]">get_vod_info</code> e <code className="text-[#F4F7FB]">get_series_info</code> direto na sua lista para puxar sinopse, backdrop 16:9 em alta resolução, elenco e duração com cache de 14 dias.
                     </p>
                   </div>
                   <input
@@ -585,32 +588,91 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </label>
 
-                <div className="p-3.5 rounded-[8px] bg-[#172235] border border-white/10 space-y-2.5">
+                <label className="flex items-start justify-between gap-3 p-3.5 rounded-[8px] bg-[#172235] border border-white/10 cursor-pointer">
+                  <div>
+                    <p className="font-semibold text-[#F4F7FB]">
+                      Camada 2 — Artes 16:9 abertas para Séries (TVMaze)
+                    </p>
+                    <p className="text-[11px] text-[#8996A8] mt-1 leading-relaxed">
+                      Gratuito e sem chave (licença CC BY-SA 4.0 com crédito na tela). Busca fundos panorâmicos 1920×1080 apenas para séries do carrossel da Home quando a lista não fornece backdrop horizontal.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={metadataSettings.enableOpenHeroArtwork}
+                    onChange={(e) => onUpdateMetadataSettings({ enableOpenHeroArtwork: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
+                  />
+                </label>
+
+                <div className="p-3.5 rounded-[8px] bg-[#172235] border border-white/10 space-y-2.5 md:col-span-2">
                   <label className="flex items-start justify-between gap-3 cursor-pointer">
                     <div>
                       <p className="font-semibold text-[#F4F7FB]">
-                        Camada 2 (Opcional) — Validação via TMDB (chave pessoal)
+                        Camada 3 (Opcional) — Artes 16:9 Cinema na Home via TMDB (Chave Pessoal)
                       </p>
                       <p className="text-[11px] text-[#8996A8] mt-0.5 leading-relaxed">
-                        Desativado por padrão. Apenas para validação pessoal usando sua própria API Key/Bearer Token TMDB (uso comercial exige licença TMDB). Só associa correspondências com confiança ≥ 78%.
+                        Desbloqueia banners promocionais 16:9 limpos (sem texto, Full HD) e sinopses oficiais em PT-BR para <strong className="text-[#F4F7FB]">Filmes e Séries</strong> no carrossel da Home. Usa sua própria chave gratuita de validação (uso comercial futuro exige licença TMDB). Só associa correspondências com confiança ≥ 78%.
                       </p>
                     </div>
                     <input
                       type="checkbox"
                       checked={metadataSettings.enableExternalProvider}
-                      onChange={(e) => onUpdateMetadataSettings({ enableExternalProvider: e.target.checked })}
+                      onChange={(e) => {
+                        setTmdbStatus(null);
+                        onUpdateMetadataSettings({ enableExternalProvider: e.target.checked });
+                      }}
                       className="mt-0.5 w-4 h-4 accent-[#25DCC3] shrink-0"
                     />
                   </label>
 
                   {metadataSettings.enableExternalProvider && (
-                    <input
-                      type="password"
-                      value={metadataSettings.tmdbApiKey}
-                      onChange={(e) => onUpdateMetadataSettings({ tmdbApiKey: e.target.value })}
-                      placeholder="Cole sua TMDB API Key (v3) ou Read Access Token (v4)"
-                      className="w-full px-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
-                    />
+                    <div className="space-y-2.5 pt-1">
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="password"
+                          value={metadataSettings.tmdbApiKey}
+                          onChange={(e) => {
+                            setTmdbStatus(null);
+                            onUpdateMetadataSettings({ tmdbApiKey: e.target.value });
+                          }}
+                          placeholder="Cole sua TMDB API Key (v3) ou Read Access Token (v4)"
+                          className="flex-1 px-3 py-2 rounded-[8px] bg-[#080D16] border border-white/10 text-xs text-[#F4F7FB] placeholder-[#8996A8]"
+                        />
+                        <button
+                          type="button"
+                          disabled={tmdbTesting}
+                          onClick={async () => {
+                            setTmdbTesting(true);
+                            const res = await testUserTmdbKey(metadataSettings.tmdbApiKey);
+                            setTmdbStatus(res);
+                            setTmdbTesting(false);
+                          }}
+                          className="px-4 py-2 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {tmdbTesting ? 'Testando...' : 'Testar chave'}
+                        </button>
+                      </div>
+
+                      {tmdbStatus && (
+                        <p className={`text-[11px] font-medium ${tmdbStatus.ok ? 'text-[#25DCC3]' : 'text-[#E5484D]'}`}>
+                          {tmdbStatus.message}
+                        </p>
+                      )}
+
+                      <p className="text-[11px] text-[#8996A8] leading-relaxed">
+                        Como obter em 1 minuto para teste: crie conta gratuita em{' '}
+                        <a
+                          href="https://www.themoviedb.org/settings/api"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#25DCC3] underline"
+                        >
+                          themoviedb.org/settings/api
+                        </a>{' '}
+                        → solicite acesso Developer → copie a <em>API Key</em> ou <em>Read Access Token</em> e cole acima.
+                      </p>
+                    </div>
                   )}
                 </div>
               </div>

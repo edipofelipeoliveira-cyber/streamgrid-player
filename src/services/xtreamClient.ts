@@ -379,8 +379,8 @@ export async function fetchXtreamVodInfo(
     if (!info) return null;
 
     const rawBackdrop = Array.isArray(info.backdrop_path)
-      ? info.backdrop_path[0]
-      : typeof info.backdrop_path === 'string'
+      ? info.backdrop_path.find((u) => typeof u === 'string' && u.trim().length > 0)
+      : typeof info.backdrop_path === 'string' && info.backdrop_path.trim().length > 0
         ? info.backdrop_path
         : undefined;
 
@@ -395,6 +395,58 @@ export async function fetchXtreamVodInfo(
       duration: (info.duration || '').trim() || undefined,
       rating: info.rating ? String(info.rating) : undefined,
       cast: (info.cast || info.actors || '').trim() || undefined,
+      director: (info.director || '').trim() || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches rich Series metadata (including full-res backdrop_path, plot, genre, cast, tmdb_id)
+ * directly from the user's own Xtream Codes source (`get_series_info`).
+ */
+export async function fetchXtreamSeriesInfoMeta(
+  config: XtreamConfig,
+  seriesIdRaw: string
+): Promise<XtreamVodDetails | null> {
+  const cleanId = seriesIdRaw.split(':').pop() || seriesIdRaw;
+  interface SeriesMetaResp {
+    info?: {
+      tmdb_id?: string | number;
+      cover?: string;
+      backdrop_path?: string[] | string;
+      plot?: string;
+      genre?: string;
+      releaseDate?: string;
+      release_date?: string;
+      rating?: string | number;
+      cast?: string;
+      director?: string;
+    };
+  }
+
+  try {
+    const data = await xtreamFetchJson<SeriesMetaResp>(config, 'get_series_info', { series_id: cleanId });
+    const info = data?.info;
+    if (!info) return null;
+
+    const rawBackdrop = Array.isArray(info.backdrop_path)
+      ? info.backdrop_path.find((u) => typeof u === 'string' && u.trim().length > 0)
+      : typeof info.backdrop_path === 'string' && info.backdrop_path.trim().length > 0
+        ? info.backdrop_path
+        : undefined;
+
+    const relDate = info.releaseDate || info.release_date || '';
+    return {
+      tmdbId: info.tmdb_id ? String(info.tmdb_id) : undefined,
+      poster: shouldProxyMediaUrl(info.cover, config.proxyUrl),
+      backdrop: shouldProxyMediaUrl(rawBackdrop, config.proxyUrl),
+      plot: (info.plot || '').trim() || undefined,
+      genre: (info.genre || '').trim() || undefined,
+      year: relDate.slice(0, 4) || undefined,
+      rating: info.rating ? String(info.rating) : undefined,
+      cast: (info.cast || '').trim() || undefined,
       director: (info.director || '').trim() || undefined,
     };
   } catch {
