@@ -1,0 +1,148 @@
+import type { AccentId, PlaylistCatalog, PlaylistSource, WatchHistoryEntry } from '../types/media';
+
+const KEYS = {
+  playlists: 'streamgrid_playlists_v1',
+  activePlaylistId: 'streamgrid_active_playlist_v1',
+  accent: 'streamgrid_accent_v1',
+  favorites: 'streamgrid_favorites_v1',
+  history: 'streamgrid_history_v1',
+  groupDuplicates: 'streamgrid_group_duplicates_v1',
+  hiddenCategories: 'streamgrid_hidden_categories_v1',
+};
+
+const DB_NAME = 'streamgrid_idb_v1';
+const STORE_CATALOGS = 'catalogs';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_CATALOGS)) {
+        db.createObjectStore(STORE_CATALOGS, { keyPath: 'playlistId' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveCatalogCache(catalog: PlaylistCatalog): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CATALOGS, 'readwrite');
+      tx.objectStore(STORE_CATALOGS).put(catalog);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // IndexedDB unavailable in some restricted private modes; continue gracefully
+  }
+}
+
+export async function loadCatalogCache(playlistId: string): Promise<PlaylistCatalog | null> {
+  try {
+    const db = await openDb();
+    return await new Promise<PlaylistCatalog | null>((resolve, reject) => {
+      const tx = db.transaction(STORE_CATALOGS, 'readonly');
+      const req = tx.objectStore(STORE_CATALOGS).get(playlistId);
+      req.onsuccess = () => resolve((req.result as PlaylistCatalog) || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCatalogCache(playlistId: string): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CATALOGS, 'readwrite');
+      tx.objectStore(STORE_CATALOGS).delete(playlistId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export function loadPlaylists(): PlaylistSource[] {
+  try {
+    const raw = localStorage.getItem(KEYS.playlists);
+    return raw ? (JSON.parse(raw) as PlaylistSource[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePlaylists(playlists: PlaylistSource[]): void {
+  localStorage.setItem(KEYS.playlists, JSON.stringify(playlists));
+}
+
+export function loadActivePlaylistId(): string | null {
+  return localStorage.getItem(KEYS.activePlaylistId);
+}
+
+export function saveActivePlaylistId(id: string | null): void {
+  if (id) localStorage.setItem(KEYS.activePlaylistId, id);
+  else localStorage.removeItem(KEYS.activePlaylistId);
+}
+
+export function loadAccent(): AccentId {
+  return (localStorage.getItem(KEYS.accent) as AccentId) || 'blue';
+}
+
+export function saveAccent(accent: AccentId): void {
+  localStorage.setItem(KEYS.accent, accent);
+}
+
+export function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(KEYS.favorites);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavorites(ids: string[]): void {
+  localStorage.setItem(KEYS.favorites, JSON.stringify(ids));
+}
+
+export function loadHistory(): WatchHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(KEYS.history);
+    return raw ? (JSON.parse(raw) as WatchHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(entries: WatchHistoryEntry[]): void {
+  localStorage.setItem(KEYS.history, JSON.stringify(entries.slice(0, 60)));
+}
+
+export function loadGroupDuplicates(): boolean {
+  const raw = localStorage.getItem(KEYS.groupDuplicates);
+  return raw === null ? true : raw === 'true';
+}
+
+export function saveGroupDuplicates(enabled: boolean): void {
+  localStorage.setItem(KEYS.groupDuplicates, String(enabled));
+}
+
+export function loadHiddenCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(KEYS.hiddenCategories);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHiddenCategories(ids: string[]): void {
+  localStorage.setItem(KEYS.hiddenCategories, JSON.stringify(ids));
+}
