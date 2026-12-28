@@ -55,7 +55,7 @@ jobs:
           if (!xml.includes("android:usesCleartextTraffic")) {
             xml = xml.replace(
               "<application",
-              "<application android:usesCleartextTraffic=\"true\" android:hardwareAccelerated=\"true\""
+              "<application android:usesCleartextTraffic=\"true\" android:hardwareAccelerated=\"true\" android:banner=\"@mipmap/ic_launcher\""
             );
           }
 
@@ -91,11 +91,11 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk StreamGrid-v1.0-android.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk VISTUNO-v1.0-android-tv.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: StreamGrid-v1.0-android-apk
-          path: StreamGrid-v1.0-android.apk
+          name: VISTUNO-v1.0-android-tv-apk
+          path: VISTUNO-v1.0-android-tv.apk
           retention-days: 30
