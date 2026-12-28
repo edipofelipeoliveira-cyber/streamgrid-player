@@ -2,16 +2,22 @@ import type { LiveChannel, SeriesItem, VodItem } from '../types/media';
 import { normalizeText } from './dedupe';
 
 /**
- * ULTRA-STRICT KIDS SAFETY FILTER (Zero Adult / Horror / Violence / Adult-Animation Leaks)
+ * MAXIMUM-STRICTNESS KIDS SAFETY FILTER
+ *
+ * Philosophy: "Better to show fewer titles than allow ANY non-kids movie/show to slip through."
  *
  * Strategy:
- * 1) Hard Blocklist (checked across title, category, genre AND plot using word boundaries) ALWAYS wins.
- * 2) Blocked generic/adult streaming hubs (e.g. "Disney+" / "Star+" / "Netflix" / "Terror" / "Ação")
- *    are NEVER trusted as kids folders, because they mix R-rated / +16 / +18 titles.
- * 3) Items enter VISTUNO KIDS ONLY if:
- *    - They belong to an unmistakably dedicated Kids category (e.g. "Infantil", "Kids", "Desenhos", "Pixar"), OR
- *    - They are a verified dedicated Kids TV channel (e.g. Gloob, Discovery Kids, Cartoon Network, Nick Jr), OR
- *    - Their title explicitly matches a verified children's franchise (Peppa Pig, Patrulha Canina, Bluey, Frozen...).
+ * 1) Hard Blocklist (title + category + genre + plot, word-boundary) ALWAYS rejects any item with
+ *    adult, horror, violence, weapons, dark fantasy, thriller, adult romance, mature anime, or +12/+14/+16/+18 cues.
+ * 2) Category-First Gate for Movies & Series:
+ *    - ONLY items inside unmistakably dedicated Kids categories ("Infantil", "Kids", "Desenhos", "Pixar", etc.)
+ *      that do NOT contain any unsafe/mixed hub words ("Terror", "Ação", "Romance", "Disney+", "Netflix", "Animes"...)
+ *      are admitted.
+ *    - Loose single-word title matching ("encanto", "valente", "cinderela", "branca de neve", etc.) is
+ *      COMPLETELY REMOVED so adult/horror/romance movies sharing fairy-tale words can NEVER leak in.
+ * 3) Ultra-Safe Preschool Fallback (ONLY if a playlist has ZERO dedicated Kids folders):
+ *    - Exclusively unmistakable multi-word preschool franchises (e.g. "Peppa Pig", "Patrulha Canina",
+ *      "Galinha Pintadinha", "Mundo Bita", "Turma da Mônica", "Bluey", "CoComelon").
  */
 
 const BLOCKED_TERMS_REGEX = new RegExp(
@@ -68,9 +74,12 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'caliente',
       'seduction',
       'seducao',
+      'sedutor',
+      'sedutora',
+      'sensual',
       'prazer',
       'orgasmo',
-      // Horror / Gore / Supernatural
+      // Horror / Dark Fantasy / Supernatural / Gore
       'terror',
       'horror',
       'slasher',
@@ -104,19 +113,48 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'invocacao',
       'maldicao',
       'amaldicoado',
+      'maldito',
+      'maldita',
       'macabro',
       'pesadelo',
       'psicopata',
+      'psicologico',
       'canibal',
       'massacre',
       'chacina',
       'cemiterio',
+      'tumulo',
       'cadaver',
       'autopsia',
+      'caveira',
+      'caveiras',
+      'cranio',
       'morte',
+      'morto',
+      'morta',
       'mortos',
       'inferno',
       'hell',
+      'sombrio',
+      'sombria',
+      'trevas',
+      'escuridao',
+      'pecado',
+      'assombrado',
+      'assombracao',
+      'possessao',
+      'possuido',
+      'sobrenatural',
+      'vampiro',
+      'vampiros',
+      'lobisomem',
+      'bruxa',
+      'bruxas',
+      'cacador',
+      'cacadora',
+      'cacadores',
+      'quebrado',
+      'sereia',
       'annabelle',
       'chucky',
       'it a coisa',
@@ -127,12 +165,27 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'sexta feira 13',
       'freddy',
       'jason',
-      // Crime / Violence / War / Drugs
+      // Crime / Violence / Weapons / War / Drugs
       'crime',
       'criminal',
       'policial',
+      'detetive',
+      'investigacao',
       'guerra',
       'war',
+      'batalha',
+      'guerreiro',
+      'guerreira',
+      'arma',
+      'armas',
+      'pistola',
+      'revolver',
+      'tiro',
+      'tiroteio',
+      'sniper',
+      'atirador',
+      'machado',
+      'espada',
       'narcos',
       'cartel',
       'trafico',
@@ -150,9 +203,7 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'rape',
       'violencia',
       'vinganca',
-      'atirador',
-      'sniper',
-      'tiroteio',
+      'vingador',
       'mercenario',
       'mercenarios',
       'combate',
@@ -162,7 +213,28 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'luta livre',
       'aposta',
       'cassino',
-      // Adult animation & mature franchises that often sit inside "Animação" or "Disney+"
+      // Adult/Teen Romance & Drama cues
+      'romance',
+      'romantico',
+      'romantica',
+      'paixao',
+      'apaixonado',
+      'apaixonada',
+      'namoro',
+      'namorado',
+      'namorada',
+      'casamento',
+      'divorcio',
+      'traicao',
+      'amante',
+      'drama',
+      'novela',
+      'novelas',
+      'dorama',
+      'doramas',
+      'k drama',
+      'stand up',
+      // Adult animation & mature franchises that often sit inside "Animação" or mixed folders
       'deadpool',
       'south park',
       'rick and morty',
@@ -235,41 +307,44 @@ const BLOCKED_TERMS_REGEX = new RegExp(
       'bleach',
       'one punch',
       'hunter x hunter',
-      'stand up',
-      'novela',
-      'novelas',
-      'dorama',
-      'doramas',
-      'k drama',
+      'dragon ball z',
+      'cavaleiros do zodiaco',
+      'evangelion',
+      'fullmetal alchemist',
     ].join('|') +
     ')\\b',
   'i'
 );
 
-const RAW_SYMBOL_BLOCK_REGEX = /(\+18|18\+|xxx|x{3,}|proibid[oa]|\badult|\bporn)/i;
+const RAW_SYMBOL_BLOCK_REGEX = /(\+18|18\+|\+16|16\+|\+14|14\+|xxx|x{3,}|proibid[oa]|\badult|\bporn)/i;
 
 /**
- * Categories that are explicitly mixed/adult streaming hubs and must NEVER count as safe Kids folders.
+ * Categories that are adult, violent, mixed streaming hubs, or general genres.
+ * Even if a category mixes words, ANY match here disqualifies the category from being trusted as Kids.
  */
 const UNSAFE_CATEGORY_REGEX =
-  /\b(adulto|adult|xxx|terror|horror|suspense|thriller|crime|policial|acao|action|guerra|war|drama|romance|faroeste|western|documentario|esporte|esportes|sports|futebol|ufc|lutas|noticias|news|jornalismo|novela|novelas|dorama|doramas|reality|religioso|religiao|musica|shows|stand up|star\+|star plus|disney\+|disney plus|netflix|prime video|amazon|hbo|max|apple tv|paramount|globoplay|telecine|premiere|combate|lancamento|lancamentos|cinema|legendado|legendados|4k|uhd|nacional|nacionais|classicos do cinema|animes|anime)\b/i;
+  /\b(adulto|adultos|adult|xxx|terror|horror|suspense|thriller|crime|policial|acao|action|guerra|war|drama|romance|faroeste|western|documentario|esporte|esportes|sports|futebol|ufc|lutas|noticias|news|jornalismo|novela|novelas|dorama|doramas|reality|religioso|religiao|musica|shows|stand up|star\+|star plus|disney\+|disney plus|netflix|prime video|amazon|hbo|max|apple tv|paramount|globoplay|telecine|premiere|combate|lancamento|lancamentos|cinema|legendado|legendados|nacional|nacionais|classicos do cinema|animes|anime|comedia|fantasia|aventura|ficcao|sci fi)\b/i;
 
 /**
  * Unmistakable dedicated Kids category names.
+ * Note: generic "Animação" alone is NOT enough because IPTV providers mix adult anime/South Park/Sausage Party in it.
+ * Only explicit Kids / Infantil / Desenhos / Preschool studio categories qualify!
  */
 const SAFE_KIDS_CATEGORY_REGEX =
-  /\b(infantil|infantis|kids|crianca|criancas|desenhos|desenho animado|desenhos animados|animacao infantil|animacoes infantis|filmes infantis|series infantis|canais infantis|disney junior|disney jr|pixar|dreamworks|gloob|gloobinho|discovery kids|nick jr|nickjr|cartoon network|cartoonito|boomerang|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ratimbum|tooncast|galinha pintadinha|mundo bita|turma da monica|patrulha canina|peppa pig|barbie)\b/i;
+  /\b(infantil|infantis|kids|crianca|criancas|desenhos|desenho animado|desenhos animados|animacao infantil|animacoes infantis|filmes infantis|series infantis|canais infantis|disney junior|disney jr|pixar|dreamworks|gloob|gloobinho|discovery kids|nick jr|nickjr|cartoon network|cartoonito|boomerang|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ratimbum|tooncast|galinha pintadinha|mundo bita|turma da monica|patrulha canina|peppa pig)\b/i;
 
 /**
  * Verified dedicated Kids Live TV channel names.
  */
 const SAFE_KIDS_CHANNEL_REGEX =
-  /\b(gloob|gloobinho|discovery kids|cartoon network|cartoonito|boomerang|nick jr|nickjr|nickelodeon|disney junior|disney jr|disney channel|disney xd|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ra tim bum|ratimbum|tooncast|dreamworks|lulli|kidsa|infantil|kids|desenhos)\b/i;
+  /\b(gloob|gloobinho|discovery kids|cartoon network|cartoonito|boomerang|nick jr|nickjr|nickelodeon|disney junior|disney jr|disney channel|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ra tim bum|ratimbum|tooncast|dreamworks|lulli|kidsa)\b/i;
 
 /**
- * Verified child-safe franchise titles (used as secondary match ONLY if category is NOT an unsafe adult/horror/action folder).
+ * EXCLUSIVELY 100% unambiguous multi-word preschool/child titles.
+ * Used ONLY as an emergency fallback if the entire playlist has ZERO dedicated Kids folders.
+ * ZERO single ambiguous words (no "encanto", "valente", "cinderela", "branca de neve", "frozen", "rio", etc.).
  */
-const SAFE_KIDS_FRANCHISE_REGEX = new RegExp(
+const ULTRA_SAFE_PRESCHOOL_FALLBACK_REGEX = new RegExp(
   '\\b(' +
     [
       'peppa pig',
@@ -294,81 +369,14 @@ const SAFE_KIDS_FRANCHISE_REGEX = new RegExp(
       'curious george',
       'casa magica da gabby',
       'gabbys dollhouse',
-      'frozen',
-      'toy story',
-      'procurando nemo',
-      'procurando dory',
-      'monstros s a',
-      'universidade monstros',
-      'divertida mente',
-      'inside out',
-      'encanto',
-      'moana',
-      'zootopia',
-      'minions',
-      'meu malvado favorito',
-      'shrek',
-      'madagascar',
-      'kung fu panda',
-      'como treinar o seu dragao',
-      'a era do gelo',
-      'os incriveis',
-      'ratatouille',
-      'up altas aventuras',
-      'wall e',
-      'valente',
-      'enrolados',
-      'o rei leao',
-      'rei leao',
-      'aladdin',
-      'a pequena sereia',
-      'a bela e a fera',
-      'cinderela',
-      'branca de neve',
-      'pinoquio',
-      'dumbo',
-      'bambi',
       'ursinho pooh',
       'winnie the pooh',
-      'mickey mouse',
       'a casa do mickey',
-      'minnie',
-      'pato donald',
-      'barbie',
-      'polly pocket',
-      'my little pony',
-      'hello kitty',
-      'garfield',
-      'scooby doo',
-      'tom e jerry',
-      'tom and jerry',
-      'looney tunes',
-      'pernalonga',
-      'pica pau',
-      'pantera cor de rosa',
-      'ben 10',
-      'super mario bros',
-      'sonic o filme',
-      'pokemon',
-      'smurfs',
-      'os smurfs',
-      'hotel transilvania',
-      'vida de inseto',
-      'a fuga das galinhas',
-      'trolls',
-      'sing quem canta',
-      'pets a vida secreta',
-      'big buck bunny',
-      '31 minutos',
-      'castelo ra tim bum',
-      'cocorico',
       'bubu e as corujinhas',
       'palavra cantada',
       '3 palavrinhas',
-      'lucas neto',
-      'luccas neto',
-      'os aventureiros',
-      'chaves animado',
+      'castelo ra tim bum',
+      'cocorico',
     ].join('|') +
     ')\\b',
   'i'
@@ -385,48 +393,45 @@ export function isBlockedForKids(
   return BLOCKED_TERMS_REGEX.test(norm);
 }
 
+export function isVerifiedKidsCategory(categoryName: string): boolean {
+  const normCat = normalizeText(categoryName);
+  if (!normCat) return false;
+  if (UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
+  return SAFE_KIDS_CATEGORY_REGEX.test(normCat);
+}
+
 export function isKidsChannel(ch: LiveChannel): boolean {
   if (isBlockedForKids(ch.name, ch.categoryName)) return false;
   const normCat = normalizeText(ch.categoryName);
   const normName = normalizeText(ch.name);
 
-  if (SAFE_KIDS_CATEGORY_REGEX.test(normCat)) return true;
   if (UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
+  if (SAFE_KIDS_CATEGORY_REGEX.test(normCat)) return true;
   return SAFE_KIDS_CHANNEL_REGEX.test(normName);
 }
 
-export function isKidsMovie(m: VodItem): boolean {
+export function isKidsMovieStrict(m: VodItem): boolean {
   if (isBlockedForKids(m.name, m.categoryName, m.plot)) return false;
-  const normCat = normalizeText(m.categoryName);
-  const normName = normalizeText(m.name);
-
-  // Explicit dedicated kids category wins (as long as not mixed/unsafe)
-  if (SAFE_KIDS_CATEGORY_REGEX.test(normCat) && !UNSAFE_CATEGORY_REGEX.test(normCat)) {
-    return true;
-  }
-
-  // Never pull random items out of explicit adult/horror/action/mixed-streaming categories unless exact safe franchise
-  if (/\b(adulto|adult|xxx|terror|horror|suspense|crime|policial|guerra|acao|action)\b/i.test(normCat)) {
-    return false;
-  }
-
-  return SAFE_KIDS_FRANCHISE_REGEX.test(normName);
+  return isVerifiedKidsCategory(m.categoryName);
 }
 
-export function isKidsSeries(s: SeriesItem): boolean {
+export function isKidsSeriesStrict(s: SeriesItem): boolean {
+  if (isBlockedForKids(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`)) return false;
+  return isVerifiedKidsCategory(s.categoryName);
+}
+
+function isPreschoolFallbackMovie(m: VodItem): boolean {
+  if (isBlockedForKids(m.name, m.categoryName, m.plot)) return false;
+  const normCat = normalizeText(m.categoryName);
+  if (UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
+  return ULTRA_SAFE_PRESCHOOL_FALLBACK_REGEX.test(normalizeText(m.name));
+}
+
+function isPreschoolFallbackSeries(s: SeriesItem): boolean {
   if (isBlockedForKids(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`)) return false;
   const normCat = normalizeText(s.categoryName);
-  const normName = normalizeText(s.name);
-
-  if (SAFE_KIDS_CATEGORY_REGEX.test(normCat) && !UNSAFE_CATEGORY_REGEX.test(normCat)) {
-    return true;
-  }
-
-  if (/\b(adulto|adult|xxx|terror|horror|suspense|crime|policial|guerra|acao|action|dorama|novela)\b/i.test(normCat)) {
-    return false;
-  }
-
-  return SAFE_KIDS_FRANCHISE_REGEX.test(normName);
+  if (UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
+  return ULTRA_SAFE_PRESCHOOL_FALLBACK_REGEX.test(normalizeText(s.name));
 }
 
 export function filterKidsCatalog(
@@ -434,9 +439,24 @@ export function filterKidsCatalog(
   movies: VodItem[],
   series: SeriesItem[]
 ) {
+  const kidsChannels = channels.filter(isKidsChannel);
+
+  // Strictly category-verified Kids movies first
+  let kidsMovies = movies.filter(isKidsMovieStrict);
+  // Only if the playlist has ZERO dedicated Kids movie folders, fall back to 100% unambiguous preschool titles
+  if (kidsMovies.length === 0) {
+    kidsMovies = movies.filter(isPreschoolFallbackMovie);
+  }
+
+  // Strictly category-verified Kids series first
+  let kidsSeries = series.filter(isKidsSeriesStrict);
+  if (kidsSeries.length === 0) {
+    kidsSeries = series.filter(isPreschoolFallbackSeries);
+  }
+
   return {
-    kidsChannels: channels.filter(isKidsChannel),
-    kidsMovies: movies.filter(isKidsMovie),
-    kidsSeries: series.filter(isKidsSeries),
+    kidsChannels,
+    kidsMovies,
+    kidsSeries,
   };
 }

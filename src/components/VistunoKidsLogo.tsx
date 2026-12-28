@@ -15,7 +15,7 @@ export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' })
   const customLogoUrl = `${envBase.replace(/\/+$/, '')}/vistuno-kids-logo.png`;
   const uid = React.useId();
 
-  const imgHeight = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-20' : 'h-11';
+  const imgHeight = size === 'sm' ? 'h-8 sm:h-9' : size === 'lg' ? 'h-16 sm:h-24' : 'h-10 sm:h-12';
   const iconDim = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-16 h-16' : 'w-10 h-10';
   const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-3xl sm:text-4xl' : 'text-xl';
 
@@ -25,7 +25,7 @@ export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' })
         src={customLogoUrl}
         alt="VISTUNO KIDS"
         onError={() => setCustomFailed(true)}
-        className={`${imgHeight} w-auto object-contain select-none drop-shadow-[0_4px_14px_rgba(0,0,0,0.35)]`}
+        className={`${imgHeight} w-auto object-contain select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]`}
       />
     );
   }

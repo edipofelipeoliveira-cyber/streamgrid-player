@@ -218,12 +218,33 @@ h3,
   background-color: var(--bg-canvas);
 }
 
-/* Dedicated safe Kids Universe backdrop (playful vibrant starry night) */
+/* Dedicated safe Kids Universe backdrop — Clean solid deep midnight navy matching VISTUNO KIDS 3D logo (zero AI neon blobs) */
 .kids-universe-bg {
-  background: radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.24) 0%, transparent 42%),
-    radial-gradient(circle at 86% 18%, rgba(255, 107, 181, 0.22) 0%, transparent 44%),
-    radial-gradient(circle at 50% 92%, rgba(139, 92, 246, 0.24) 0%, transparent 48%),
-    linear-gradient(160deg, #10163b 0%, #171e4c 52%, #111538 100%);
+  background-color: #0e1535;
+}
+
+/* Kids TV/Desktop Focus Contract — Single clean crisp focus ring on borderless posters */
+.kids-card[data-focusable] {
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 140ms ease, box-shadow 200ms ease;
+}
+
+.kids-card[data-focusable][data-focused="true"],
+.kids-card[data-focusable]:focus-visible {
+  transform: scale(1.04);
+  outline: 2.5px solid #25dcc3;
+  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.58);
+  z-index: 4;
+}
+
+@media (hover: hover) {
+  .kids-card[data-focusable]:hover {
+    transform: scale(1.035);
+    outline: 2.5px solid #25dcc3;
+    box-shadow: 0 20px 38px rgba(0, 0, 0, 0.58);
+    z-index: 4;
+  }
 }
 
 /* Soft horizontal edge fade for scrollable category tabs */
@@ -489,30 +510,47 @@ h3,
   animation: vistunoDrawerSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Playful Kids Portal Entry & Cinema Exit Animations */
-@keyframes vistunoKidsPortalBloom {
+/* Smooth, unhurried Kids Portal Entry & Exit Cinema Transitions */
+@keyframes vistunoKidsPortalIn {
   0% {
     opacity: 0;
-    transform: scale(0.76);
   }
-  45% {
+  18% {
     opacity: 1;
-    transform: scale(1.04);
+  }
+  78% {
+    opacity: 1;
   }
   100% {
-    opacity: 1;
-    transform: scale(1);
+    opacity: 0;
   }
 }
 
-@keyframes vistunoKidsExitCurtain {
+@keyframes vistunoKidsPortalLogo {
   0% {
     opacity: 0;
-    transform: scale(1.06);
+    transform: scale(0.86) translateY(10px);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1.02) translateY(0);
   }
   100% {
-    opacity: 1;
-    transform: scale(1);
+    opacity: 0;
+    transform: scale(1.06) translateY(-6px);
+  }
+}
+
+@keyframes vistunoKidsPortalProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
   }
 }
 
@@ -522,20 +560,38 @@ h3,
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-7px);
+    transform: translateY(-6px);
   }
 }
 
 .vistuno-kids-portal-in {
-  animation: vistunoKidsPortalBloom 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: vistunoKidsPortalIn 1950ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .vistuno-kids-portal-out {
-  animation: vistunoKidsExitCurtain 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vistunoKidsPortalIn 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vistuno-kids-portal-logo-in {
+  animation: vistunoKidsPortalLogo 1950ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vistuno-kids-portal-logo-out {
+  animation: vistunoKidsPortalLogo 1350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vistuno-kids-portal-bar-in {
+  transform-origin: left center;
+  animation: vistunoKidsPortalProgress 1500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.vistuno-kids-portal-bar-out {
+  transform-origin: left center;
+  animation: vistunoKidsPortalProgress 980ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 .vistuno-kids-bob {
-  animation: vistunoKidsBob 2.4s ease-in-out infinite;
+  animation: vistunoKidsBob 2.6s ease-in-out infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {

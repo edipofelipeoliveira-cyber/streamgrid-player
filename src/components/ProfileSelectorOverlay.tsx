@@ -13,6 +13,8 @@ import { MAX_PROFILES, type UserProfile } from '../types/media';
 import { AVATAR_CATALOG, getAvatarById } from '../data/avatars';
 import { ProfileAvatar } from './ProfileAvatar';
 import { VistunoLogo } from './VistunoLogo';
+import { KidsSafetyNoticeModal } from './KidsSafetyNoticeModal';
+import { hasAcceptedKidsNotice } from '../services/storage';
 
 interface ProfileSelectorOverlayProps {
   profiles: UserProfile[];
@@ -44,6 +46,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
   const [isKids, setIsKids] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showKidsNotice, setShowKidsNotice] = useState(false);
 
   const openCreateEditor = () => {
     if (profiles.length >= MAX_PROFILES) return;
@@ -308,7 +311,13 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                   role="switch"
                   aria-checked={isKids}
                   data-focusable="true"
-                  onClick={() => setIsKids((v) => !v)}
+                  onClick={() => {
+                    if (!isKids && !hasAcceptedKidsNotice()) {
+                      setShowKidsNotice(true);
+                    } else {
+                      setIsKids((v) => !v);
+                    }
+                  }}
                   className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] bg-canvas hover:bg-elevated border border-white/10 text-left transition cursor-pointer"
                 >
                   <div className="min-w-0">
@@ -460,6 +469,17 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
           </form>
         )}
       </div>
+
+      {showKidsNotice && (
+        <KidsSafetyNoticeModal
+          context="create_profile"
+          onConfirm={() => {
+            setShowKidsNotice(false);
+            setIsKids(true);
+          }}
+          onCancel={() => setShowKidsNotice(false)}
+        />
+      )}
     </div>
   );
 };

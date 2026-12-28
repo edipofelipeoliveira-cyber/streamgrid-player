@@ -204,6 +204,11 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites(activeProfileId));
   const [history, setHistory] = useState<WatchHistoryEntry[]>(() => loadHistory(activeProfileId));
 
+  // Dedicated 100% isolated memory space for VISTUNO KIDS (never leaks into adult profiles!)
+  const kidsMemoryId = activeProfile?.isKids ? activeProfileId : 'kids_space_isolated';
+  const [kidsHistory, setKidsHistory] = useState<WatchHistoryEntry[]>(() => loadHistory(kidsMemoryId));
+  const [kidsFavoriteIds, setKidsFavoriteIds] = useState<string[]>(() => loadFavorites(kidsMemoryId));
+
   const [selectedChannel, setSelectedChannel] = useState<LiveChannel | null>(null);
   const [previousChannel, setPreviousChannel] = useState<LiveChannel | null>(null);
   const [pendingOpenSeries, setPendingOpenSeries] = useState<SeriesItem | null>(null);
@@ -325,6 +330,9 @@ export default function App() {
       setCustomPalette(nextPalette);
       setFavoriteIds(loadFavorites(pid));
       setHistory(loadHistory(pid));
+      const nextKidsMemId = prof.isKids ? pid : 'kids_space_isolated';
+      setKidsHistory(loadHistory(nextKidsMemId));
+      setKidsFavoriteIds(loadFavorites(nextKidsMemId));
       setUserPrefsState(loadUserPreferences(pid));
       setParentalConfigState(loadParentalConfig(pid));
       setKidsLockedState(nextKidsLocked);
@@ -436,10 +444,10 @@ export default function App() {
     setKidsPortal(mode);
     window.setTimeout(() => {
       onMidpoint();
-    }, mode === 'entering' ? 320 : 240);
+    }, mode === 'entering' ? 760 : 540);
     window.setTimeout(() => {
       setKidsPortal(null);
-    }, mode === 'entering' ? 980 : 760);
+    }, mode === 'entering' ? 1950 : 1350);
   }, []);
 
   const navigateTo = useCallback(
@@ -735,6 +743,47 @@ export default function App() {
       });
     },
     [activeProfileId]
+  );
+
+  const recordKidsHistory = useCallback(
+    (entry: Omit<WatchHistoryEntry, 'watchedAt'>) => {
+      setKidsHistory((prev) => {
+        const next: WatchHistoryEntry[] = [
+          { ...entry, watchedAt: Date.now() },
+          ...prev.filter((item) => item.id !== entry.id),
+        ].slice(0, 60);
+        saveHistory(next, kidsMemoryId);
+        return next;
+      });
+    },
+    [kidsMemoryId]
+  );
+
+  const updateKidsHistoryProgress = useCallback(
+    (id: string, progressSec: number, durationSec: number) => {
+      if (progressSec < 3 || durationSec < 10) return;
+      setKidsHistory((prev) => {
+        const idx = prev.findIndex((h) => h.id === id);
+        if (idx === -1) return prev;
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], progressSec, durationSec };
+        saveHistory(updated, kidsMemoryId);
+        return updated;
+      });
+    },
+    [kidsMemoryId]
+  );
+
+  const toggleKidsFavorite = useCallback(
+    (id: string) => {
+      setKidsFavoriteIds((prev) => {
+        const exists = prev.includes(id);
+        const next = exists ? prev.filter((x) => x !== id) : [id, ...prev];
+        saveFavorites(next, kidsMemoryId);
+        return next;
+      });
+    },
+    [kidsMemoryId]
   );
 
   const toggleFavorite = useCallback(
@@ -1081,6 +1130,82 @@ export default function App() {
     });
   };
 
+  // Kids-isolated playback handlers (100% separate memory — NEVER pollutes adult profile history!)
+  const handleKidsPlayChannel = (ch: LiveChannel) => {
+    recordKidsHistory({
+      id: ch.id,
+      mediaType: 'live',
+      playlistId: ch.playlistId,
+      title: ch.name,
+      subtitle: ch.categoryName,
+      poster: ch.logo,
+      streamUrl: ch.streamUrl,
+      fallbackUrl: ch.fallbackUrl,
+    });
+    setFullscreenTarget({
+      id: ch.id,
+      mediaType: 'live',
+      playlistId: ch.playlistId,
+      title: ch.name,
+      subtitle: ch.categoryName,
+      poster: ch.logo,
+      streamUrl: ch.streamUrl,
+      fallbackUrl: ch.fallbackUrl,
+      channel: ch,
+    });
+  };
+
+  const handleKidsPlayMovie = (movie: VodItem, variantLabel?: string) => {
+    const saved = kidsHistory.find((h) => h.id === movie.id);
+    recordKidsHistory({
+      id: movie.id,
+      mediaType: 'movie',
+      playlistId: movie.playlistId,
+      title: movie.name,
+      subtitle: variantLabel || movie.categoryName,
+      poster: movie.poster,
+      streamUrl: movie.streamUrl,
+      progressSec: saved?.progressSec,
+      durationSec: saved?.durationSec,
+    });
+    setFullscreenTarget({
+      id: movie.id,
+      mediaType: 'movie',
+      playlistId: movie.playlistId,
+      title: movie.name,
+      subtitle: variantLabel ? `${movie.categoryName} · ${variantLabel}` : movie.categoryName,
+      poster: movie.poster,
+      streamUrl: movie.streamUrl,
+      initialTimeSec: saved?.progressSec || 0,
+    });
+  };
+
+  const handleKidsPlayEpisode = (seriesItem: SeriesItem, ep: SeriesEpisode) => {
+    const saved = kidsHistory.find((h) => h.id === ep.id);
+    const title = `${seriesItem.name} • T${ep.season}:E${String(ep.episodeNum).padStart(2, '0')}`;
+    recordKidsHistory({
+      id: ep.id,
+      mediaType: 'series',
+      playlistId: seriesItem.playlistId,
+      title,
+      subtitle: ep.title,
+      poster: ep.thumbnail || seriesItem.poster,
+      streamUrl: ep.streamUrl,
+      progressSec: saved?.progressSec,
+      durationSec: saved?.durationSec,
+    });
+    setFullscreenTarget({
+      id: ep.id,
+      mediaType: 'series',
+      playlistId: seriesItem.playlistId,
+      title,
+      subtitle: ep.title,
+      poster: ep.thumbnail || seriesItem.poster,
+      streamUrl: ep.streamUrl,
+      initialTimeSec: saved?.progressSec || 0,
+    });
+  };
+
   const handleAddToMultiview = (ch: LiveChannel) => {
     setMultiviewSlots((prev) => {
       const emptyIdx = prev.findIndex((s) => !s.channel);
@@ -1222,43 +1347,43 @@ export default function App() {
         kidsPortal === 'entering' ? 'vistuno-kids-portal-in' : 'vistuno-kids-portal-out'
       }`}
       style={{
-        background:
-          kidsPortal === 'entering'
-            ? 'radial-gradient(circle at 50% 45%, #2b3582 0%, #161c4d 55%, #0e1333 100%)'
-            : 'radial-gradient(circle at 50% 50%, var(--bg-surface) 0%, var(--bg-canvas) 75%)',
+        backgroundColor: kidsPortal === 'entering' ? '#0e1535' : 'var(--bg-canvas)',
       }}
     >
       {kidsPortal === 'entering' ? (
-        <div className="flex flex-col items-center gap-4 text-center">
+        <div className="flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in">
           <div className="vistuno-kids-bob">
             <VistunoKidsLogo size="lg" />
           </div>
-          <p className="font-display text-sm sm:text-base font-extrabold tracking-wide text-amber-200">
-            Entrando no mundo infantil seguro...
+          <p className="font-display text-sm sm:text-base font-semibold tracking-wide text-white/80">
+            Abrindo ambiente infantil seguro...
           </p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-300 animate-bounce" />
-            <span className="w-2.5 h-2.5 rounded-full bg-pink-400 animate-bounce [animation-delay:120ms]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-bounce [animation-delay:240ms]" />
+          <div className="w-44 h-1 rounded-full bg-white/15 overflow-hidden">
+            <div className="w-full h-full rounded-full bg-[#25DCC3] vistuno-kids-portal-bar-in" />
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 text-center">
+        <div className="flex flex-col items-center gap-4 text-center vistuno-kids-portal-logo-out">
           <VistunoLogo size="lg" />
           <p className="text-xs sm:text-sm font-semibold text-muted tracking-wide">Voltando ao VISTUNO...</p>
+          <div className="w-36 h-1 rounded-full bg-white/10 overflow-hidden">
+            <div className="w-full h-full rounded-full bg-accent vistuno-kids-portal-bar-out" />
+          </div>
         </div>
       )}
     </div>
   ) : null;
 
-  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Hides ALL adult navigation bars completely!)
+  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Hides ALL adult navigation bars completely + 100% isolated memory!)
   if ((nav === 'kids' || kidsLocked) && catalog && filteredCatalog) {
+    const kidsFavSet = new Set(kidsFavoriteIds);
     return (
-      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#10163b]">
+      <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#0e1535]">
         <KidsView
           channels={filteredCatalog.liveChannels}
           movies={filteredCatalog.vodItems}
           series={filteredCatalog.seriesItems}
+          kidsHistory={kidsHistory}
           groupDuplicates={groupDuplicates}
           parentalPin={parentalPin}
           kidsLocked={kidsLocked}
@@ -1277,10 +1402,23 @@ export default function App() {
               setShowProfileGate(true);
             });
           }}
-          onPlayChannel={handleOpenLiveFullscreen}
-          onPlayMovie={handlePlayMovie}
+          onPlayChannel={handleKidsPlayChannel}
+          onPlayMovie={handleKidsPlayMovie}
           onLoadSeasons={handleLoadSeriesSeasons}
-          onPlayEpisode={handlePlayEpisode}
+          onPlayEpisode={handleKidsPlayEpisode}
+          onPlayHistoryEntry={(entry) =>
+            setFullscreenTarget({
+              id: entry.id,
+              mediaType: entry.mediaType,
+              playlistId: entry.playlistId,
+              title: entry.title,
+              subtitle: entry.subtitle,
+              poster: entry.poster,
+              streamUrl: entry.streamUrl,
+              fallbackUrl: entry.fallbackUrl,
+              initialTimeSec: entry.progressSec || 0,
+            })
+          }
         />
 
         {fullscreenTarget && (
@@ -1289,9 +1427,9 @@ export default function App() {
             liveChannels={[]}
             channelVariants={[]}
             previousChannel={null}
-            isFavorite={favoritesSet.has(fullscreenTarget.id)}
-            onToggleFavorite={() => toggleFavorite(fullscreenTarget.id)}
-            onProgress={(sec, dur) => updateHistoryProgress(fullscreenTarget.id, sec, dur)}
+            isFavorite={kidsFavSet.has(fullscreenTarget.id)}
+            onToggleFavorite={() => toggleKidsFavorite(fullscreenTarget.id)}
+            onProgress={(sec, dur) => updateKidsHistoryProgress(fullscreenTarget.id, sec, dur)}
             onClose={() => setFullscreenTarget(null)}
           />
         )}
@@ -1299,7 +1437,7 @@ export default function App() {
         {kidsPortalOverlay}
 
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#151b45] border border-white/15 text-xs font-semibold text-white shadow-2xl">
+          <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#141c44] border border-white/12 text-xs font-semibold text-white shadow-2xl">
             {toast}
           </div>
         )}

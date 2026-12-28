@@ -400,3 +400,39 @@ export function loadParentalConfig(profileId: string = DEFAULT_PROFILE_ID): Pare
 export function saveParentalConfig(config: ParentalConfig, profileId: string = DEFAULT_PROFILE_ID): void {
   localStorage.setItem(profileKey(profileId, 'parental_config'), JSON.stringify(config));
 }
+
+// ============================================================================
+// KIDS SAFETY NOTICE ACKNOWLEDGEMENT (Persisted in Browser Cookie + localStorage)
+// ============================================================================
+
+const KIDS_NOTICE_COOKIE_NAME = 'vistuno_kids_notice_ack';
+
+export function hasAcceptedKidsNotice(): boolean {
+  try {
+    if (typeof document !== 'undefined' && document.cookie) {
+      const cookies = document.cookie.split(';');
+      for (const part of cookies) {
+        const [k, v] = part.trim().split('=');
+        if (k === KIDS_NOTICE_COOKIE_NAME && v === '1') {
+          return true;
+        }
+      }
+    }
+    return localStorage.getItem(KIDS_NOTICE_COOKIE_NAME) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setAcceptedKidsNotice(remember: boolean): void {
+  if (!remember) return;
+  try {
+    if (typeof document !== 'undefined') {
+      // Persist for 1 year in standard cookie
+      document.cookie = `${KIDS_NOTICE_COOKIE_NAME}=1; max-age=31536000; path=/; SameSite=Lax`;
+    }
+    localStorage.setItem(KIDS_NOTICE_COOKIE_NAME, '1');
+  } catch {
+    // ignore restricted cookie contexts
+  }
+}
