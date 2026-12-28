@@ -98,6 +98,24 @@ export interface LiveChannel {
   hasArchive?: boolean;
 }
 
+export interface GroupedLiveVariant {
+  channel: LiveChannel;
+  label: string;
+  tags: string[];
+  priority: number;
+}
+
+export interface GroupedLiveChannel {
+  groupKey: string;
+  cleanName: string;
+  num: number;
+  logo?: string;
+  categoryId: string;
+  categoryName: string;
+  epgChannelId?: string;
+  variants: GroupedLiveVariant[];
+}
+
 export interface VodItem {
   id: string;
   playlistId: string;

@@ -10,12 +10,13 @@ import {
   PictureInPicture2,
   X,
 } from 'lucide-react';
-import type { LiveChannel, PlaybackTarget } from '../types/media';
+import type { GroupedLiveVariant, LiveChannel, PlaybackTarget } from '../types/media';
 import { VideoSurface } from './VideoSurface';
 
 interface FullscreenPlayerModalProps {
   target: PlaybackTarget;
   liveChannels?: LiveChannel[];
+  channelVariants?: GroupedLiveVariant[];
   previousChannel?: LiveChannel | null;
   isFavorite: boolean;
   onToggleFavorite: () => void;
@@ -28,6 +29,7 @@ interface FullscreenPlayerModalProps {
 export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   target,
   liveChannels = [],
+  channelVariants = [],
   previousChannel,
   isFavorite,
   onToggleFavorite,
@@ -208,29 +210,53 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           onTimeUpdate={onProgress}
         />
 
-        {/* Quick Zapping Bar for Live TV */}
-        {target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel && showChrome && (
-          <div className="absolute bottom-20 left-3.5 sm:left-5 z-20 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                onSwitchChannel(liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length])
-              }
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Canal Anterior</span>
-              <span className="sm:hidden">Ant</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
-            >
-              <span className="hidden sm:inline">Próximo Canal</span>
-              <span className="sm:hidden">Próx</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
+        {/* Quick Zapping & Signal Switcher Bar for Live TV */}
+        {target.mediaType === 'live' && onSwitchChannel && showChrome && (
+          <div className="absolute bottom-20 left-3.5 sm:left-5 right-3.5 sm:right-5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            {liveChannels.length > 1 && (
+              <div className="flex items-center gap-2 pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSwitchChannel(liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length])
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span className="hidden sm:inline">Canal Anterior</span>
+                  <span className="sm:hidden">Ant</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-xs font-medium text-white border border-white/15 active:scale-95 transition cursor-pointer"
+                >
+                  <span className="hidden sm:inline">Próximo Canal</span>
+                  <span className="sm:hidden">Próx</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {channelVariants.length > 1 && (
+              <div className="flex items-center gap-1.5 bg-black/75 backdrop-blur-md border border-white/15 p-1 rounded-xl pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
+                {channelVariants.map((v) => {
+                  const active = v.channel.id === target.id;
+                  return (
+                    <button
+                      key={v.channel.id}
+                      type="button"
+                      onClick={() => onSwitchChannel(v.channel)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer shrink-0 ${
+                        active ? 'accent-bg' : 'text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -14,6 +14,7 @@ import {
 import {
   SKELETON_THEMES,
   type AccentId,
+  type GroupedLiveVariant,
   type LiveChannel,
   type M3uConfig,
   type MultiviewSlot,
@@ -88,6 +89,7 @@ export default function App() {
   const [selectedChannel, setSelectedChannel] = useState<LiveChannel | null>(null);
   const [previousChannel, setPreviousChannel] = useState<LiveChannel | null>(null);
   const [fullscreenTarget, setFullscreenTarget] = useState<PlaybackTarget | null>(null);
+  const [fullscreenVariants, setFullscreenVariants] = useState<GroupedLiveVariant[]>([]);
   const [multiviewSlots, setMultiviewSlots] = useState<MultiviewSlot[]>([
     { slotId: 1, channel: null },
     { slotId: 2, channel: null },
@@ -372,8 +374,9 @@ export default function App() {
     });
   };
 
-  const handleOpenLiveFullscreen = (ch: LiveChannel) => {
+  const handleOpenLiveFullscreen = (ch: LiveChannel, variants?: GroupedLiveVariant[]) => {
     handleSelectChannel(ch);
+    if (variants) setFullscreenVariants(variants);
     setFullscreenTarget({
       id: ch.id,
       mediaType: 'live',
@@ -647,6 +650,13 @@ export default function App() {
             epgByChannel={catalog.epgByChannel}
             favorites={favoritesSet}
             historyIds={historyIdsSet}
+            groupDuplicates={groupDuplicates}
+            onToggleGroupDuplicates={() => {
+              setGroupDuplicates((v) => {
+                saveGroupDuplicates(!v);
+                return !v;
+              });
+            }}
             selectedChannel={selectedChannel}
             previousChannel={previousChannel}
             onSelectChannel={handleSelectChannel}
@@ -810,10 +820,11 @@ export default function App() {
         <FullscreenPlayerModal
           target={fullscreenTarget}
           liveChannels={catalog?.liveChannels}
+          channelVariants={fullscreenTarget.mediaType === 'live' ? fullscreenVariants : []}
           previousChannel={previousChannel}
           isFavorite={favoritesSet.has(fullscreenTarget.id)}
           onToggleFavorite={() => toggleFavorite(fullscreenTarget.id)}
-          onSwitchChannel={handleOpenLiveFullscreen}
+          onSwitchChannel={(ch) => handleOpenLiveFullscreen(ch)}
           onRecallPrevious={() => previousChannel && handleOpenLiveFullscreen(previousChannel)}
           onProgress={(sec, dur) => updateHistoryProgress(fullscreenTarget.id, sec, dur)}
           onClose={() => setFullscreenTarget(null)}

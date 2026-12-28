@@ -1,9 +1,9 @@
 /**
  * StreamGrid CORS & HLS Proxy Worker (Cloudflare Workers)
  * - Streams video/binary/JSON bodies without buffering unbounded payloads
+ * - Handles multi-hop redirects safely, detecting Cloudflare's raw-IP (Error 1003 / HTTP 530) limitation
  * - Rewrites HLS (.m3u8) manifest segment & sub-playlist URLs cleanly
- * - Restricts browser origins to authorized StreamGrid hosts
- * - Blocks SSRF targets (private/loopback/internal IP ranges)
+ * - Restricts browser origins to authorized StreamGrid hosts & blocks SSRF targets
  */
 
 const ALLOWED_ORIGIN_PATTERNS = [
@@ -12,10 +12,11 @@ const ALLOWED_ORIGIN_PATTERNS = [
   /^http:\/\/127\.0\.0\.1(:\d+)?$/i,
 ];
 
-const MAX_MANIFEST_BYTES = 2 * 1024 * 1024; // 2 MB cap for text manifest rewriting
+const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
+const MAX_REDIRECTS = 5;
 
 function isAllowedOrigin(origin) {
-  if (!origin) return true; // Direct <video> media fetches or health probes
+  if (!origin) return true;
   return ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin));
 }
 
@@ -24,9 +25,19 @@ function buildCorsHeaders(origin) {
   headers.set('Access-Control-Allow-Origin', origin || '*');
   headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   headers.set('Access-Control-Allow-Headers', 'Range, Content-Type, Accept, Origin');
-  headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, Content-Type');
+  headers.set(
+    'Access-Control-Expose-Headers',
+    'Content-Length, Content-Range, Accept-Ranges, Content-Type, X-StreamGrid-Direct-Url, X-StreamGrid-Error'
+  );
   headers.set('Vary', 'Origin');
   return headers;
+}
+
+function isRawIpHost(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
+  if (host.includes(':')) return true; // IPv6 literal
+  return false;
 }
 
 function isBlockedHost(hostname) {
@@ -57,12 +68,27 @@ function isBlockedHost(hostname) {
   return false;
 }
 
+function inferContentType(urlStr, rawContentType) {
+  const ct = (rawContentType || '').toLowerCase();
+  if (ct && !ct.includes('octet-stream')) return rawContentType;
+  try {
+    const p = new URL(urlStr).pathname.toLowerCase();
+    if (p.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl; charset=utf-8';
+    if (p.endsWith('.ts')) return 'video/mp2t';
+    if (p.endsWith('.mp4') || p.endsWith('.m4v')) return 'video/mp4';
+    if (p.endsWith('.mkv')) return 'video/x-matroska';
+    if (p.endsWith('.webm')) return 'video/webm';
+  } catch {
+    // ignore
+  }
+  return rawContentType || 'application/octet-stream';
+}
+
 function isHlsManifest(urlStr, contentType) {
   const ct = (contentType || '').toLowerCase();
   if (ct.includes('mpegurl') || ct.includes('m3u')) return true;
   try {
-    const p = new URL(urlStr).pathname.toLowerCase();
-    return p.endsWith('.m3u8');
+    return new URL(urlStr).pathname.toLowerCase().endsWith('.m3u8');
   } catch {
     return false;
   }
@@ -72,6 +98,11 @@ function rewriteHlsManifest(manifestText, baseUrl, workerOrigin) {
   const wrap = (rawRef) => {
     try {
       const resolved = new URL(rawRef.trim(), baseUrl).toString();
+      // If a segment points to a raw HTTPS IP, let client hit it directly; otherwise keep proxied
+      const parsed = new URL(resolved);
+      if (isRawIpHost(parsed.hostname) && parsed.protocol === 'https:') {
+        return resolved;
+      }
       return `${workerOrigin}/?url=${encodeURIComponent(resolved)}`;
     } catch {
       return rawRef;
@@ -84,7 +115,6 @@ function rewriteHlsManifest(manifestText, baseUrl, workerOrigin) {
       const trimmed = line.trim();
       if (!trimmed) return line;
       if (trimmed.startsWith('#')) {
-        // Rewrite URI="..." attributes inside #EXT-X-KEY, #EXT-X-MAP, #EXT-X-MEDIA, etc.
         return line.replace(/URI="([^"]+)"/gi, (_match, uri) => `URI="${wrap(uri)}"`);
       }
       return wrap(trimmed);
@@ -111,7 +141,7 @@ export default {
     if (reqUrl.pathname === '/health') {
       cors.set('Content-Type', 'application/json; charset=utf-8');
       return new Response(
-        JSON.stringify({ ok: true, service: 'streamgrid-proxy', version: '1.0.0' }),
+        JSON.stringify({ ok: true, service: 'streamgrid-proxy', version: '1.0.1' }),
         { status: 200, headers: cors }
       );
     }
@@ -126,59 +156,115 @@ export default {
     const targetParam = reqUrl.searchParams.get('url');
     if (!targetParam) {
       cors.set('Content-Type', 'application/json; charset=utf-8');
-      return new Response(
-        JSON.stringify({ error: 'Missing ?url= query parameter' }),
-        { status: 400, headers: cors }
-      );
+      return new Response(JSON.stringify({ error: 'Missing ?url= query parameter' }), {
+        status: 400,
+        headers: cors,
+      });
     }
 
-    let targetUrl;
+    let currentUrl;
     try {
-      targetUrl = new URL(targetParam);
+      currentUrl = new URL(targetParam);
     } catch {
       cors.set('Content-Type', 'application/json; charset=utf-8');
-      return new Response(
-        JSON.stringify({ error: 'Invalid target URL' }),
-        { status: 400, headers: cors }
-      );
+      return new Response(JSON.stringify({ error: 'Invalid target URL' }), { status: 400, headers: cors });
     }
 
-    if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') {
+    if (currentUrl.protocol !== 'http:' && currentUrl.protocol !== 'https:') {
       cors.set('Content-Type', 'application/json; charset=utf-8');
-      return new Response(
-        JSON.stringify({ error: 'Only http and https URLs are supported' }),
-        { status: 400, headers: cors }
-      );
+      return new Response(JSON.stringify({ error: 'Only http and https URLs are supported' }), {
+        status: 400,
+        headers: cors,
+      });
     }
 
-    if (isBlockedHost(targetUrl.hostname)) {
+    if (isBlockedHost(currentUrl.hostname)) {
       cors.set('Content-Type', 'application/json; charset=utf-8');
-      return new Response(
-        JSON.stringify({ error: 'Target host is not permitted' }),
-        { status: 403, headers: cors }
-      );
+      return new Response(JSON.stringify({ error: 'Target host is not permitted' }), { status: 403, headers: cors });
     }
 
     try {
       const upstreamHeaders = new Headers();
-      upstreamHeaders.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) StreamGrid/1.0');
+      upstreamHeaders.set('User-Agent', 'VLC/3.0.20 LibVLC/3.0.20');
       upstreamHeaders.set('Accept', request.headers.get('Accept') || '*/*');
       const rangeHeader = request.headers.get('Range');
       if (rangeHeader) {
         upstreamHeaders.set('Range', rangeHeader);
       }
 
-      const upstream = await fetch(targetUrl.toString(), {
-        method: request.method,
-        headers: upstreamHeaders,
-        redirect: 'follow',
-      });
+      let upstream = null;
+      let hops = 0;
 
-      const finalUrl = upstream.url || targetUrl.toString();
-      const contentType = upstream.headers.get('Content-Type') || 'application/octet-stream';
+      while (hops <= MAX_REDIRECTS) {
+        if (isBlockedHost(currentUrl.hostname)) {
+          cors.set('Content-Type', 'application/json; charset=utf-8');
+          return new Response(JSON.stringify({ error: 'Redirect target host not permitted' }), {
+            status: 403,
+            headers: cors,
+          });
+        }
+
+        // Cloudflare Workers cannot fetch raw IP addresses (Error 1003 / HTTP 530).
+        if (isRawIpHost(currentUrl.hostname)) {
+          if (currentUrl.protocol === 'https:') {
+            cors.set('Location', currentUrl.toString());
+            cors.set('X-StreamGrid-Direct-Url', currentUrl.toString());
+            return new Response(null, { status: 302, headers: cors });
+          }
+          cors.set('Content-Type', 'application/json; charset=utf-8');
+          cors.set('X-StreamGrid-Error', 'direct_ip_http_unsupported');
+          cors.set('X-StreamGrid-Direct-Url', currentUrl.toString());
+          return new Response(
+            JSON.stringify({
+              error: 'direct_ip_http_unsupported',
+              message:
+                'O servidor de mídia redirecionou o vídeo para um endereço IP HTTP direto, que o Cloudflare Workers bloqueia (Error 1003).',
+              directUrl: currentUrl.toString(),
+            }),
+            { status: 502, headers: cors }
+          );
+        }
+
+        upstream = await fetch(currentUrl.toString(), {
+          method: request.method,
+          headers: upstreamHeaders,
+          redirect: 'manual',
+        });
+
+        if ([301, 302, 303, 307, 308].includes(upstream.status)) {
+          const loc = upstream.headers.get('Location');
+          if (!loc) break;
+          currentUrl = new URL(loc, currentUrl);
+          hops++;
+          continue;
+        }
+
+        break;
+      }
+
+      if (!upstream) {
+        cors.set('Content-Type', 'application/json; charset=utf-8');
+        return new Response(JSON.stringify({ error: 'No upstream response' }), { status: 502, headers: cors });
+      }
+
+      if (upstream.status === 530) {
+        cors.set('Content-Type', 'application/json; charset=utf-8');
+        cors.set('X-StreamGrid-Error', 'cloudflare_origin_530');
+        cors.set('X-StreamGrid-Direct-Url', currentUrl.toString());
+        return new Response(
+          JSON.stringify({
+            error: 'cloudflare_origin_530',
+            message: 'A Cloudflare bloqueou a origem do stream (HTTP 530 / IP direto ou porta restrita).',
+            directUrl: currentUrl.toString(),
+          }),
+          { status: 502, headers: cors }
+        );
+      }
+
+      const finalUrl = currentUrl.toString();
+      const contentType = inferContentType(finalUrl, upstream.headers.get('Content-Type'));
       const contentLength = Number(upstream.headers.get('Content-Length') || '0');
 
-      // Rewrite small HLS manifests (.m3u8) so segment & variant URLs also traverse HTTPS+CORS
       if (
         request.method === 'GET' &&
         upstream.ok &&
@@ -196,10 +282,10 @@ export default {
         return new Response(text, { status: upstream.status, headers: cors });
       }
 
-      // Stream all other payloads (video, TS, MP4, JSON API, XMLTV, logos) directly without buffering
       const outHeaders = buildCorsHeaders(origin);
+      outHeaders.set('Content-Type', contentType);
+      outHeaders.set('X-StreamGrid-Direct-Url', finalUrl);
       const passthroughHeaders = [
-        'Content-Type',
         'Content-Length',
         'Content-Range',
         'Accept-Ranges',
@@ -219,12 +305,12 @@ export default {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Upstream fetch failed';
-      console.error(JSON.stringify({ message: 'proxy upstream error', host: targetUrl.hostname, error: message }));
+      console.error(JSON.stringify({ message: 'proxy upstream error', host: currentUrl.hostname, error: message }));
       cors.set('Content-Type', 'application/json; charset=utf-8');
-      return new Response(
-        JSON.stringify({ error: 'Upstream connection failed', detail: message }),
-        { status: 502, headers: cors }
-      );
+      return new Response(JSON.stringify({ error: 'Upstream connection failed', detail: message }), {
+        status: 502,
+        headers: cors,
+      });
     }
   },
 };

@@ -206,9 +206,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </h2>
             <label className="flex items-start justify-between gap-3 cursor-pointer">
               <div>
-                <p className="text-xs font-semibold text-surface-100">Agrupar filmes duplicados ([4K], [FHD], [L])</p>
+                <p className="text-xs font-semibold text-surface-100">
+                  Agrupar versões em TV ao Vivo e Filmes (4K, FHD, HD, SD, [L])
+                </p>
                 <p className="text-[11px] text-surface-400 mt-1 leading-relaxed">
-                  Combina versões repetidas do mesmo título em um único card limpo com seletor interno de qualidade.
+                  Unifica sinais repetidos do mesmo canal na TV e versões duplicadas do mesmo filme em um único item com seletor rápido de qualidade.
                 </p>
               </div>
               <input
