@@ -476,18 +476,32 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-[#101827] border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl flex flex-col sm:flex-row pb-safe sm:pb-0"
           >
-            <div className="sm:w-56 h-48 sm:h-auto bg-[#172235] shrink-0 relative overflow-hidden">
+            <div className="sm:w-56 bg-[#0b1220] shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
               {detailItem.poster ? (
-                <img src={detailItem.poster} alt={detailItem.cleanTitle} className="w-full h-full object-cover" />
+                <>
+                  {/* Blurred atmospheric backdrop on mobile so full 2:3 poster fits 100% uncropped */}
+                  <img
+                    src={detailItem.poster}
+                    alt=""
+                    aria-hidden="true"
+                    className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-110 pointer-events-none"
+                  />
+                  <div className="sm:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-[#101827] pointer-events-none" />
+                  <img
+                    src={detailItem.poster}
+                    alt={detailItem.cleanTitle}
+                    className="relative z-10 max-h-60 sm:max-h-none w-auto sm:w-full h-auto sm:h-full object-contain sm:object-cover rounded-[8px] sm:rounded-none shadow-2xl sm:shadow-none border border-white/10 sm:border-0"
+                  />
+                </>
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-[#8996A8]">
+                <div className="w-full h-44 sm:h-full flex items-center justify-center text-[#8996A8]">
                   <FilmSlate size={42} weight="regular" />
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => setDetailItem(null)}
-                className="sm:hidden absolute top-3 right-3 p-2 rounded-full bg-black/75 text-white"
+                className="sm:hidden absolute top-3 right-3 z-20 p-2 rounded-full bg-black/75 text-white cursor-pointer"
               >
                 <X size={16} weight="bold" />
               </button>
@@ -524,9 +538,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                   </button>
                 </div>
 
-                <p className="mt-3.5 text-[14px] text-[#cbd5e1] leading-relaxed">
-                  {detailItem.plot || 'Selecione a versão desejada abaixo e clique em Assistir.'}
-                </p>
+                {detailItem.plot && (
+                  <p className="mt-3.5 text-[14px] text-[#cbd5e1] leading-relaxed">{detailItem.plot}</p>
+                )}
 
                 <div className="mt-5">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8996A8] mb-2">
