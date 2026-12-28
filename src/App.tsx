@@ -844,7 +844,7 @@ export default function App() {
     [filteredCatalog, groupDuplicates, navigateTo]
   );
 
-  const canGoBack = nav !== 'home' || navHistory.length > 0;
+  const canGoBack = nav !== 'home';
 
   if (playlists.length === 0) {
     return (
@@ -903,59 +903,49 @@ export default function App() {
 
   return (
     <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col md:flex-row bg-[#080D16] text-[#F4F7FB]">
-      {/* MOBILE TOP BAR (< md) — Clean, zero neon glow */}
+      {/* MOBILE TOP BAR (< md) — Ultra-clean, compact, zero clutter */}
       <header className="md:hidden shrink-0 pt-safe bg-[#101827] border-b border-white/10 z-30">
-        <div className="h-14 px-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {canGoBack && (
+        <div className="h-12 px-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {canGoBack ? (
               <button
                 type="button"
                 onClick={handleGoBack}
                 aria-label="Voltar"
-                className="w-9 h-9 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ArrowLeft size={18} weight="bold" />
+                <ArrowLeft size={16} weight="bold" />
               </button>
-            )}
+            ) : null}
 
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Abrir menu"
-              className="w-9 h-9 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-[8px] text-[#F4F7FB] hover:bg-white/5 flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <List size={19} weight="bold" />
+              <List size={20} weight="bold" />
             </button>
 
             <div className="min-w-0 pl-0.5">
               {nav === 'home' ? (
                 <VistunoLogo size="sm" />
               ) : (
-                <p className="font-display text-sm font-bold text-[#F4F7FB] truncate">{ALL_NAV_LABELS[nav]}</p>
+                <p className="font-display text-[14px] font-bold text-[#F4F7FB] truncate">{ALL_NAV_LABELS[nav]}</p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigateTo('search')}
-              aria-label="Buscar"
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer ${
-                nav === 'search' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#F4F7FB]'
-              }`}
-            >
-              <MagnifyingGlass size={18} weight="regular" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              aria-label="Nova Lista"
-              className="w-9 h-9 rounded-[8px] bg-[#172235] text-[#25DCC3] flex items-center justify-center cursor-pointer"
-            >
-              <Plus size={18} weight="bold" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigateTo('search')}
+            aria-label="Buscar"
+            className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
+              nav === 'search' ? 'bg-[#25DCC3] text-[#080D16]' : 'text-[#F4F7FB] hover:bg-white/5'
+            }`}
+          >
+            <MagnifyingGlass size={19} weight="regular" />
+          </button>
         </div>
       </header>
 

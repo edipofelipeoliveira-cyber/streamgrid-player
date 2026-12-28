@@ -6,6 +6,7 @@ import {
   MagnifyingGlass,
   MonitorPlay,
   Play,
+  Star,
   Television,
   Trash,
   X,
@@ -203,13 +204,24 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 }}
                 className="snap-start w-36 sm:w-40 shrink-0 text-left rounded-[10px] cursor-pointer"
               >
-                <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                   {g.poster ? (
                     <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
                       <FilmSlate size={26} weight="regular" />
                     </div>
+                  )}
+                  {g.variants.length > 1 && (
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[10px] font-semibold text-[#25DCC3] tabular-nums">
+                      {g.variants.length}x
+                    </span>
+                  )}
+                  {g.rating && parseFloat(g.rating) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                      <Star size={9} weight="fill" className="text-amber-400" />
+                      {parseFloat(g.rating).toFixed(1)}
+                    </span>
                   )}
                 </div>
                 <div className="pt-2.5 px-0.5">
@@ -243,13 +255,19 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 }}
                 className="snap-start w-36 sm:w-40 shrink-0 text-left rounded-[10px] cursor-pointer"
               >
-                <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                   {s.poster ? (
                     <img src={s.poster} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
                       <MonitorPlay size={26} weight="regular" />
                     </div>
+                  )}
+                  {s.rating && parseFloat(s.rating) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                      <Star size={9} weight="fill" className="text-amber-400" />
+                      {parseFloat(s.rating).toFixed(1)}
+                    </span>
                   )}
                 </div>
                 <div className="pt-2.5 px-0.5">

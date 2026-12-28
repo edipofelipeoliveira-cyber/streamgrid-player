@@ -731,7 +731,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Visualização</span>
+                  <span className="text-[#8996A8]">Visualização (Desktop/TV)</span>
                   <select
                     value={userPrefs.movies.viewMode}
                     onChange={(e) =>
@@ -744,27 +744,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <option value="grid">Grade de Pôsteres</option>
                     <option value="list">Lista Detalhada</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Densidade dos pôsteres</span>
-                  <select
-                    value={userPrefs.movies.density}
-                    onChange={(e) =>
-                      onUpdateUserPrefs({
-                        ...userPrefs,
-                        movies: {
-                          ...userPrefs.movies,
-                          density: e.target.value as UserPreferences['movies']['density'],
-                        },
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
-                  >
-                    <option value="compact">Compacta</option>
-                    <option value="comfortable">Padrão</option>
-                    <option value="large">Grande (TV)</option>
                   </select>
                 </div>
 
@@ -791,20 +770,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </select>
                 </div>
 
-                <label className="flex items-center justify-between pt-2 border-t border-white/10 text-[#F4F7FB] cursor-pointer">
-                  <span>Mostrar selos sobre a capa do filme</span>
-                  <input
-                    type="checkbox"
-                    checked={userPrefs.movies.showMetadataBadges}
-                    onChange={(e) =>
-                      onUpdateUserPrefs({
-                        ...userPrefs,
-                        movies: { ...userPrefs.movies, showMetadataBadges: e.target.checked },
-                      })
-                    }
-                    className="w-4 h-4 accent-[#25DCC3]"
-                  />
-                </label>
+                <p className="text-[11px] text-[#8996A8] pt-2 border-t border-white/10">
+                  Densidade automática (compacta no celular e padrão em telas 16:9), com selos de versões e notas sempre visíveis.
+                </p>
               </div>
             </section>
 
@@ -817,7 +785,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Visualização</span>
+                  <span className="text-[#8996A8]">Visualização (Desktop/TV)</span>
                   <select
                     value={userPrefs.series.viewMode}
                     onChange={(e) =>
@@ -830,27 +798,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <option value="grid">Grade de Pôsteres</option>
                     <option value="list">Lista Detalhada</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#8996A8]">Densidade dos pôsteres</span>
-                  <select
-                    value={userPrefs.series.density}
-                    onChange={(e) =>
-                      onUpdateUserPrefs({
-                        ...userPrefs,
-                        series: {
-                          ...userPrefs.series,
-                          density: e.target.value as UserPreferences['series']['density'],
-                        },
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB]"
-                  >
-                    <option value="compact">Compacta</option>
-                    <option value="comfortable">Padrão</option>
-                    <option value="large">Grande (TV)</option>
                   </select>
                 </div>
 
@@ -885,21 +832,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onUpdateUserPrefs({
                         ...userPrefs,
                         series: { ...userPrefs.series, autoPlayNextEpisode: e.target.checked },
-                      })
-                    }
-                    className="w-4 h-4 accent-[#25DCC3]"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between text-[#F4F7FB] cursor-pointer">
-                  <span>Mostrar selo de nota na capa</span>
-                  <input
-                    type="checkbox"
-                    checked={userPrefs.series.showMetadataBadges}
-                    onChange={(e) =>
-                      onUpdateUserPrefs({
-                        ...userPrefs,
-                        series: { ...userPrefs.series, showMetadataBadges: e.target.checked },
                       })
                     }
                     className="w-4 h-4 accent-[#25DCC3]"

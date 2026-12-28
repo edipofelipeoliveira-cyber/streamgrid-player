@@ -506,26 +506,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="button"
                   data-focusable="true"
                   onClick={() => onPlayHistoryEntry(entry)}
-                  className="snap-start w-60 sm:w-72 shrink-0 text-left cursor-pointer rounded-[10px] group"
+                  className="snap-start w-48 sm:w-72 shrink-0 text-left cursor-pointer rounded-[10px] group"
                 >
-                  <div className="aspect-video w-full rounded-[10px] bg-[#101827] relative overflow-hidden">
+                  <div className="aspect-video w-full rounded-[10px] bg-[#101827] relative overflow-hidden border border-white/[0.06]">
                     {entry.poster ? (
-                      <img src={entry.poster} alt={entry.title} loading="lazy" className="w-full h-full object-cover" />
+                      <img
+                        src={entry.poster}
+                        alt={entry.title}
+                        loading="lazy"
+                        className={
+                          entry.mediaType === 'live'
+                            ? 'w-full h-full object-contain p-4 bg-[#101827]'
+                            : 'w-full h-full object-cover'
+                        }
+                      />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
-                        <Television size={30} weight="regular" />
+                        <Television size={28} weight="regular" />
                       </div>
                     )}
-                    <span className="absolute bottom-3 left-3 w-7 h-7 rounded-full bg-[#25DCC3] text-[#080D16] flex items-center justify-center">
-                      <Play size={13} weight="fill" className="ml-0.5" />
+                    <span className="absolute bottom-2.5 left-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#25DCC3] text-[#080D16] flex items-center justify-center">
+                      <Play size={12} weight="fill" className="ml-0.5" />
                     </span>
                     <div className="absolute bottom-0 inset-x-0 h-[3px] bg-white/20">
                       <div className="h-full bg-[#25DCC3]" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                  <div className="pt-2.5 px-0.5">
-                    <p className="text-[15px] font-semibold text-[#F4F7FB] truncate leading-snug">{entry.title}</p>
-                    <p className="text-[13px] text-[#8996A8] truncate mt-0.5 tabular-nums">{formatRemaining(entry)}</p>
+                  <div className="pt-2 px-0.5">
+                    <p className="text-[13px] sm:text-[15px] font-semibold text-[#F4F7FB] truncate leading-snug">{entry.title}</p>
+                    <p className="text-[11px] sm:text-[13px] text-[#8996A8] truncate mt-0.5 tabular-nums">{formatRemaining(entry)}</p>
                   </div>
                 </button>
               );
@@ -543,14 +552,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate(sp.id)}
-                className="snap-start w-44 sm:w-48 shrink-0 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 p-4 text-left flex items-center gap-3.5 cursor-pointer"
+                className="snap-start w-36 sm:w-48 shrink-0 rounded-[10px] bg-[#101827] hover:bg-[#172235] border border-white/10 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 cursor-pointer"
               >
-                <span className="w-10 h-10 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-[8px] bg-[#172235] border border-white/10 text-[#F4F7FB] flex items-center justify-center shrink-0">
                   {sp.icon}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{sp.label}</p>
-                  <p className="text-[12px] text-[#8996A8] truncate tabular-nums mt-0.5">{sp.count}</p>
+                  <p className="text-[13px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate">{sp.label}</p>
+                  <p className="text-[11px] sm:text-[12px] text-[#8996A8] truncate tabular-nums mt-0.5">{sp.count}</p>
                 </div>
               </button>
             ))}
@@ -611,21 +620,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setDetailMovie(g);
                   setSelectedVariantIdx(0);
                 }}
-                className="snap-start w-36 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
               >
-                <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                   {g.poster ? (
                     <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-[#8996A8] bg-[#172235]">
-                      <FilmSlate size={26} weight="regular" className="opacity-60 mb-2" />
-                      <span className="text-[12px] line-clamp-3">{g.cleanTitle}</span>
+                      <FilmSlate size={24} weight="regular" className="opacity-60 mb-2" />
+                      <span className="text-[11px] line-clamp-3">{g.cleanTitle}</span>
                     </div>
                   )}
+                  {g.variants.length > 1 && (
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[10px] font-semibold text-[#25DCC3] tabular-nums">
+                      {g.variants.length}x
+                    </span>
+                  )}
+                  {g.rating && parseFloat(g.rating) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                      <Star size={9} weight="fill" className="text-amber-400" />
+                      {parseFloat(g.rating).toFixed(1)}
+                    </span>
+                  )}
                 </div>
-                <div className="pt-2.5 px-0.5">
-                  <p className="text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">{g.cleanTitle}</p>
-                  <p className="text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">
+                <div className="pt-2 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">{g.cleanTitle}</p>
+                  <p className="text-[11px] sm:text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">
                     {g.year ? `${g.year} • ` : ''}
                     {g.variants.length > 1 ? `${g.variants.length} versões` : g.categoryName}
                   </p>
@@ -742,20 +762,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setDetailMovie(g);
                   setSelectedVariantIdx(0);
                 }}
-                className="snap-start w-36 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
               >
-                <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                   {g.poster ? (
                     <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
-                      <FilmSlate size={26} weight="regular" />
+                      <FilmSlate size={24} weight="regular" />
                     </div>
                   )}
+                  {g.variants.length > 1 && (
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[10px] font-semibold text-[#25DCC3] tabular-nums">
+                      {g.variants.length}x
+                    </span>
+                  )}
+                  {g.rating && parseFloat(g.rating) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                      <Star size={9} weight="fill" className="text-amber-400" />
+                      {parseFloat(g.rating).toFixed(1)}
+                    </span>
+                  )}
                 </div>
-                <div className="pt-2.5 px-0.5">
-                  <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{g.cleanTitle}</p>
-                  <p className="text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">{g.year || g.categoryName}</p>
+                <div className="pt-2 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate">{g.cleanTitle}</p>
+                  <p className="text-[11px] sm:text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">{g.year || g.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -777,20 +808,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onOpenSeries(s)}
-                className="snap-start w-36 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
+                className="snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
               >
-                <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
+                <div className="relative aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
                   {s.poster ? (
                     <img src={s.poster} alt={s.name} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[#172235] text-[#8996A8]">
-                      <MonitorPlay size={26} weight="regular" />
+                      <MonitorPlay size={24} weight="regular" />
                     </div>
                   )}
+                  {s.rating && parseFloat(s.rating) > 0 && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                      <Star size={9} weight="fill" className="text-amber-400" />
+                      {parseFloat(s.rating).toFixed(1)}
+                    </span>
+                  )}
                 </div>
-                <div className="pt-2.5 px-0.5">
-                  <p className="text-[14px] font-semibold text-[#F4F7FB] truncate">{s.name}</p>
-                  <p className="text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">{s.year || s.categoryName}</p>
+                <div className="pt-2 px-0.5">
+                  <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate">{s.name}</p>
+                  <p className="text-[11px] sm:text-[12px] text-[#8996A8] truncate mt-0.5 tabular-nums">{s.year || s.categoryName}</p>
                 </div>
               </button>
             ))}
@@ -904,11 +941,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </button>
       </div>
 
-      {/* PERMANENT FULL-BLEED CINEMATIC HERO (12s default carousel, zero fabricated metadata) */}
+      {/* PERMANENT FULL-BLEED CINEMATIC HERO (compact on mobile, grand on 16:9 TV/Desktop) */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
         onMouseLeave={() => setHeroPaused(false)}
-        className="relative w-full min-h-[360px] sm:min-h-[450px] lg:min-h-[510px] flex items-end overflow-hidden group/hero"
+        className="relative w-full min-h-[280px] sm:min-h-[440px] lg:min-h-[510px] flex items-end overflow-hidden group/hero"
       >
         {heroArtUrl && !heroImgFailed ? (
           <img
@@ -960,20 +997,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </>
         )}
 
-        <div className="relative z-10 w-full px-5 sm:px-10 lg:px-14 pb-8 sm:pb-10 pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+        <div className="relative z-10 w-full px-4 sm:px-10 lg:px-14 pb-5 sm:pb-10 pt-5 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
           <div className="max-w-xl lg:max-w-2xl">
             {activeHero ? (
               <>
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#8996A8]">
+                <p className="text-[10px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-[#8996A8]">
                   {activeHero.kind === 'series' ? 'VISTUNO • SÉRIE' : 'VISTUNO • FILME'}
                 </p>
 
-                <h1 className="mt-2 font-display text-3xl sm:text-5xl lg:text-[54px] font-bold text-[#F4F7FB] tracking-[-0.025em] leading-[1.08]">
+                <h1 className="mt-1 sm:mt-2 font-display text-2xl sm:text-5xl lg:text-[54px] font-bold text-[#F4F7FB] tracking-[-0.025em] leading-[1.08]">
                   {activeHero.title}
                 </h1>
 
                 {/* Only render verified/available metadata fields — zero fabricated values */}
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[14px] font-medium text-[#8996A8] tabular-nums">
+                <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[12px] sm:text-[14px] font-medium text-[#8996A8] tabular-nums">
                   {heroYear && <span>{heroYear}</span>}
                   {heroYear && heroGenre && <span aria-hidden="true">•</span>}
                   {heroGenre && <span>{heroGenre}</span>}
@@ -986,8 +1023,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {heroRating && parseFloat(heroRating) > 0 && (
                     <>
                       <span aria-hidden="true">•</span>
-                      <span className="px-2 py-0.5 rounded-[5px] border border-white/15 bg-[#101827]/70 text-[12px] font-medium text-[#F4F7FB] inline-flex items-center gap-1">
-                        <Star size={12} weight="fill" className="text-amber-400" />
+                      <span className="px-1.5 sm:px-2 py-0.5 rounded-[5px] border border-white/15 bg-[#101827]/70 text-[11px] sm:text-[12px] font-medium text-[#F4F7FB] inline-flex items-center gap-1">
+                        <Star size={11} weight="fill" className="text-amber-400" />
                         {parseFloat(heroRating).toFixed(1)}
                       </span>
                     </>
@@ -996,12 +1033,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 {/* Only render synopsis when genuinely provided by the source or enriched metadata */}
                 {heroPlot && (
-                  <p className="mt-3 text-[15px] sm:text-[16px] leading-[1.48] text-[#cbd5e1] line-clamp-2 max-w-xl">
+                  <p className="mt-2 sm:mt-3 text-[13px] sm:text-[16px] leading-[1.45] text-[#cbd5e1] line-clamp-2 max-w-xl">
                     {heroPlot}
                   </p>
                 )}
 
-                <div className="mt-6 flex flex-wrap items-center gap-3">
+                <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     data-focusable="true"
@@ -1014,9 +1051,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onNavigate('series');
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-[15px] font-bold hover:brightness-105 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-[8px] bg-[#25DCC3] text-[#080D16] text-[13px] sm:text-[15px] font-bold hover:brightness-105 cursor-pointer"
                   >
-                    <Play size={17} weight="fill" />
+                    <Play size={15} weight="fill" />
                     Assistir
                   </button>
 
@@ -1025,12 +1062,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       data-focusable="true"
                       onClick={() => onToggleFavorite(activeHeroFavId)}
-                      className="inline-flex items-center gap-2 px-5 py-3 rounded-[8px] bg-[#101827]/80 hover:bg-[#172235] border border-white/10 text-[15px] font-medium text-[#F4F7FB] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-3 rounded-[8px] bg-[#101827]/80 hover:bg-[#172235] border border-white/10 text-[13px] sm:text-[15px] font-medium text-[#F4F7FB] cursor-pointer"
                     >
                       {heroIsFav ? (
-                        <Heart size={17} weight="fill" className="text-[#E5484D]" />
+                        <Heart size={15} weight="fill" className="text-[#E5484D]" />
                       ) : (
-                        <Plus size={17} weight="bold" />
+                        <Plus size={15} weight="bold" />
                       )}
                       {heroIsFav ? 'Na Lista' : 'Minha Lista'}
                     </button>
@@ -1044,7 +1081,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         setDetailMovie(activeHero.movieGroup!);
                         setSelectedVariantIdx(0);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-[8px] text-[14px] font-medium text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5 transition cursor-pointer"
+                      className="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-[8px] text-[14px] font-medium text-[#8996A8] hover:text-[#F4F7FB] hover:bg-white/5 transition cursor-pointer"
                     >
                       <Info size={17} weight="regular" />
                       Detalhes

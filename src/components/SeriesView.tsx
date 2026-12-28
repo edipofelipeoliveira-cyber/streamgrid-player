@@ -7,7 +7,6 @@ import {
   MagnifyingGlass,
   MonitorPlay,
   Play,
-  SlidersHorizontal,
   SquaresFour,
   Star,
   X,
@@ -50,7 +49,6 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(60);
-  const [prefsOpen, setPrefsOpen] = useState(false);
 
   const [activeSeries, setActiveSeries] = useState<SeriesItem | null>(null);
   const [seasonsMap, setSeasonsMap] = useState<Record<number, SeriesEpisode[]>>({});
@@ -157,12 +155,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     .map(Number)
     .sort((a, b) => a - b);
 
+  // Automatic responsive grid: always compact 3-col on mobile (< md), standard comfortable on 16:9 desktop/TV
   const gridColsClass =
-    prefs.density === 'compact'
-      ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3 sm:gap-4'
-      : prefs.density === 'large'
-        ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5'
-        : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 sm:gap-5';
+    'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-[#080D16]">
@@ -236,33 +231,33 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
       {/* MAIN SERIES WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* MOBILE CATEGORIES (< md) */}
-        <div className="md:hidden shrink-0 px-3 pt-2.5 pb-2 bg-[#101827] border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {/* MOBILE CATEGORIES (< md) — Clean single row, zero toolbar clutter */}
+        <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
             }`}
           >
-            Todas ({series.length})
+            Todas
           </button>
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
             }`}
           >
-            <Heart size={12} weight="fill" className="text-[#E5484D]" />
-            Favoritos ({favCount})
+            <Heart size={11} weight="fill" className="text-[#E5484D]" />
+            Favoritos
           </button>
           {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer ${
+              className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
                 selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
               }`}
             >
@@ -271,17 +266,17 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           ))}
         </div>
 
-        {/* TOOLBAR */}
-        <div className="shrink-0 px-4 md:px-7 py-3 border-b border-white/10 bg-[#080D16] flex flex-wrap items-center justify-between gap-2.5">
+        {/* DESKTOP / TV TOOLBAR (>= md only) */}
+        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-[#080D16] items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-            <div className="relative flex-1 sm:max-w-xs">
+            <div className="relative flex-1 max-w-xs">
               <MagnifyingGlass size={16} weight="regular" className="text-[#8996A8] absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar série..."
-                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-sm sm:text-[13px] text-[#F4F7FB] placeholder-[#8996A8]"
+                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-[#101827] border border-white/10 text-[13px] text-[#F4F7FB] placeholder-[#8996A8]"
               />
             </div>
 
@@ -321,66 +316,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 <ListBullets size={16} weight="regular" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setPrefsOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] border text-xs font-medium cursor-pointer transition ${
-                prefsOpen
-                  ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                  : 'bg-[#101827] border-white/10 text-[#8996A8] hover:text-[#F4F7FB]'
-              }`}
-            >
-              <SlidersHorizontal size={15} weight="regular" />
-              <span className="hidden sm:inline">Exibição</span>
-            </button>
           </div>
         </div>
 
-        {/* INLINE SERIES PREFERENCES */}
-        {prefsOpen && (
-          <div className="shrink-0 px-4 md:px-7 py-3 bg-[#101827] border-b border-white/10 flex flex-wrap items-center gap-4 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-[#8996A8]">Densidade:</span>
-              {(['compact', 'comfortable', 'large'] as const).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => onUpdatePrefs({ density: d })}
-                  className={`px-2.5 py-1 rounded-[6px] border cursor-pointer ${
-                    prefs.density === d
-                      ? 'bg-[#25DCC3] text-[#080D16] border-transparent font-bold'
-                      : 'bg-[#172235] border-white/10 text-[#F4F7FB]'
-                  }`}
-                >
-                  {d === 'compact' ? 'Compacta' : d === 'comfortable' ? 'Padrão' : 'Grande (TV)'}
-                </button>
-              ))}
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={prefs.showMetadataBadges}
-                onChange={(e) => onUpdatePrefs({ showMetadataBadges: e.target.checked })}
-                className="w-3.5 h-3.5 accent-[#25DCC3]"
-              />
-              <span>Mostrar selo de nota na capa</span>
-            </label>
-
-            <label className="inline-flex items-center gap-2 text-[#F4F7FB] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={prefs.autoPlayNextEpisode}
-                onChange={(e) => onUpdatePrefs({ autoPlayNextEpisode: e.target.checked })}
-                className="w-3.5 h-3.5 accent-[#25DCC3]"
-              />
-              <span>Auto-play próximo episódio</span>
-            </label>
-          </div>
-        )}
-
-        <div className="flex-1 overflow-y-auto px-4 md:px-7 py-5">
+        <div className="flex-1 overflow-y-auto px-3 md:px-7 py-3.5 md:py-5">
           {filteredSeries.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center text-[#8996A8] text-center">
               <MonitorPlay size={36} weight="regular" className="mb-3 opacity-40" />
@@ -462,16 +401,16 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                           <span className="text-[11px] font-semibold">PIN</span>
                         </div>
                       )}
-                      {!locked && prefs.showMetadataBadges && item.rating && parseFloat(item.rating) > 0 && (
-                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
-                          <Star size={10} weight="fill" className="text-amber-400" />
+                      {!locked && item.rating && parseFloat(item.rating) > 0 && (
+                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#080D16]/85 border border-white/15 text-[#F4F7FB] text-[10px] font-semibold tabular-nums">
+                          <Star size={9} weight="fill" className="text-amber-400" />
                           {parseFloat(item.rating).toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <div className="pt-2.5 px-0.5">
-                      <p className="text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">{item.name}</p>
-                      <p className="text-[12px] text-[#8996A8] mt-0.5 truncate tabular-nums">
+                    <div className="pt-1.5 sm:pt-2.5 px-0.5">
+                      <p className="text-[12px] sm:text-[14px] font-semibold text-[#F4F7FB] truncate leading-snug">{item.name}</p>
+                      <p className="text-[10px] sm:text-[12px] text-[#8996A8] mt-0.5 truncate tabular-nums">
                         {item.year || item.categoryName}
                       </p>
                     </div>

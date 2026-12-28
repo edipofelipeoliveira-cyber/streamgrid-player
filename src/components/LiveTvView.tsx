@@ -366,10 +366,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
       {/* MAIN LIVE WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* TOP PLAYER & NOW PLAYING */}
-        <div className="shrink-0 md:p-4 border-b border-white/10 bg-[#101827] flex flex-col lg:flex-row gap-3 lg:gap-5">
+        {/* TOP PLAYER & NOW PLAYING (compact on mobile so channels fit cleanly below) */}
+        <div className="shrink-0 md:p-4 border-b border-white/10 bg-[#101827] flex flex-col lg:flex-row gap-2.5 lg:gap-5">
           <div
-            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[28vh] md:max-h-none md:rounded-[10px] overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer"
+            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[22vh] md:max-h-none md:rounded-[10px] overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
           >
             {activeChannel ? (
@@ -520,32 +520,32 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           </div>
         </div>
 
-        {/* MOBILE CATEGORIES (< md) */}
+        {/* MOBILE CATEGORIES (< md) — Clean single row without giant counts */}
         <div className="md:hidden shrink-0 px-3 py-2 bg-[#101827] border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__all__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
             }`}
           >
-            Todos ({channels.length})
+            Todos
           </button>
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__fav__' ? 'bg-[#25DCC3] text-[#080D16]' : 'bg-[#172235] text-[#8996A8]'
             }`}
           >
-            Favoritos ({favCount})
+            Favoritos
           </button>
           {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium cursor-pointer ${
+              className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
                 selectedCat === cat.id ? 'bg-[#25DCC3] text-[#080D16] font-semibold' : 'bg-[#172235] text-[#8996A8]'
               }`}
             >
@@ -554,8 +554,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           ))}
         </div>
 
-        {/* TOOLBAR + EPG HEADER */}
-        <div className="shrink-0 px-3.5 md:px-4 py-2.5 bg-[#080D16] border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+        {/* DESKTOP / TV TOOLBAR + EPG HEADER (>= md only — mobile stays ultra-clean!) */}
+        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-[#080D16] border-b border-white/10 flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 flex-1 min-w-[200px]">
             {prefs.viewMode === 'epg' && (
               <div className="hidden lg:flex items-center gap-4 flex-1">
