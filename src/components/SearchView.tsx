@@ -10,7 +10,7 @@ import {
   Trash,
   X,
 } from '@phosphor-icons/react';
-import type { EpgProgram, LiveChannel, SeriesItem, VodItem } from '../types/media';
+import type { EpgProgram, GroupedVod, LiveChannel, SeriesItem, VodItem } from '../types/media';
 import { groupVodItems, smartMatch } from '../utils/dedupe';
 
 interface SearchViewProps {
@@ -20,7 +20,7 @@ interface SearchViewProps {
   epgByChannel?: Record<string, EpgProgram[]>;
   groupDuplicates: boolean;
   onPlayChannel: (ch: LiveChannel) => void;
-  onPlayMovie: (movie: VodItem) => void;
+  onOpenMovie: (movieGroup: GroupedVod) => void;
   onOpenSeries: (series: SeriesItem) => void;
 }
 
@@ -42,7 +42,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   epgByChannel = {},
   groupDuplicates,
   onPlayChannel,
-  onPlayMovie,
+  onOpenMovie,
   onOpenSeries,
 }) => {
   const [query, setQuery] = useState('');
@@ -199,7 +199,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 data-focusable="true"
                 onClick={() => {
                   saveQueryToHistory(query);
-                  onPlayMovie(g.variants[0].item);
+                  onOpenMovie(g);
                 }}
                 className="snap-start w-36 sm:w-40 shrink-0 text-left rounded-[10px] cursor-pointer"
               >

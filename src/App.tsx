@@ -23,6 +23,7 @@ import {
   SKELETON_THEMES,
   type AccentId,
   type GroupedLiveVariant,
+  type GroupedVod,
   type LiveChannel,
   type M3uConfig,
   type MetadataSettings,
@@ -72,6 +73,7 @@ import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
+import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { PlaylistModal } from './components/PlaylistModal';
 import { ParentalPinModal } from './components/ParentalPinModal';
@@ -147,6 +149,8 @@ export default function App() {
 
   const [selectedChannel, setSelectedChannel] = useState<LiveChannel | null>(null);
   const [previousChannel, setPreviousChannel] = useState<LiveChannel | null>(null);
+  const [pendingOpenSeries, setPendingOpenSeries] = useState<SeriesItem | null>(null);
+  const [pendingOpenMovie, setPendingOpenMovie] = useState<GroupedVod | null>(null);
   const [fullscreenTarget, setFullscreenTarget] = useState<PlaybackTarget | null>(null);
   const [fullscreenVariants, setFullscreenVariants] = useState<GroupedLiveVariant[]>([]);
   const [multiviewSlots, setMultiviewSlots] = useState<MultiviewSlot[]>([
@@ -808,6 +812,38 @@ export default function App() {
     });
   };
 
+  const handleOpenSeriesCard = useCallback(
+    (seriesItem: SeriesItem) => {
+      setPendingOpenSeries(seriesItem);
+      navigateTo('series');
+    },
+    [navigateTo]
+  );
+
+  const handleOpenMovieGroupCard = useCallback(
+    (movieGroup: GroupedVod) => {
+      setPendingOpenMovie(movieGroup);
+      navigateTo('movies');
+    },
+    [navigateTo]
+  );
+
+  const handleOpenSingleMovieCard = useCallback(
+    (movie: VodItem) => {
+      const grouped = filteredCatalog
+        ? groupVodItems(filteredCatalog.vodItems, groupDuplicates)
+        : [];
+      const found =
+        grouped.find((g) => g.variants.some((v) => v.item.id === movie.id)) ||
+        groupVodItems([movie], false)[0];
+      if (found) {
+        setPendingOpenMovie(found);
+        navigateTo('movies');
+      }
+    },
+    [filteredCatalog, groupDuplicates, navigateTo]
+  );
+
   const canGoBack = nav !== 'home' || navHistory.length > 0;
 
   if (playlists.length === 0) {
@@ -840,7 +876,7 @@ export default function App() {
           onExitKids={() => setNav('home')}
           onPlayChannel={handleOpenLiveFullscreen}
           onPlayMovie={handlePlayMovie}
-          onOpenSeriesTab={() => {}}
+          onOpenSeriesItem={() => {}}
         />
 
         {fullscreenTarget && (
@@ -1047,6 +1083,7 @@ export default function App() {
             onNavigate={navigateTo}
             onPlayChannel={handleOpenLiveFullscreen}
             onPlayMovie={handlePlayMovie}
+            onOpenSeries={handleOpenSeriesCard}
             onPlayHistoryEntry={(entry) =>
               setFullscreenTarget({
                 id: entry.id,
@@ -1119,6 +1156,8 @@ export default function App() {
             favorites={favoritesSet}
             onToggleFavorite={toggleFavorite}
             onPlayMovie={handlePlayMovie}
+            initialMovie={pendingOpenMovie}
+            onConsumedInitialMovie={() => setPendingOpenMovie(null)}
           />
         ) : nav === 'series' && filteredCatalog ? (
           <SeriesView
@@ -1135,6 +1174,8 @@ export default function App() {
             onToggleFavorite={toggleFavorite}
             onLoadSeasons={handleLoadSeriesSeasons}
             onPlayEpisode={handlePlayEpisode}
+            initialSeries={pendingOpenSeries}
+            onConsumedInitialSeries={() => setPendingOpenSeries(null)}
           />
         ) : nav === 'kids' && catalog ? (
           <KidsView
@@ -1152,7 +1193,7 @@ export default function App() {
             onExitKids={() => navigateTo('home')}
             onPlayChannel={handleOpenLiveFullscreen}
             onPlayMovie={handlePlayMovie}
-            onOpenSeriesTab={() => navigateTo('series')}
+            onOpenSeriesItem={handleOpenSeriesCard}
           />
         ) : nav === 'multiview' && filteredCatalog ? (
           <MultiviewScreen
@@ -1181,8 +1222,8 @@ export default function App() {
             epgByChannel={catalog?.epgByChannel}
             groupDuplicates={groupDuplicates}
             onPlayChannel={handleOpenLiveFullscreen}
-            onPlayMovie={(m) => handlePlayMovie(m)}
-            onOpenSeries={() => navigateTo('series')}
+            onOpenMovie={handleOpenMovieGroupCard}
+            onOpenSeries={handleOpenSeriesCard}
           />
         ) : nav === 'mylist' && filteredCatalog ? (
           <MyListView
@@ -1192,8 +1233,8 @@ export default function App() {
             favorites={favoritesSet}
             history={history}
             onPlayChannel={handleOpenLiveFullscreen}
-            onPlayMovie={(m) => handlePlayMovie(m)}
-            onOpenSeries={() => navigateTo('series')}
+            onOpenMovie={handleOpenSingleMovieCard}
+            onOpenSeries={handleOpenSeriesCard}
             onPlayHistoryEntry={(entry) =>
               setFullscreenTarget({
                 id: entry.id,

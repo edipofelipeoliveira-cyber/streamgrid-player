@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FilmSlate,
   Heart,
@@ -29,6 +29,8 @@ interface MoviesViewProps {
   favorites: Set<string>;
   onToggleFavorite: (id: string) => void;
   onPlayMovie: (movie: VodItem, variantLabel?: string) => void;
+  initialMovie?: GroupedVod | null;
+  onConsumedInitialMovie?: () => void;
 }
 
 export const MoviesView: React.FC<MoviesViewProps> = ({
@@ -44,6 +46,8 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
   favorites,
   onToggleFavorite,
   onPlayMovie,
+  initialMovie,
+  onConsumedInitialMovie,
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
   const [query, setQuery] = useState('');
@@ -128,6 +132,14 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     setDetailItem(g);
     setSelectedVariantIdx(0);
   };
+
+  useEffect(() => {
+    if (initialMovie) {
+      openDetail(initialMovie);
+      onConsumedInitialMovie?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMovie?.groupKey]);
 
   const gridColsClass =
     prefs.density === 'compact'

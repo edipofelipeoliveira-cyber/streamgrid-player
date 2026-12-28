@@ -17,8 +17,8 @@ interface MyListViewProps {
   favorites: Set<string>;
   history: WatchHistoryEntry[];
   onPlayChannel: (ch: LiveChannel) => void;
-  onPlayMovie: (m: VodItem) => void;
-  onOpenSeries: () => void;
+  onOpenMovie: (m: VodItem) => void;
+  onOpenSeries: (s: SeriesItem) => void;
   onPlayHistoryEntry: (entry: WatchHistoryEntry) => void;
   onToggleFavorite: (id: string) => void;
   onClearHistory: () => void;
@@ -31,7 +31,7 @@ export const MyListView: React.FC<MyListViewProps> = ({
   favorites,
   history,
   onPlayChannel,
-  onPlayMovie,
+  onOpenMovie,
   onOpenSeries,
   onPlayHistoryEntry,
   onToggleFavorite,
@@ -192,7 +192,7 @@ export const MyListView: React.FC<MyListViewProps> = ({
                     key={m.id}
                     type="button"
                     data-focusable="true"
-                    onClick={() => onPlayMovie(m)}
+                    onClick={() => onOpenMovie(m)}
                     className="text-left rounded-[10px] cursor-pointer"
                   >
                     <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
@@ -222,7 +222,7 @@ export const MyListView: React.FC<MyListViewProps> = ({
                     key={s.id}
                     type="button"
                     data-focusable="true"
-                    onClick={onOpenSeries}
+                    onClick={() => onOpenSeries(s)}
                     className="text-left rounded-[10px] cursor-pointer"
                   >
                     <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">

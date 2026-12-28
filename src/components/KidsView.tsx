@@ -34,7 +34,7 @@ interface KidsViewProps {
   onExitKids: () => void;
   onPlayChannel: (ch: LiveChannel) => void;
   onPlayMovie: (movie: VodItem, variantLabel?: string) => void;
-  onOpenSeriesTab: () => void;
+  onOpenSeriesItem: (s: SeriesItem) => void;
 }
 
 type KidsTab = 'all' | 'movies' | 'series' | 'live';
@@ -56,7 +56,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
   onExitKids,
   onPlayChannel,
   onPlayMovie,
-  onOpenSeriesTab,
+  onOpenSeriesItem,
 }) => {
   const [tab, setTab] = useState<KidsTab>('all');
   const [query, setQuery] = useState('');
@@ -383,7 +383,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       key={s.id}
                       type="button"
                       onClick={() => {
-                        if (!kidsLocked) onOpenSeriesTab();
+                        if (!kidsLocked) onOpenSeriesItem(s);
                       }}
                       className="poster-card rounded-3xl overflow-hidden text-left cursor-pointer group flex flex-col"
                     >

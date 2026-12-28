@@ -11,7 +11,7 @@ import {
   SpeakerSlash,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { isNativeAndroidApp, unwrapProxiedUrl } from '../config/proxy';
+import { unwrapProxiedUrl } from '../config/proxy';
 
 export interface MediaTrackOption {
   id: number;
@@ -533,19 +533,17 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
                   {copied ? <Check size={14} weight="bold" className="text-[#25DCC3]" /> : <Copy size={14} weight="regular" />}
                   {copied ? 'Link copiado' : 'Copiar link'}
                 </button>
-                {isNativeAndroidApp() && (
-                  <a
-                    href={errorDiag.directUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-medium text-[#F4F7FB] transition"
-                    title="Abrir em player externo"
-                  >
-                    <ArrowSquareOut size={14} weight="regular" />
-                    Abrir externo
-                  </a>
-                )}
+                <a
+                  href={errorDiag.directUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-[#172235] hover:bg-[#1e2d45] border border-white/10 text-xs font-semibold text-[#F4F7FB] transition"
+                  title="Rodar em reprodutor/aba externa"
+                >
+                  <ArrowSquareOut size={14} weight="regular" className="text-[#25DCC3]" />
+                  Rodar em externo
+                </a>
               </>
             )}
           </div>

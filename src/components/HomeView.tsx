@@ -60,6 +60,7 @@ interface HomeViewProps {
   onNavigate: (section: NavSection) => void;
   onPlayChannel: (ch: LiveChannel) => void;
   onPlayMovie: (movie: VodItem, variantLabel?: string) => void;
+  onOpenSeries: (seriesItem: SeriesItem) => void;
   onPlayHistoryEntry: (entry: WatchHistoryEntry) => void;
   onToggleFavorite: (id: string) => void;
 }
@@ -152,6 +153,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
   onPlayChannel,
   onPlayMovie,
+  onOpenSeries,
   onPlayHistoryEntry,
   onToggleFavorite,
 }) => {
@@ -743,7 +745,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={s.id}
                 type="button"
                 data-focusable="true"
-                onClick={() => onNavigate('series')}
+                onClick={() => onOpenSeries(s)}
                 className="snap-start w-36 sm:w-44 shrink-0 text-left cursor-pointer rounded-[10px]"
               >
                 <div className="aspect-[2/3] w-full rounded-[10px] bg-[#101827] overflow-hidden">
@@ -975,6 +977,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     onClick={() => {
                       if (activeHero.kind === 'movie' && activeHeroPrimaryMovie) {
                         onPlayMovie(activeHeroPrimaryMovie, activeHero.movieGroup?.variants[0].label);
+                      } else if (activeHero.seriesItem) {
+                        onOpenSeries(activeHero.seriesItem);
                       } else {
                         onNavigate('series');
                       }

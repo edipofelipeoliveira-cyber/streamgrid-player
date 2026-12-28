@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CircleNotch,
   Heart,
@@ -28,6 +28,8 @@ interface SeriesViewProps {
   onToggleFavorite: (id: string) => void;
   onLoadSeasons: (seriesItem: SeriesItem) => Promise<Record<number, SeriesEpisode[]>>;
   onPlayEpisode: (seriesItem: SeriesItem, ep: SeriesEpisode) => void;
+  initialSeries?: SeriesItem | null;
+  onConsumedInitialSeries?: () => void;
 }
 
 export const SeriesView: React.FC<SeriesViewProps> = ({
@@ -42,6 +44,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   onToggleFavorite,
   onLoadSeasons,
   onPlayEpisode,
+  initialSeries,
+  onConsumedInitialSeries,
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
   const [query, setQuery] = useState('');
@@ -127,6 +131,14 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     }
     void doOpenSeries(item);
   };
+
+  useEffect(() => {
+    if (initialSeries) {
+      openSeries(initialSeries);
+      onConsumedInitialSeries?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSeries?.id]);
 
   const seasonNumbers = Object.keys(seasonsMap)
     .map(Number)
