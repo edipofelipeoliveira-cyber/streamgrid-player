@@ -1,7 +1,21 @@
+import { Capacitor } from '@capacitor/core';
+
 export const CLOUDFLARE_WORKER_PROXY =
   'https://streamgrid-proxy.streamgrid-edipo.workers.dev/?url={url}';
 
+export function isNativeAndroidApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 export function getDefaultProxyUrl(): string {
+  // Inside Android / Android TV APK: connect directly via native HTTP (zero CORS / zero Cloudflare 530!)
+  if (isNativeAndroidApp()) {
+    return '';
+  }
   if (typeof window !== 'undefined') {
     const h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') {
@@ -30,7 +44,7 @@ export function shouldProxyMediaUrl(url: string | undefined, proxyUrl?: string):
   if (!url) return undefined;
   const trimmed = url.trim();
   if (!trimmed) return undefined;
-  if (!proxyUrl?.trim()) return trimmed;
+  if (isNativeAndroidApp() || !proxyUrl?.trim()) return trimmed;
   if (trimmed.includes('/local-proxy?url=') || trimmed.includes('streamgrid-proxy.streamgrid-edipo.workers.dev')) {
     return trimmed;
   }

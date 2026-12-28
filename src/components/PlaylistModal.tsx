@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { M3uConfig, PlaylistType, XtreamConfig } from '../types/media';
-import { DEFAULT_CLOUDFLARE_PROXY } from '../config/proxy';
+import { DEFAULT_CLOUDFLARE_PROXY, isNativeAndroidApp } from '../config/proxy';
 
 interface PlaylistModalProps {
   isWelcome?: boolean;
@@ -292,7 +292,13 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
             <div className="flex items-center justify-between gap-2 pt-1">
               <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>{xtProxy ? 'Proxy Cloudflare HTTPS/CORS ativo' : 'Conexão direta (sem proxy)'}</span>
+                <span>
+                  {isNativeAndroidApp()
+                    ? 'App Android Nativo — conexão direta (sem CORS)'
+                    : xtProxy
+                      ? 'Proxy HTTPS/CORS ativo automaticamente'
+                      : 'Conexão direta (sem proxy)'}
+                </span>
               </div>
               <button
                 type="button"
