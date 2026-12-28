@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  CheckCircle2,
   FileText,
   Globe,
   Info,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { M3uConfig, PlaylistType, XtreamConfig } from '../types/media';
+import { DEFAULT_CLOUDFLARE_PROXY } from '../config/proxy';
 
 interface PlaylistModalProps {
   isWelcome?: boolean;
@@ -39,14 +41,14 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const [xtUrl, setXtUrl] = useState('');
   const [xtUser, setXtUser] = useState('');
   const [xtPass, setXtPass] = useState('');
-  const [xtProxy, setXtProxy] = useState('');
+  const [xtProxy, setXtProxy] = useState(DEFAULT_CLOUDFLARE_PROXY);
   const [xtFormat, setXtFormat] = useState<'m3u8' | 'ts'>('m3u8');
 
   // M3U state
   const [m3uName, setM3uName] = useState('Lista M3U');
   const [m3uUrl, setM3uUrl] = useState('');
   const [m3uEpgUrl, setM3uEpgUrl] = useState('');
-  const [m3uProxy, setM3uProxy] = useState('');
+  const [m3uProxy, setM3uProxy] = useState(DEFAULT_CLOUDFLARE_PROXY);
   const [m3uFileName, setM3uFileName] = useState<string | undefined>(undefined);
   const [m3uRaw, setM3uRaw] = useState<string | undefined>(undefined);
   const [epgRaw, setEpgRaw] = useState<string | undefined>(undefined);
@@ -287,13 +289,19 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="text-xs font-medium accent-text hover:underline cursor-pointer"
-            >
-              {showAdvanced ? 'Ocultar opções avançadas' : 'Opções avançadas (Formato / CORS Proxy)'}
-            </button>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{xtProxy ? 'Proxy Cloudflare HTTPS/CORS ativo' : 'Conexão direta (sem proxy)'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="text-xs font-medium accent-text hover:underline cursor-pointer shrink-0"
+              >
+                {showAdvanced ? 'Ocultar avançado' : 'Avançado'}
+              </button>
+            </div>
 
             {showAdvanced && (
               <div className="p-4 rounded-2xl bg-black/35 border border-white/10 space-y-3">

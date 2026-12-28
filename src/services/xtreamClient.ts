@@ -10,6 +10,7 @@ import type {
 } from '../types/media';
 import { applyProxy } from './m3uParser';
 import { extractYear } from '../utils/dedupe';
+import { shouldProxyMediaUrl } from '../config/proxy';
 
 function normalizeBaseUrl(raw: string): string {
   let u = raw.trim().replace(/\/+$/, '');
@@ -157,7 +158,7 @@ export async function fetchXtreamCatalog(
       name: s.name || `Canal ${idx + 1}`,
       streamUrl: applyProxy(primaryUrl, config.proxyUrl),
       fallbackUrl: applyProxy(fallbackUrl, config.proxyUrl),
-      logo: s.stream_icon || undefined,
+      logo: shouldProxyMediaUrl(s.stream_icon, config.proxyUrl),
       categoryId: catId,
       categoryName: liveCatName.get(catId) || 'Sem Categoria',
       epgChannelId: s.epg_channel_id || sid,
@@ -177,7 +178,7 @@ export async function fetchXtreamCatalog(
       playlistId,
       name: v.name || `Filme ${idx + 1}`,
       streamUrl: applyProxy(rawUrl, config.proxyUrl),
-      poster: v.stream_icon || undefined,
+      poster: shouldProxyMediaUrl(v.stream_icon, config.proxyUrl),
       categoryId: catId,
       categoryName: vodCatName.get(catId) || 'Sem Categoria',
       rating: v.rating ? String(v.rating) : undefined,
@@ -196,8 +197,10 @@ export async function fetchXtreamCatalog(
       id: `${playlistId}:series:${sid}`,
       playlistId,
       name: sr.name || `Série ${idx + 1}`,
-      poster: sr.cover || undefined,
-      backdrop: Array.isArray(sr.backdrop_path) ? sr.backdrop_path[0] : undefined,
+      poster: shouldProxyMediaUrl(sr.cover, config.proxyUrl),
+      backdrop: Array.isArray(sr.backdrop_path)
+        ? shouldProxyMediaUrl(sr.backdrop_path[0], config.proxyUrl)
+        : undefined,
       categoryId: catId,
       categoryName: seriesCatName.get(catId) || 'Sem Categoria',
       rating: sr.rating ? String(sr.rating) : undefined,
@@ -279,7 +282,7 @@ export async function fetchXtreamSeriesEpisodes(
           streamUrl: applyProxy(rawUrl, config.proxyUrl),
           duration: ep.info?.duration,
           plot: ep.info?.plot,
-          thumbnail: ep.info?.movie_image,
+          thumbnail: shouldProxyMediaUrl(ep.info?.movie_image, config.proxyUrl),
         };
       });
     }

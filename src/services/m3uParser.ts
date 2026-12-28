@@ -8,6 +8,7 @@ import type {
   VodItem,
 } from '../types/media';
 import { extractYear } from '../utils/dedupe';
+import { shouldProxyMediaUrl } from '../config/proxy';
 
 function parseAttributes(line: string): Record<string, string> {
   const attrs: Record<string, string> = {};
@@ -52,7 +53,7 @@ function isLikelyVod(url: string, groupName: string): boolean {
   return false;
 }
 
-export function parseM3uContent(playlistId: string, content: string): PlaylistCatalog {
+export function parseM3uContent(playlistId: string, content: string, proxyUrl?: string): PlaylistCatalog {
   const lines = content.split(/\r?\n/);
 
   const liveChannels: LiveChannel[] = [];
@@ -97,8 +98,9 @@ export function parseM3uContent(playlistId: string, content: string): PlaylistCa
       const name = currentMeta?.name || `Canal ${index}`;
       const groupName = attrs['group-title'] || 'Geral';
       const groupId = slugify(groupName);
-      const logo = attrs['tvg-logo'] || undefined;
+      const logo = shouldProxyMediaUrl(attrs['tvg-logo'], proxyUrl);
       const tvgId = attrs['tvg-id'] || attrs['tvg-name'] || undefined;
+      const streamUrl = proxyUrl ? applyProxy(line, proxyUrl) : line;
 
       const seriesMatch = detectSeriesPattern(name);
       if (seriesMatch || line.toLowerCase().includes('/series/')) {
@@ -128,7 +130,7 @@ export function parseM3uContent(playlistId: string, content: string): PlaylistCa
           season: sNum,
           episodeNum: eNum,
           title: name,
-          streamUrl: line,
+          streamUrl,
           thumbnail: logo,
         };
         if (!series.seasons) series.seasons = {};
@@ -139,7 +141,7 @@ export function parseM3uContent(playlistId: string, content: string): PlaylistCa
           id: `${playlistId}:vod:${index}`,
           playlistId,
           name,
-          streamUrl: line,
+          streamUrl,
           poster: logo,
           categoryId: groupId,
           categoryName: groupName,
@@ -154,7 +156,7 @@ export function parseM3uContent(playlistId: string, content: string): PlaylistCa
           playlistId,
           num: liveChannels.length + 1,
           name,
-          streamUrl: line,
+          streamUrl,
           logo,
           categoryId: groupId,
           categoryName: groupName,
@@ -270,7 +272,7 @@ export async function fetchM3uCatalog(
     throw new Error('Conteúdo M3U vazio. Verifique a URL ou o arquivo selecionado.');
   }
 
-  const catalog = parseM3uContent(playlistId, m3uText);
+  const catalog = parseM3uContent(playlistId, m3uText, config.proxyUrl);
 
   let epgText = config.rawEpgContent || '';
   if (!epgText && config.epgUrl?.trim()) {
