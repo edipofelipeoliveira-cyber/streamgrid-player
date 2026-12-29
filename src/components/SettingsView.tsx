@@ -1270,14 +1270,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3.5">
                 <TvPillGroup
                   label="Velocidade do Carrossel"
-                  hint="Intervalo entre os 7 destaques da Home."
+                  hint="Intervalo automático entre os 12 destaques da Home."
                   value={userPrefs.home.carouselIntervalSec}
                   options={[
                     { value: 0, label: 'Manual' },
-                    { value: 5, label: '5s' },
                     { value: 7, label: '7s' },
                     { value: 12, label: '12s' },
-                    { value: 18, label: '18s' },
+                    { value: 15, label: '15s (Padrão)' },
+                    { value: 25, label: '25s' },
                   ]}
                   onChange={(carouselIntervalSec) =>
                     onUpdateUserPrefs({

@@ -2030,6 +2030,7 @@ export default function App() {
           </div>
         ) : nav === 'home' && catalog && filteredCatalog ? (
           <HomeView
+            activeProfileId={activeProfileId}
             activePlaylist={activePlaylist}
             vodCategories={filteredCatalog.vodCategories}
             channels={filteredCatalog.liveChannels}

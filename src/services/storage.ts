@@ -349,10 +349,21 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
     if (!raw) return DEFAULT_USER_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     const savedOrder = Array.isArray(parsed.home?.sectionOrder) ? parsed.home.sectionOrder : [];
-    const mergedOrder: HomeSectionId[] = [
-      ...savedOrder.filter((id): id is HomeSectionId => DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)),
-      ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
-    ];
+    const isLegacyDefaultOrder =
+      savedOrder.includes('featuredRow') && savedOrder[0] === 'continueWatching';
+    const mergedOrder: HomeSectionId[] = isLegacyDefaultOrder
+      ? [...DEFAULT_HOME_SECTION_ORDER]
+      : [
+          ...savedOrder.filter(
+            (id): id is HomeSectionId =>
+              id !== 'featuredRow' && DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)
+          ),
+          ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
+        ];
+    const resolvedCarouselInterval =
+      isLegacyDefaultOrder && parsed.home?.carouselIntervalSec === 12
+        ? 15
+        : parsed.home?.carouselIntervalSec ?? DEFAULT_USER_PREFERENCES.home.carouselIntervalSec;
     const pageTransition =
       parsed.pageTransition === 'zoom' || parsed.pageTransition === 'fade' ? parsed.pageTransition : 'slide';
     const pageTransitionDurationMs =
@@ -378,6 +389,7 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),
+        carouselIntervalSec: resolvedCarouselInterval,
         sectionOrder: mergedOrder,
       },
       movies: { ...DEFAULT_USER_PREFERENCES.movies, ...(parsed.movies || {}) },

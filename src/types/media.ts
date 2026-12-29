@@ -263,20 +263,19 @@ export type HomeSectionId =
   | 'kidsCard';
 
 export const DEFAULT_HOME_SECTION_ORDER: HomeSectionId[] = [
-  'continueWatching',
-  'quickSpaces',
-  'favoriteChannels',
-  'featuredRow',
-  'liveRail',
   'top10',
+  'liveRail',
   'recentlyAdded',
   'seriesRail',
   'collections',
+  'continueWatching',
+  'favoriteChannels',
+  'quickSpaces',
   'kidsCard',
 ];
 
 export interface HomePreferences {
-  carouselIntervalSec: 0 | 5 | 7 | 12 | 18;
+  carouselIntervalSec: 0 | 5 | 7 | 12 | 15 | 18 | 25;
   heroSource: 'all' | 'movies' | 'series' | 'recent';
   sectionOrder: HomeSectionId[];
   showQuickSpaces: boolean;
@@ -340,13 +339,13 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   sfxVolume: 'medium',
   sfxProfile: 'vistuno',
   home: {
-    carouselIntervalSec: 12,
+    carouselIntervalSec: 15,
     heroSource: 'all',
     sectionOrder: DEFAULT_HOME_SECTION_ORDER,
     showQuickSpaces: true,
     showContinueWatching: true,
     showFavoriteChannels: true,
-    showFeaturedRow: true,
+    showFeaturedRow: false,
     showTop10: true,
     showRecentlyAdded: true,
     showLiveRail: true,

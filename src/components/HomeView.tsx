@@ -43,12 +43,14 @@ import {
   resolveEnrichedMetadata,
   upgradeKnownImageUrl,
 } from '../services/metadataEnricher';
+import { buildSmartGenreRails } from '../utils/homeRecommender';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
 import { VistunoKidsLogo } from './VistunoKidsLogo';
 import { MovieDetailScreen } from './MovieDetailScreen';
 
 interface HomeViewProps {
+  activeProfileId?: string;
   activePlaylist: PlaylistSource | null;
   vodCategories: CategoryItem[];
   channels: LiveChannel[];
@@ -91,15 +93,15 @@ interface HeroItem {
 }
 
 const SECTION_META: Record<HomeSectionId, { label: string; toggleKey: keyof HomePreferences }> = {
-  continueWatching: { label: 'Continuar assistindo', toggleKey: 'showContinueWatching' },
-  quickSpaces: { label: 'Seus espaços', toggleKey: 'showQuickSpaces' },
-  favoriteChannels: { label: 'Canais favoritos', toggleKey: 'showFavoriteChannels' },
-  featuredRow: { label: 'Destaques VISTUNO', toggleKey: 'showFeaturedRow' },
+  top10: { label: 'Top 10 Destaques VISTUNO', toggleKey: 'showTop10' },
   liveRail: { label: 'TV ao vivo agora', toggleKey: 'showLiveRail' },
-  top10: { label: 'Top 10 no VISTUNO', toggleKey: 'showTop10' },
-  recentlyAdded: { label: 'Recém adicionados', toggleKey: 'showRecentlyAdded' },
-  seriesRail: { label: 'Séries para maratonar', toggleKey: 'showSeriesRail' },
-  collections: { label: 'Explorar por categoria', toggleKey: 'showCollections' },
+  recentlyAdded: { label: 'Filmes recém-adicionados', toggleKey: 'showRecentlyAdded' },
+  seriesRail: { label: 'Séries recém-adicionadas', toggleKey: 'showSeriesRail' },
+  collections: { label: 'Explorar por estilo (IA 24h por perfil)', toggleKey: 'showCollections' },
+  continueWatching: { label: 'Continuar assistindo', toggleKey: 'showContinueWatching' },
+  favoriteChannels: { label: 'Canais favoritos', toggleKey: 'showFavoriteChannels' },
+  quickSpaces: { label: 'Seus espaços', toggleKey: 'showQuickSpaces' },
+  featuredRow: { label: 'Destaques VISTUNO', toggleKey: 'showFeaturedRow' },
   kidsCard: { label: 'Infantil & Controle Parental', toggleKey: 'showKidsCard' },
 };
 
@@ -163,6 +165,7 @@ function formatRemaining(entry: WatchHistoryEntry): string {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
+  activeProfileId = 'profile_main',
   activePlaylist,
   vodCategories,
   channels,
@@ -199,7 +202,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [heroUseRawArt, setHeroUseRawArt] = useState(false);
   const [heroImgRatio, setHeroImgRatio] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('__for_you__');
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailMovie, setDetailMovie] = useState<GroupedVod | null>(null);
   const [enrichedMap, setEnrichedMap] = useState<Record<string, EnrichedMetadataRecord>>({});
@@ -246,24 +248,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     [safeChannels, favorites]
   );
 
-  const tabMovies = useMemo(() => {
-    if (activeTab === '__for_you__') return safeMovies;
-    if (activeTab === '__4k__') {
-      return safeMovies.filter((g) => g.variants.some((v) => v.tags.includes('4K')));
-    }
-    if (activeTab === '__recent__') {
-      return [...safeMovies].sort((a, b) => {
-        const addB = Number(b.variants[0]?.item.added || 0);
-        const addA = Number(a.variants[0]?.item.added || 0);
-        if (addB !== addA) return addB - addA;
-        return parseInt(b.year || '0', 10) - parseInt(a.year || '0', 10);
-      });
-    }
-    return safeMovies.filter((g) => g.categoryId === activeTab);
-  }, [safeMovies, activeTab]);
-
   const heroSlides = useMemo<HeroItem[]>(() => {
-    const movieCandidates: HeroItem[] = (tabMovies.length > 0 ? tabMovies : safeMovies).map((g) => {
+    const movieCandidates: HeroItem[] = safeMovies.map((g) => {
       const tagSet = new Set<string>();
       for (const v of g.variants) for (const t of v.tags) tagSet.add(t);
       return {
@@ -326,18 +312,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const chosen: HeroItem[] = [];
     const catCount = new Map<string, number>();
     for (const item of pool) {
-      if (chosen.length >= 7) break;
+      if (chosen.length >= 12) break;
       const c = catCount.get(item.categoryId) || 0;
-      if (c >= 2 && pool.length > 10) continue;
+      if (c >= 2 && pool.length > 16) continue;
       chosen.push(item);
       catCount.set(item.categoryId, c + 1);
     }
-    return chosen.length > 0 ? chosen : pool.slice(0, 7);
-  }, [tabMovies, safeMovies, safeSeries, homePrefs.heroSource, dayKey]);
+    return chosen.length > 0 ? chosen : pool.slice(0, 12);
+  }, [safeMovies, safeSeries, homePrefs.heroSource, dayKey]);
 
   useEffect(() => {
     setHeroIdx(0);
-  }, [activeTab, homePrefs.heroSource]);
+  }, [homePrefs.heroSource, activeProfileId]);
 
   const safeHeroIdx = heroSlides.length > 0 ? heroIdx % heroSlides.length : 0;
   const activeHero = heroSlides[safeHeroIdx] || null;
@@ -464,15 +450,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
         : null;
 
   const featuredMovies = useMemo(() => {
-    const pool = tabMovies.length > 0 ? tabMovies : safeMovies;
-    return [...pool].sort((a, b) => scoreMovieHero(b, dayKey) - scoreMovieHero(a, dayKey)).slice(0, 16);
-  }, [tabMovies, safeMovies, dayKey]);
+    return [...safeMovies].sort((a, b) => scoreMovieHero(b, dayKey) - scoreMovieHero(a, dayKey)).slice(0, 16);
+  }, [safeMovies, dayKey]);
 
   const top10Movies = useMemo(() => featuredMovies.slice(0, 10), [featuredMovies]);
 
   const recentlyAdded = useMemo(() => {
-    const pool = tabMovies.length > 0 ? tabMovies : safeMovies;
-    return [...pool]
+    return [...safeMovies]
       .sort((a, b) => {
         const addB = Number(b.variants[0]?.item.added || 0);
         const addA = Number(a.variants[0]?.item.added || 0);
@@ -480,14 +464,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return parseInt(b.year || '0', 10) - parseInt(a.year || '0', 10);
       })
       .slice(0, 16);
-  }, [tabMovies, safeMovies]);
+  }, [safeMovies]);
 
-  const collectionHubs = useMemo(() => {
-    return [...vodCategories]
-      .filter((c) => !(parentalConfig.enabled && !parentalUnlocked && parentalConfig.blockedCategoryIds.includes(c.id)))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
-  }, [vodCategories, parentalConfig, parentalUnlocked]);
+  const recentSeries = useMemo(() => {
+    return [...safeSeries]
+      .sort((a, b) => {
+        const yrB = parseInt(b.year || '0', 10);
+        const yrA = parseInt(a.year || '0', 10);
+        if (yrB !== yrA) return yrB - yrA;
+        return parseFloat(b.rating || '0') - parseFloat(a.rating || '0');
+      })
+      .slice(0, 16);
+  }, [safeSeries]);
+
+  const smartGenreRails = useMemo(
+    () =>
+      buildSmartGenreRails({
+        movies: safeMovies,
+        series: safeSeries,
+        history,
+        favorites,
+        liveEnrichedMap: enrichedMap,
+        parentalConfig,
+        parentalUnlocked,
+        dayKey,
+        profileId: activeProfileId,
+        maxRails: 8,
+        itemsPerRail: 14,
+      }),
+    [safeMovies, safeSeries, history, favorites, enrichedMap, parentalConfig, parentalUnlocked, dayKey, activeProfileId]
+  );
+
+  // Keep vodCategories prop referenced cleanly for interface compatibility
+  void vodCategories;
 
   const featuredChannels = useMemo(() => safeChannels.slice(0, 12), [safeChannels]);
 
@@ -634,56 +643,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
 
       case 'featuredRow':
-        if (!homePrefs.showFeaturedRow || featuredMovies.length === 0) return null;
-        return (
-          <ScrollRail
-            key={sectionId}
-            title="Destaques VISTUNO"
-            actionLabel="Explorar filmes"
-            onAction={() => onNavigate('movies')}
-          >
-            {featuredMovies.map((g) => (
-              <button
-                key={g.groupKey}
-                type="button"
-                data-focusable="true"
-                onClick={() => {
-                  setDetailMovie(g);
-                }}
-                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
-              >
-                <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
-                  {g.poster ? (
-                    <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-muted bg-elevated">
-                      <FilmSlate size={24} weight="regular" className="opacity-60 mb-2" />
-                      <span className="text-[11px] line-clamp-3">{g.cleanTitle}</span>
-                    </div>
-                  )}
-                  {g.variants.length > 1 && (
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
-                      {g.variants.length}x
-                    </span>
-                  )}
-                  {g.rating && parseFloat(g.rating) > 0 && (
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
-                      <Star size={9} weight="fill" className="text-amber-400" />
-                      {parseFloat(g.rating).toFixed(1)}
-                    </span>
-                  )}
-                </div>
-                <div className="pt-2.5 px-0.5">
-                  <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">{g.cleanTitle}</p>
-                  <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">
-                    {g.year ? `${g.year} • ` : ''}
-                    {g.variants.length > 1 ? `${g.variants.length} versões` : g.categoryName}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </ScrollRail>
-        );
+        // Unified into Top 10 Destaques VISTUNO to avoid duplicate highlight rails
+        return null;
 
       case 'liveRail':
         if (!homePrefs.showLiveRail || featuredChannels.length === 0) return null;
@@ -739,8 +700,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return (
           <ScrollRail
             key={sectionId}
-            title="Top 10 no VISTUNO"
-            actionLabel="Ver catálogo"
+            title="Top 10 Destaques VISTUNO"
+            actionLabel="Explorar filmes"
             onAction={() => onNavigate('movies')}
           >
             {top10Movies.map((g, idx) => (
@@ -789,7 +750,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return (
           <ScrollRail
             key={sectionId}
-            title="Recém adicionados"
+            title="Filmes recém-adicionados"
             actionLabel={`Todos (${safeMovies.length})`}
             onAction={() => onNavigate('movies')}
           >
@@ -833,15 +794,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
 
       case 'seriesRail':
-        if (!homePrefs.showSeriesRail || safeSeries.length === 0) return null;
+        if (!homePrefs.showSeriesRail || recentSeries.length === 0) return null;
         return (
           <ScrollRail
             key={sectionId}
-            title="Séries para maratonar"
+            title="Séries recém-adicionadas"
             actionLabel={`Todas (${safeSeries.length})`}
             onAction={() => onNavigate('series')}
           >
-            {safeSeries.slice(0, 14).map((s) => (
+            {recentSeries.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -874,27 +835,77 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
 
       case 'collections':
-        if (!homePrefs.showCollections || collectionHubs.length === 0) return null;
+        if (!homePrefs.showCollections || smartGenreRails.length === 0) return null;
         return (
-          <ScrollRail key={sectionId} title="Explorar por categoria">
-            {collectionHubs.map((cat) => {
-              const active = activeTab === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => setActiveTab(active ? '__for_you__' : cat.id)}
-                  className={`vistuno-card-surface snap-start w-48 sm:w-56 h-24 shrink-0 rounded-[14px] p-4 border text-left flex flex-col justify-between cursor-pointer ${
-                    active ? 'bg-elevated border-accent' : 'bg-surface hover:bg-elevated border-white/[0.07]'
-                  }`}
-                >
-                  <span className="font-display text-[15px] font-semibold text-ink line-clamp-2 leading-snug">{cat.name}</span>
-                  <span className="text-[12px] text-muted font-mono-meta">{cat.count} títulos</span>
-                </button>
-              );
-            })}
-          </ScrollRail>
+          <div key={sectionId} className="space-y-10 sm:space-y-12">
+            {smartGenreRails.map((rail) => (
+              <ScrollRail
+                key={`smart-genre-${rail.id}`}
+                title={rail.title}
+                actionLabel={rail.reasonTag}
+                onAction={() => onNavigate('movies')}
+              >
+                {rail.items.map((item) => (
+                  <button
+                    key={`${rail.id}-${item.id}`}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => {
+                      if (item.kind === 'movie' && item.movieGroup) {
+                        setDetailMovie(item.movieGroup);
+                      } else if (item.seriesItem) {
+                        onOpenSeries(item.seriesItem);
+                      }
+                    }}
+                    className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
+                  >
+                    <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
+                      {item.poster ? (
+                        <img
+                          src={item.poster}
+                          alt={item.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-elevated text-muted">
+                          {item.kind === 'series' ? (
+                            <MonitorPlay size={24} weight="regular" className="opacity-60 mb-1.5" />
+                          ) : (
+                            <FilmSlate size={24} weight="regular" className="opacity-60 mb-1.5" />
+                          )}
+                          <span className="text-[11px] line-clamp-3">{item.title}</span>
+                        </div>
+                      )}
+                      {item.kind === 'series' ? (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[9px] font-bold uppercase tracking-wider text-ink font-mono-meta">
+                          Série
+                        </span>
+                      ) : item.variantsCount && item.variantsCount > 1 ? (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                          {item.variantsCount}x
+                        </span>
+                      ) : null}
+                      {item.rating && parseFloat(item.rating) > 0 && (
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                          <Star size={9} weight="fill" className="text-amber-400" />
+                          {parseFloat(item.rating).toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="pt-2.5 px-0.5">
+                      <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] sm:text-[12px] text-muted truncate mt-0.5 font-mono-meta">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </ScrollRail>
+            ))}
+          </div>
         );
 
       case 'kidsCard':
@@ -1053,6 +1064,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <>
             <button
               type="button"
+              data-tv-skip="true"
               onClick={() => setHeroIdx((c) => (c - 1 + heroSlides.length) % heroSlides.length)}
               aria-label="Destaque anterior"
               className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink items-center justify-center opacity-0 group-hover/hero:opacity-100 transition cursor-pointer"
@@ -1061,6 +1073,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </button>
             <button
               type="button"
+              data-tv-skip="true"
               onClick={() => setHeroIdx((c) => (c + 1) % heroSlides.length)}
               aria-label="Próximo destaque"
               className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink items-center justify-center opacity-0 group-hover/hero:opacity-100 transition cursor-pointer"
@@ -1177,13 +1190,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {heroSlides.length > 1 && (
-            <div className="flex flex-col sm:items-end gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 text-[10px] font-mono-meta text-muted/85 tracking-wider">
-                {heroExternalCredit && <span>{heroExternalCredit}</span>}
-                <span>
+            <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
+              {/* 100% D-Pad Navigable Hero Slide Switcher + Timer Counter */}
+              <div className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-surface/75 backdrop-blur-md border border-white/[0.10]">
+                {heroExternalCredit && (
+                  <span className="hidden md:inline text-[10px] font-mono-meta text-muted/85 pl-1.5 pr-1">
+                    {heroExternalCredit}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => setHeroIdx((c) => (c - 1 + heroSlides.length) % heroSlides.length)}
+                  aria-label="Destaque anterior da Hero"
+                  title="Destaque anterior"
+                  className="tv-pill-focus w-7 h-7 rounded-full bg-white/[0.06] hover:bg-elevated text-ink flex items-center justify-center transition cursor-pointer"
+                >
+                  <CaretLeft size={14} weight="bold" />
+                </button>
+                <span className="px-1.5 text-[11px] font-semibold font-mono-meta text-ink tracking-wider tabular-nums">
                   {String(safeHeroIdx + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}
                 </span>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => setHeroIdx((c) => (c + 1) % heroSlides.length)}
+                  aria-label="Próximo destaque da Hero"
+                  title="Próximo destaque"
+                  className="tv-pill-focus w-7 h-7 rounded-full bg-white/[0.06] hover:bg-elevated text-ink flex items-center justify-center transition cursor-pointer"
+                >
+                  <CaretRight size={14} weight="bold" />
+                </button>
               </div>
+
               <div className="flex items-center gap-1.5">
                 {heroSlides.map((slide, idx) => {
                   const isActive = idx === safeHeroIdx;
@@ -1191,10 +1230,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <button
                       key={slide.id}
                       type="button"
+                      data-tv-skip="true"
                       onClick={() => setHeroIdx(idx)}
                       aria-label={`Slide ${idx + 1}: ${slide.title}`}
                       className={`relative h-[3px] rounded-full overflow-hidden transition-all cursor-pointer ${
-                        isActive ? 'w-10 bg-white/25' : 'w-3 bg-white/20 hover:bg-white/40'
+                        isActive ? 'w-10 bg-white/25' : 'w-2.5 bg-white/20 hover:bg-white/40'
                       }`}
                     >
                       {isActive && (
@@ -1202,7 +1242,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           key={`${safeHeroIdx}-${heroPaused ? 'p' : 'r'}-${homePrefs.carouselIntervalSec}`}
                           style={
                             {
-                              '--hero-duration': `${homePrefs.carouselIntervalSec || 12}s`,
+                              '--hero-duration': `${homePrefs.carouselIntervalSec || 15}s`,
                             } as React.CSSProperties
                           }
                           className={`block h-full w-full bg-accent rounded-full ${
@@ -1226,7 +1266,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* TV-FIRST FLOATING HOME CUSTOMIZER DRAWER — Animated, Rounded, Switches + Reorder */}
       {customizeOpen && (() => {
-        const visibleCount = homePrefs.sectionOrder.filter((id) => {
+        const activeOrder = homePrefs.sectionOrder.filter((id) => id !== 'featuredRow');
+        const visibleCount = activeOrder.filter((id) => {
           const m = SECTION_META[id];
           return m && Boolean(homePrefs[m.toggleKey]);
         }).length;
@@ -1250,7 +1291,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <h2 className="font-display text-base font-bold text-ink truncate">Personalizar Início</h2>
                   </div>
                   <p className="text-[11px] text-muted mt-0.5 tabular-nums">
-                    {visibleCount} de {homePrefs.sectionOrder.length} seções visíveis • Use ↑ ↓ para reordenar
+                    {visibleCount} de {activeOrder.length} seções visíveis • Use ↑ ↓ para reordenar
                   </p>
                 </div>
                 <button
@@ -1265,7 +1306,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-                {homePrefs.sectionOrder.map((secId, idx) => {
+                {activeOrder.map((secId, idx) => {
                   const meta = SECTION_META[secId];
                   if (!meta) return null;
                   const checked = Boolean(homePrefs[meta.toggleKey]);

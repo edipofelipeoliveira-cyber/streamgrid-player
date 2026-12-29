@@ -362,7 +362,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               )}
 
               {seasonNumbers.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-1">
                   {seasonNumbers.map((sn) => {
                     const epCount = (seasonsMap[sn] || []).length;
                     const active = selectedSeason === sn;
@@ -372,9 +372,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                         type="button"
                         data-focusable="true"
                         onClick={() => setSelectedSeason(sn)}
-                        className={`tv-compact-focus shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
+                        className={`tv-pill-focus shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
                           active
-                            ? 'bg-elevated text-ink ring-1 ring-accent/70 font-bold'
+                            ? 'bg-accent text-accent-fg font-bold'
                             : 'bg-surface/80 hover:bg-elevated border border-white/10 text-muted hover:text-ink'
                         }`}
                       >
