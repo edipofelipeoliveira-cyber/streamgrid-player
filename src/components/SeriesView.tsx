@@ -20,6 +20,7 @@ import type {
   WatchHistoryEntry,
 } from '../types/media';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 import { upgradeKnownImageUrl } from '../services/metadataEnricher';
 
 interface SeriesViewProps {
@@ -833,6 +834,18 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     data-tv-autofocus={idx === 0 ? 'true' : undefined}
+                    {...(!locked
+                      ? getLongPressCardProps({
+                          kind: 'series',
+                          id: item.id,
+                          title: item.name,
+                          subtitle: item.genre || item.categoryName,
+                          year: item.year,
+                          rating: item.rating,
+                          poster: item.poster,
+                          seriesItem: item,
+                        })
+                      : {})}
                     onFocus={() => setPreviewItem(item)}
                     onMouseEnter={() => setPreviewItem(item)}
                     onClick={() => openSeries(item)}

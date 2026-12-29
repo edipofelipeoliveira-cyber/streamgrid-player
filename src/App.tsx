@@ -4,6 +4,7 @@ import {
   BookmarkSimple,
   CircleNotch,
   FilmSlate,
+  GameController,
   Gear,
   HardDrives,
   House,
@@ -110,6 +111,9 @@ import { ProfileAvatar } from './components/ProfileAvatar';
 import { ProfileSelectorOverlay } from './components/ProfileSelectorOverlay';
 import { PlaylistModal } from './components/PlaylistModal';
 import { ParentalPinModal } from './components/ParentalPinModal';
+import { TvContextMenuModal } from './components/TvContextMenuModal';
+import type { TvContextMenuPayload } from './utils/tvContextMenu';
+import type { RemoteActionId } from './config/remoteControl';
 import { HomeView } from './components/HomeView';
 import { LiveTvView } from './components/LiveTvView';
 import { MoviesView } from './components/MoviesView';
@@ -163,6 +167,7 @@ const SETTINGS_SUB_ITEMS: { id: SettingsTab; label: string; icon: PhosphorIcon }
   { id: 'parental', label: 'Controle Parental', icon: ShieldCheck },
   { id: 'home_meta', label: 'Início & Artes HD', icon: Sparkle },
   { id: 'catalogs', label: 'TV, Filmes & Séries', icon: Television },
+  { id: 'remote', label: 'Controle Remoto', icon: GameController },
   { id: 'playlists', label: 'Minhas Playlists', icon: HardDrives },
 ];
 
@@ -197,6 +202,11 @@ export default function App() {
   const [parentalConfig, setParentalConfigState] = useState<ParentalConfig>(() => loadParentalConfig(activeProfileId));
   const [parentalUnlocked, setParentalUnlocked] = useState<boolean>(false);
   const [pinRequest, setPinRequest] = useState<PendingPinRequest | null>(null);
+  const [contextMenuPayload, setContextMenuPayload] = useState<TvContextMenuPayload | null>(null);
+  const [holdProgress, setHoldProgress] = useState<{ active: boolean; durationMs: number }>({
+    active: false,
+    durationMs: 0,
+  });
 
   const [userPrefs, setUserPrefsState] = useState<UserPreferences>(() => loadUserPreferences(activeProfileId));
   const [metadataSettings, setMetadataSettingsState] = useState<MetadataSettings>(() => loadMetadataSettings());
@@ -584,13 +594,42 @@ export default function App() {
       if (fullscreenTarget) return;
       handleGoBack();
     };
+    const onOpenContextMenu = (ev: Event) => {
+      const detail = (ev as CustomEvent<TvContextMenuPayload>).detail;
+      if (detail) setContextMenuPayload(detail);
+    };
+    const onHoldProgress = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ active: boolean; durationMs: number }>).detail;
+      if (detail) setHoldProgress(detail);
+    };
+    const onRemoteAction = (ev: Event) => {
+      if (fullscreenTarget || kidsLocked || nav === 'kids') return;
+      const detail = (ev as CustomEvent<{ action: RemoteActionId }>).detail;
+      if (!detail) return;
+      if (detail.action === 'home') {
+        ev.preventDefault();
+        navigateTo('home');
+      } else if (detail.action === 'search') {
+        ev.preventDefault();
+        navigateTo('search');
+      } else if (detail.action === 'favorites') {
+        ev.preventDefault();
+        navigateTo('mylist');
+      }
+    };
     window.addEventListener('popstate', onPopState);
     window.addEventListener('vistuno:tv-back', onTvBack);
+    window.addEventListener('vistuno:open-context-menu', onOpenContextMenu);
+    window.addEventListener('vistuno:hold-progress', onHoldProgress);
+    window.addEventListener('vistuno:remote-action', onRemoteAction);
     return () => {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('vistuno:tv-back', onTvBack);
+      window.removeEventListener('vistuno:open-context-menu', onOpenContextMenu);
+      window.removeEventListener('vistuno:hold-progress', onHoldProgress);
+      window.removeEventListener('vistuno:remote-action', onRemoteAction);
     };
-  }, [handleGoBack, fullscreenTarget]);
+  }, [handleGoBack, fullscreenTarget, kidsLocked, nav, navigateTo]);
 
   // Initialize global 10-foot Android TV / Google TV D-Pad spatial navigation
   useEffect(() => {
@@ -2562,6 +2601,89 @@ export default function App() {
           onProgress={(sec, dur) => updateHistoryProgress(fullscreenTarget.id, sec, dur)}
           onClose={() => setFullscreenTarget(null)}
         />
+      )}
+
+      {/* Universal Press-and-Hold / Context Menu Quick Actions Sheet */}
+      {contextMenuPayload && (
+        <TvContextMenuModal
+          payload={contextMenuPayload}
+          isFavorite={favoritesSet.has(contextMenuPayload.id)}
+          isInHistory={Boolean(
+            contextMenuPayload.historyId ||
+              history.some((h) => h.id === contextMenuPayload.id)
+          )}
+          onPlay={() => {
+            if (contextMenuPayload.kind === 'live' && contextMenuPayload.liveChannel) {
+              handleOpenLiveFullscreen(contextMenuPayload.liveChannel);
+            } else if (contextMenuPayload.kind === 'series' && contextMenuPayload.seriesItem) {
+              setPendingOpenSeries(contextMenuPayload.seriesItem);
+              navigateTo('series');
+            } else if (contextMenuPayload.kind === 'movie' && contextMenuPayload.movieGroup) {
+              const first = contextMenuPayload.movieGroup.variants[0];
+              if (first) handlePlayMovie(first.item, first.label);
+            } else {
+              const entry = history.find((h) => h.id === contextMenuPayload.id);
+              if (entry) {
+                setFullscreenTarget({
+                  id: entry.id,
+                  mediaType: entry.mediaType,
+                  playlistId: entry.playlistId,
+                  title: entry.title,
+                  subtitle: entry.subtitle,
+                  poster: entry.poster,
+                  streamUrl: entry.streamUrl,
+                  fallbackUrl: entry.fallbackUrl,
+                  initialTimeSec: entry.progressSec || 0,
+                });
+              } else if (contextMenuPayload.onOpenDetails) {
+                contextMenuPayload.onOpenDetails();
+              }
+            }
+          }}
+          onOpenDetails={contextMenuPayload.onOpenDetails}
+          onToggleFavorite={() => {
+            toggleFavorite(contextMenuPayload.id);
+            showToast(
+              favoritesSet.has(contextMenuPayload.id)
+                ? 'Removido dos Favoritos.'
+                : 'Adicionado aos Favoritos!'
+            );
+          }}
+          onAddToMultiview={
+            contextMenuPayload.kind === 'live' && contextMenuPayload.liveChannel
+              ? () => handleAddToMultiview(contextMenuPayload.liveChannel!)
+              : undefined
+          }
+          onRemoveFromHistory={() => {
+            const targetHistId = contextMenuPayload.historyId || contextMenuPayload.id;
+            setHistory((prev) => {
+              const next = prev.filter((h) => h.id !== targetHistId);
+              saveHistory(next, activeProfileId);
+              return next;
+            });
+            showToast('Removido de Continuar Assistindo.');
+          }}
+          onClose={() => setContextMenuPayload(null)}
+        />
+      )}
+
+      {/* Sleek Press-and-Hold OK / Enter Visual Progress Pill */}
+      {holdProgress.active && (
+        <div
+          aria-live="polite"
+          className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[90] pointer-events-none px-4 py-2.5 rounded-full bg-surface/95 backdrop-blur-md border border-accent/45 shadow-[0_14px_36px_rgba(0,0,0,0.65)] flex items-center gap-3"
+        >
+          <span className="text-xs font-bold text-ink whitespace-nowrap">
+            Segure OK / Enter para opções...
+          </span>
+          <div className="w-24 h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              key={`hold-${holdProgress.durationMs}`}
+              className="h-full rounded-full bg-accent vistuno-hold-bar-fill"
+              style={{ animationDuration: `${holdProgress.durationMs}ms` }}
+            />
+          </div>
+        </div>
       )}
 
       {/* Clean Toast */}

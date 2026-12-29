@@ -150,11 +150,28 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
         revealChrome();
       }
     };
+    const handleRemoteAction = (ev: Event) => {
+      if (target.mediaType !== 'live' || liveChannels.length <= 1 || !onSwitchChannel) return;
+      const action = (ev as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === 'channelUp') {
+        ev.preventDefault();
+        const idx = liveChannels.findIndex((c) => c.id === target.id);
+        if (idx >= 0) onSwitchChannel(liveChannels[(idx + 1) % liveChannels.length]);
+        revealChrome();
+      } else if (action === 'channelDown') {
+        ev.preventDefault();
+        const idx = liveChannels.findIndex((c) => c.id === target.id);
+        if (idx >= 0) onSwitchChannel(liveChannels[(idx - 1 + liveChannels.length) % liveChannels.length]);
+        revealChrome();
+      }
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('vistuno:tv-back', handleTvBack);
+    window.addEventListener('vistuno:remote-action', handleRemoteAction);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('vistuno:tv-back', handleTvBack);
+      window.removeEventListener('vistuno:remote-action', handleRemoteAction);
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
     };

@@ -140,11 +140,32 @@ public class MainActivity extends BridgeActivity {
         if (wv != null && !wv.hasFocus()) {
             wv.requestFocus();
         }
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+        int keyCode = event.getKeyCode();
+        int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_BACK) {
             if (wv != null) {
                 wv.evaluateJavascript("if (window.__vistunoHandleTvBack) { window.__vistunoHandleTvBack(); } else { window.dispatchEvent(new CustomEvent('vistuno:tv-back', { cancelable: true })); }", null);
                 return true;
             }
+        }
+        // Forward special Android TV remote buttons (Menu, Info, Search, Channel +/-, Color keys) cleanly into JS
+        boolean isSpecialTvKey =
+            keyCode == KeyEvent.KEYCODE_MENU ||
+            keyCode == KeyEvent.KEYCODE_INFO ||
+            keyCode == KeyEvent.KEYCODE_SEARCH ||
+            keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
+            keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
+            keyCode == KeyEvent.KEYCODE_PROG_RED ||
+            keyCode == KeyEvent.KEYCODE_PROG_GREEN ||
+            keyCode == KeyEvent.KEYCODE_PROG_YELLOW ||
+            keyCode == KeyEvent.KEYCODE_PROG_BLUE ||
+            keyCode == KeyEvent.KEYCODE_GUIDE;
+        if (isSpecialTvKey && wv != null && (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP)) {
+            String jsType = action == KeyEvent.ACTION_DOWN ? "keydown" : "keyup";
+            boolean isRepeat = event.getRepeatCount() > 0;
+            String js = "window.dispatchEvent(new KeyboardEvent('" + jsType + "', { key: 'Unidentified', keyCode: " + keyCode + ", which: " + keyCode + ", repeat: " + isRepeat + ", bubbles: true, cancelable: true }));";
+            wv.evaluateJavascript(js, null);
+            return true;
         }
         return super.dispatchKeyEvent(event);
     }

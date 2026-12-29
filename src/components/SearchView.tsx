@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import type { EpgProgram, GroupedVod, LiveChannel, SeriesItem, VodItem } from '../types/media';
 import { groupVodItems, smartMatch } from '../utils/dedupe';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 import { loadSearchHistory, saveSearchHistory } from '../services/storage';
 
 interface SearchViewProps {
@@ -195,6 +196,20 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 key={g.groupKey}
                 type="button"
                 data-focusable="true"
+                {...getLongPressCardProps({
+                  kind: 'movie',
+                  id: g.variants[0]?.item.id || g.groupKey,
+                  title: g.cleanTitle,
+                  subtitle: g.categoryName,
+                  year: g.year,
+                  rating: g.rating,
+                  poster: g.poster,
+                  movieGroup: g,
+                  onOpenDetails: () => {
+                    saveQueryToHistory(query);
+                    onOpenMovie(g);
+                  },
+                })}
                 onClick={() => {
                   saveQueryToHistory(query);
                   onOpenMovie(g);
@@ -246,6 +261,16 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 key={s.id}
                 type="button"
                 data-focusable="true"
+                {...getLongPressCardProps({
+                  kind: 'series',
+                  id: s.id,
+                  title: s.name,
+                  subtitle: s.genre || s.categoryName,
+                  year: s.year,
+                  rating: s.rating,
+                  poster: s.poster,
+                  seriesItem: s,
+                })}
                 onClick={() => {
                   saveQueryToHistory(query);
                   onOpenSeries(s);
@@ -289,6 +314,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 key={ch.id}
                 type="button"
                 data-focusable="true"
+                {...getLongPressCardProps({
+                  kind: 'live',
+                  id: ch.id,
+                  title: ch.name,
+                  subtitle: ch.categoryName,
+                  poster: ch.logo,
+                  liveChannel: ch,
+                })}
                 onClick={() => {
                   saveQueryToHistory(query);
                   onPlayChannel(ch);

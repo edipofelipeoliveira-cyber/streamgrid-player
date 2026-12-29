@@ -9,6 +9,7 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import type { LiveChannel, SeriesItem, VodItem, WatchHistoryEntry } from '../types/media';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 
 interface MyListViewProps {
   channels: LiveChannel[];
@@ -192,6 +193,16 @@ export const MyListView: React.FC<MyListViewProps> = ({
                     key={m.id}
                     type="button"
                     data-focusable="true"
+                    {...getLongPressCardProps({
+                      kind: 'movie',
+                      id: m.id,
+                      title: m.name,
+                      subtitle: m.categoryName,
+                      year: m.year,
+                      rating: m.rating,
+                      poster: m.poster,
+                      onOpenDetails: () => onOpenMovie(m),
+                    })}
                     onClick={() => onOpenMovie(m)}
                     className="text-left rounded-[10px] cursor-pointer"
                   >
@@ -222,6 +233,16 @@ export const MyListView: React.FC<MyListViewProps> = ({
                     key={s.id}
                     type="button"
                     data-focusable="true"
+                    {...getLongPressCardProps({
+                      kind: 'series',
+                      id: s.id,
+                      title: s.name,
+                      subtitle: s.genre || s.categoryName,
+                      year: s.year,
+                      rating: s.rating,
+                      poster: s.poster,
+                      seriesItem: s,
+                    })}
                     onClick={() => onOpenSeries(s)}
                     className="text-left rounded-[10px] cursor-pointer"
                   >

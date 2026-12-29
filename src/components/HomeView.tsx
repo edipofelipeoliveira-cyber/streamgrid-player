@@ -50,6 +50,7 @@ import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
 import { VistunoKidsLogo } from './VistunoKidsLogo';
 import { MovieDetailScreen } from './MovieDetailScreen';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 
 interface HomeViewProps {
   activeProfileId?: string;
@@ -646,6 +647,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={`${entry.id}-${entry.watchedAt}`}
                   type="button"
                   data-focusable="true"
+                  {...getLongPressCardProps({
+                    kind: entry.mediaType,
+                    id: entry.id,
+                    title: entry.title,
+                    subtitle: entry.subtitle,
+                    poster: entry.poster,
+                    historyId: entry.id,
+                  })}
                   onClick={() => onPlayHistoryEntry(entry)}
                   className="snap-start w-48 sm:w-72 shrink-0 text-left cursor-pointer rounded-[10px] group"
                 >
@@ -703,6 +712,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={`favch-${g.groupKey}`}
                   type="button"
                   data-focusable="true"
+                  {...getLongPressCardProps({
+                    kind: 'live',
+                    id: primary.id,
+                    title: g.cleanName,
+                    subtitle: g.categoryName,
+                    poster: g.logo,
+                    epgNowTitle: getLiveProgramTitle(primary),
+                    liveChannel: primary,
+                  })}
                   onClick={() => onPlayChannel(primary)}
                   className="snap-start w-56 sm:w-64 shrink-0 rounded-[10px] bg-surface border border-white/10 p-4 text-left cursor-pointer flex items-center gap-3"
                 >
@@ -743,6 +761,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   key={g.groupKey}
                   type="button"
                   data-focusable="true"
+                  {...getLongPressCardProps({
+                    kind: 'live',
+                    id: primary.id,
+                    title: g.cleanName,
+                    subtitle: g.categoryName,
+                    poster: g.logo,
+                    epgNowTitle: getLiveProgramTitle(primary),
+                    liveChannel: primary,
+                  })}
                   onClick={() => onPlayChannel(primary)}
                   className="vistuno-card-surface group snap-start w-60 sm:w-64 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-4 text-left cursor-pointer flex flex-col justify-between gap-3"
                 >
@@ -791,6 +818,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 data-home-card-key={`top10-${g.groupKey}`}
+                {...getLongPressCardProps({
+                  kind: 'movie',
+                  id: g.variants[0]?.item.id || g.groupKey,
+                  title: g.cleanTitle,
+                  subtitle: g.categoryName,
+                  year: g.year,
+                  rating: g.rating,
+                  poster: g.poster,
+                  movieGroup: g,
+                  onOpenDetails: () => openMovieFromHome(g, `top10-${g.groupKey}`),
+                })}
                 onClick={() => openMovieFromHome(g, `top10-${g.groupKey}`)}
                 className="group snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[12px] pr-1"
               >
@@ -840,6 +878,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 data-home-card-key={`recent-${g.groupKey}`}
+                {...getLongPressCardProps({
+                  kind: 'movie',
+                  id: g.variants[0]?.item.id || g.groupKey,
+                  title: g.cleanTitle,
+                  subtitle: g.categoryName,
+                  year: g.year,
+                  rating: g.rating,
+                  poster: g.poster,
+                  movieGroup: g,
+                  onOpenDetails: () => openMovieFromHome(g, `recent-${g.groupKey}`),
+                })}
                 onClick={() => openMovieFromHome(g, `recent-${g.groupKey}`)}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
@@ -887,6 +936,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 data-focusable="true"
                 data-home-card-key={`series-${s.id}`}
+                {...getLongPressCardProps({
+                  kind: 'series',
+                  id: s.id,
+                  title: s.name,
+                  subtitle: s.genre || s.categoryName,
+                  year: s.year,
+                  rating: s.rating,
+                  poster: s.poster,
+                  seriesItem: s,
+                })}
                 onClick={() => openSeriesFromHome(s, `series-${s.id}`)}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
@@ -932,6 +991,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     type="button"
                     data-focusable="true"
                     data-home-card-key={cardKey}
+                    {...getLongPressCardProps({
+                      kind: item.kind,
+                      id:
+                        item.kind === 'movie'
+                          ? item.movieGroup?.variants[0]?.item.id || item.id
+                          : item.seriesItem?.id || item.id,
+                      title: item.title,
+                      subtitle: item.subtitle,
+                      rating: item.rating,
+                      poster: item.poster,
+                      movieGroup: item.movieGroup,
+                      seriesItem: item.seriesItem,
+                      onOpenDetails:
+                        item.kind === 'movie' && item.movieGroup
+                          ? () => openMovieFromHome(item.movieGroup!, cardKey)
+                          : undefined,
+                    })}
                     onClick={() => {
                       if (item.kind === 'movie' && item.movieGroup) {
                         openMovieFromHome(item.movieGroup, cardKey);

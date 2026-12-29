@@ -1,11 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowClockwise,
+  ArrowCounterClockwise,
   Check,
   FilmSlate,
+  GameController,
   HardDrives,
   House,
   Key,
+  Keyboard,
   LockOpen,
   LockSimple,
   MonitorPlay,
@@ -44,8 +47,18 @@ import {
   resolveActivePalette,
 } from '../utils/themeEngine';
 import { configureSfx, playSfx } from '../utils/sfxEngine';
+import {
+  createBindingFromEvent,
+  DEFAULT_REMOTE_CONFIG,
+  loadRemoteControlConfig,
+  REMOTE_ACTIONS_META,
+  saveRemoteControlConfig,
+  setRemoteCaptureMode,
+  type RemoteActionId,
+  type RemoteControlConfig,
+} from '../config/remoteControl';
 
-export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'playlists';
+export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'remote' | 'playlists';
 
 interface SettingsViewProps {
   activeTab: SettingsTab;
@@ -221,6 +234,76 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [tmdbStatus, setTmdbStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [previewTick, setPreviewTick] = useState(0);
 
+  // Universal Remote Control Standardization, Remapping & Live Tester state
+  const [remoteConfig, setRemoteConfig] = useState<RemoteControlConfig>(() =>
+    loadRemoteControlConfig()
+  );
+  const [capturingAction, setCapturingAction] = useState<RemoteActionId | null>(null);
+  const [lastTelemetry, setLastTelemetry] = useState<{
+    key: string;
+    code: string;
+    keyCode: number;
+    label: string;
+    action: string | null;
+    kind: 'press' | 'longpress';
+  } | null>(null);
+
+  const updateRemoteConfig = (next: RemoteControlConfig) => {
+    setRemoteConfig(next);
+    saveRemoteControlConfig(next);
+  };
+
+  // Interactive "Aprender Botão" capture listener
+  useEffect(() => {
+    if (!capturingAction) {
+      setRemoteCaptureMode(false);
+      return;
+    }
+    setRemoteCaptureMode(true);
+    const onCaptureKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      const binding = createBindingFromEvent(e);
+      const next: RemoteControlConfig = {
+        ...remoteConfig,
+        customBindings: {
+          ...remoteConfig.customBindings,
+          [capturingAction]: binding,
+        },
+      };
+      updateRemoteConfig(next);
+      playSfx('select');
+      setCapturingAction(null);
+      setRemoteCaptureMode(false);
+    };
+    window.addEventListener('keydown', onCaptureKey, true);
+    return () => {
+      window.removeEventListener('keydown', onCaptureKey, true);
+      setRemoteCaptureMode(false);
+    };
+  }, [capturingAction, remoteConfig]);
+
+  // Live Remote / Keyboard Telemetry Listener (active when viewing Remote tab)
+  useEffect(() => {
+    if (tab !== 'remote') return;
+    const onTelemetry = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          key: string;
+          code: string;
+          keyCode: number;
+          label: string;
+          action: string | null;
+          kind: 'press' | 'longpress';
+        }>
+      ).detail;
+      if (detail) setLastTelemetry(detail);
+    };
+    window.addEventListener('vistuno:remote-telemetry', onTelemetry);
+    return () => window.removeEventListener('vistuno:remote-telemetry', onTelemetry);
+  }, [tab]);
+
   const panelTransitionClass =
     userPrefs.pageTransition === 'zoom'
       ? 'vistuno-trans-zoom'
@@ -299,6 +382,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       shortLabel: 'Catálogos',
       description: 'Guia EPG, qualidade preferida do sinal, agrupamento e ordenação.',
       icon: (active) => <Television size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />,
+    },
+    {
+      id: 'remote',
+      label: 'Controle Remoto',
+      shortLabel: 'Controle',
+      description: 'Padronização multi-TV, Clique e Segure OK/Enter, mapeamento de botões e testador.',
+      icon: (active) => <GameController size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />,
     },
     {
       id: 'playlists',
@@ -1571,6 +1661,261 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </section>
             </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* SECTION 4B: CONTROLE REMOTO & BOTÕES (MULTI-TV + LONG-PRESS)   */}
+          {/* ============================================================== */}
+          {tab === 'remote' && (
+            <section className="space-y-5">
+              {/* Press-and-Hold ("Clique e Segure OK / Enter") Configuration */}
+              <div className="rounded-[18px] bg-surface border border-white/10 p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                      <GameController size={18} weight="duotone" className="text-accent" />
+                      Clique e Segure (OK / Enter)
+                    </h3>
+                    <p className="text-xs text-muted mt-1 max-w-xl leading-relaxed">
+                      Segure o botão central <strong className="text-ink">OK</strong> no controle da TV
+                      (ou a tecla <strong className="text-ink">Enter</strong> no PC) sobre qualquer filme,
+                      série ou canal para abrir o menu rápido de <strong className="text-ink">Assistir, Favoritos, Trailer, Multi-Tela e Detalhes</strong>.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={remoteConfig.enableLongPress}
+                    data-focusable="true"
+                    onClick={() =>
+                      updateRemoteConfig({
+                        ...remoteConfig,
+                        enableLongPress: !remoteConfig.enableLongPress,
+                      })
+                    }
+                    className={`px-4 py-2 rounded-[10px] text-xs font-bold border transition cursor-pointer shrink-0 ${
+                      remoteConfig.enableLongPress
+                        ? 'bg-accent text-accent-fg border-transparent'
+                        : 'bg-elevated text-muted border-white/10'
+                    }`}
+                  >
+                    {remoteConfig.enableLongPress ? 'Ativado' : 'Desativado'}
+                  </button>
+                </div>
+
+                {remoteConfig.enableLongPress && (
+                  <div className="pt-2 border-t border-white/[0.07]">
+                    <TvPillGroup<number>
+                      label="Tempo segurando OK / Enter para abrir opções"
+                      hint="No PC ou controle físico, uma barrinha visual aparece enquanto você segura."
+                      value={remoteConfig.longPressDurationMs}
+                      options={[
+                        { value: 800, label: '0,8s (Rápido TV)' },
+                        { value: 1500, label: '1,5s (Equilibrado)' },
+                        { value: 3000, label: '3,0s (Longo)' },
+                      ]}
+                      onChange={(ms: number) =>
+                        updateRemoteConfig({ ...remoteConfig, longPressDurationMs: ms })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* PC / TV Live Tester & Cheat Sheet */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-[18px] bg-surface border border-white/10 p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-display text-sm font-bold text-ink flex items-center gap-2">
+                      <Keyboard size={16} weight="duotone" className="text-accent" />
+                      Testador de Botões ao Vivo
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full bg-accent/15 text-accent text-[10px] font-bold uppercase tracking-wider">
+                      Escutando
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-muted leading-relaxed">
+                    Aperte qualquer tecla no teclado do PC ou botão no controle remoto da TV para ver o código exato captado e qual ação do VISTUNO ele dispara:
+                  </p>
+
+                  {lastTelemetry ? (
+                    <div className="rounded-[12px] bg-canvas border border-white/10 p-3.5 space-y-1.5 font-mono-meta text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted">Botão detectado:</span>
+                        <span className="text-ink font-bold">{lastTelemetry.label}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted">Ação VISTUNO:</span>
+                        <span className="text-accent font-bold">
+                          {lastTelemetry.action
+                            ? `${lastTelemetry.action.toUpperCase()} (${
+                                lastTelemetry.kind === 'longpress' ? 'Segure / Opções' : 'Clique'
+                              })`
+                            : 'Sem ação atribuída'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-muted pt-1 border-t border-white/[0.06]">
+                        <span>key: "{lastTelemetry.key}"</span>
+                        <span>keyCode: {lastTelemetry.keyCode}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-[12px] bg-canvas border border-dashed border-white/15 p-4 text-center text-xs text-muted">
+                      Pressione qualquer seta, Enter, M, Esc ou botão do controle...
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-[18px] bg-surface border border-white/10 p-5 space-y-2.5">
+                  <h4 className="font-display text-sm font-bold text-ink">
+                    Como testar no PC agora mesmo
+                  </h4>
+                  <ul className="space-y-1.5 text-[11.5px] text-muted leading-relaxed">
+                    <li>
+                      <strong className="text-ink">Setas (↑ ↓ ← →):</strong> navegam em 120fps exatamente como o D-Pad da TV.
+                    </li>
+                    <li>
+                      <strong className="text-ink">Enter (clique rápido):</strong> abre o filme, série ou canal normalmente.
+                    </li>
+                    <li>
+                      <strong className="text-ink">Enter (clique e segure):</strong> sobre qualquer card da Home, Filmes, Séries ou TV ao Vivo abre o Menu Rápido (Favoritos, Trailer, Multi-Tela...).
+                    </li>
+                    <li>
+                      <strong className="text-ink">Tecla M ou Botão Direito:</strong> atalho instantâneo do mesmo Menu Rápido (como o botão Menu/Info da TV).
+                    </li>
+                    <li>
+                      <strong className="text-ink">Esc / Backspace:</strong> funciona como o botão Voltar físico do controle.
+                    </li>
+                    <li>
+                      <strong className="text-ink">F1 / F3 / B / PageUp / PageDown:</strong> Início, Busca, Minha Lista e troca de canal CH+/CH-.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Universal Multi-TV Button Remapper ("Aprender Botão") */}
+              <div className="rounded-[18px] bg-surface border border-white/10 p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-ink">
+                      Mapeamento de Botões por Controle (Multi-TV)
+                    </h3>
+                    <p className="text-xs text-muted mt-1 max-w-2xl">
+                      O VISTUNO já vem padronizado para <strong className="text-ink">Android TV, Google TV, Fire TV, Mi Box, Samsung Tizen, LG webOS e TV Boxes genéricas</strong>. Se algum botão físico do seu controle não corresponder, clique em <strong className="text-ink">Mapear</strong> e aperte o botão desejado no controle.
+                    </p>
+                  </div>
+
+                  {Object.keys(remoteConfig.customBindings).length > 0 && (
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={() =>
+                        updateRemoteConfig({
+                          ...DEFAULT_REMOTE_CONFIG,
+                          enableLongPress: remoteConfig.enableLongPress,
+                          longPressDurationMs: remoteConfig.longPressDurationMs,
+                          customBindings: {},
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-elevated hover:bg-white/10 border border-white/10 text-xs font-semibold text-ink cursor-pointer"
+                    >
+                      <ArrowCounterClockwise size={14} weight="bold" />
+                      Restaurar padrão
+                    </button>
+                  )}
+                </div>
+
+                <div className="divide-y divide-white/[0.07] rounded-[14px] border border-white/[0.08] bg-canvas/55 overflow-hidden">
+                  {REMOTE_ACTIONS_META.map((meta) => {
+                    const custom = remoteConfig.customBindings[meta.id];
+                    const isCapturing = capturingAction === meta.id;
+                    return (
+                      <div
+                        key={meta.id}
+                        className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-ink">{meta.label}</p>
+                          <p className="text-[11px] text-muted">{meta.description}</p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                          <span
+                            className={`px-2.5 py-1 rounded-[8px] text-[11px] font-mono-meta font-semibold border ${
+                              custom
+                                ? 'bg-accent/15 border-accent/40 text-accent'
+                                : 'bg-elevated border-white/10 text-muted'
+                            }`}
+                          >
+                            {custom ? `Personalizado: ${custom.label}` : meta.defaultLabel}
+                          </span>
+
+                          <button
+                            type="button"
+                            data-focusable="true"
+                            onClick={() => setCapturingAction(isCapturing ? null : meta.id)}
+                            className={`px-3 py-1.5 rounded-[8px] text-xs font-bold border transition cursor-pointer ${
+                              isCapturing
+                                ? 'bg-amber-400 text-[#121212] border-transparent animate-pulse'
+                                : 'bg-elevated hover:bg-white/10 border-white/12 text-ink'
+                            }`}
+                          >
+                            {isCapturing ? 'Aperte um botão...' : 'Mapear'}
+                          </button>
+
+                          {custom && (
+                            <button
+                              type="button"
+                              data-focusable="true"
+                              onClick={() => {
+                                const nextBindings = { ...remoteConfig.customBindings };
+                                delete nextBindings[meta.id];
+                                updateRemoteConfig({
+                                  ...remoteConfig,
+                                  customBindings: nextBindings,
+                                });
+                              }}
+                              title="Voltar ao botão padrão"
+                              className="p-1.5 rounded-[8px] bg-elevated hover:bg-rose-500/20 border border-white/10 text-muted hover:text-rose-300 cursor-pointer"
+                            >
+                              <X size={14} weight="bold" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Capturing Overlay Banner */}
+              {capturingAction && (
+                <div className="fixed inset-0 z-[95] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+                  <div className="w-full max-w-md rounded-[22px] bg-surface border-2 border-accent p-6 text-center space-y-4 shadow-2xl">
+                    <div className="w-12 h-12 rounded-2xl bg-accent/15 text-accent flex items-center justify-center mx-auto animate-pulse">
+                      <GameController size={26} weight="duotone" />
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-ink">
+                      Pressione o botão desejado agora
+                    </h3>
+                    <p className="text-xs text-muted leading-relaxed">
+                      Aguardando sinal do controle remoto ou teclado para mapear a função:{' '}
+                      <strong className="text-accent">
+                        {REMOTE_ACTIONS_META.find((m) => m.id === capturingAction)?.label}
+                      </strong>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCapturingAction(null)}
+                      className="px-5 py-2 rounded-[10px] bg-elevated hover:bg-white/10 border border-white/12 text-xs font-semibold text-ink cursor-pointer"
+                    >
+                      Cancelar captura
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
 
           {/* ============================================================== */}

@@ -1,4 +1,10 @@
 import { playSfx } from './sfxEngine';
+import {
+  formatCapturedKeyLabel,
+  isRemoteCaptureMode,
+  loadRemoteControlConfig,
+  resolveRemoteAction,
+} from '../config/remoteControl';
 
 /**
  * VISTUNO 10-Foot Smart TV Zone-Aware Spatial Navigation Engine (v2)
@@ -350,23 +356,60 @@ export function initTvSpatialNavigation(): () => void {
 
   (window as unknown as { __vistunoHandleTvBack?: () => void }).__vistunoHandleTvBack = handleTvBackAction;
 
+  // Press-and-Hold ("Clique e Segure OK / Enter") state
+  let holdTarget: HTMLElement | null = null;
+  let holdTimer: number | null = null;
+  let holdVisualTimer: number | null = null;
+  let holdTriggered = false;
+
+  const cancelHoldState = () => {
+    if (holdTimer !== null) {
+      window.clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    if (holdVisualTimer !== null) {
+      window.clearTimeout(holdVisualTimer);
+      holdVisualTimer = null;
+    }
+    window.dispatchEvent(new CustomEvent('vistuno:hold-progress', { detail: { active: false, durationMs: 0 } }));
+  };
+
+  const emitTelemetry = (e: KeyboardEvent, action: string | null, kind: 'press' | 'longpress' = 'press') => {
+    window.dispatchEvent(
+      new CustomEvent('vistuno:remote-telemetry', {
+        detail: {
+          key: e.key || '',
+          code: e.code || '',
+          keyCode: e.keyCode || e.which || 0,
+          label: formatCapturedKeyLabel(e),
+          action,
+          kind,
+          ts: Date.now(),
+        },
+      })
+    );
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    // Pause navigation while user is recording a custom remote button in Settings
+    if (isRemoteCaptureMode()) return;
+
     const key = e.key;
     const code = e.keyCode || e.which;
-
-    // 1. Hardware Back / Escape / Backspace (outside text fields)
-    const isHardwareBack =
-      key === 'Escape' ||
-      key === 'BrowserBack' ||
-      key === 'GoBack' ||
-      key === 'XF86Back' ||
-      code === 4 ||
-      code === 10009;
-
     const activeEl = document.activeElement as HTMLElement | null;
     const inTextInput = isTextInput(activeEl);
+    const remoteConfig = loadRemoteControlConfig();
+    const action = resolveRemoteAction(e, inTextInput, remoteConfig);
 
-    if (isHardwareBack || (key === 'Backspace' && !inTextInput)) {
+    if (!e.repeat) {
+      emitTelemetry(e, action, 'press');
+    }
+
+    // 1. Hardware Back / Escape / Backspace (outside text fields) or remapped Back
+    if (action === 'back') {
+      cancelHoldState();
+      holdTarget = null;
+      holdTriggered = false;
       if (inTextInput && key === 'Escape') {
         activeEl.blur();
         setVisualFocus(activeEl, { scroll: false, sound: false, focusDom: false });
@@ -377,14 +420,17 @@ export function initTvSpatialNavigation(): () => void {
       return;
     }
 
-    // 2. Directional D-Pad Navigation
+    // 2. Directional D-Pad Navigation (Standard or Remapped)
     let dir: Direction | null = null;
-    if (key === 'ArrowUp' || code === 19 || code === 38) dir = 'up';
-    else if (key === 'ArrowDown' || code === 20 || code === 40) dir = 'down';
-    else if (key === 'ArrowLeft' || code === 21 || code === 37) dir = 'left';
-    else if (key === 'ArrowRight' || code === 22 || code === 39) dir = 'right';
+    if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+      dir = action;
+    }
 
     if (dir) {
+      cancelHoldState();
+      holdTarget = null;
+      holdTriggered = false;
+
       const playerNode = document.querySelector<HTMLElement>('[data-tv-player-capture="true"]');
       if (playerNode) {
         enableTvMode();
@@ -494,9 +540,45 @@ export function initTvSpatialNavigation(): () => void {
       return;
     }
 
-    // 3. DPAD_CENTER / OK / Enter activation
-    const isSelectKey = key === 'Enter' || key === 'NumpadEnter' || code === 23 || code === 66;
-    if (isSelectKey) {
+    // 3. Instant Context Menu / Options button (Menu 82, Info 165/457, ContextMenu, Tecla M or custom mapping)
+    if (action === 'contextMenu' && !e.repeat) {
+      const scope = getActiveScope();
+      const target =
+        activeEl && activeEl !== document.body && scope.contains(activeEl) ? activeEl : currentFocusedEl;
+      const longPressEl = target?.closest<HTMLElement>('[data-tv-longpress="true"]');
+      if (longPressEl && isElementVisible(longPressEl)) {
+        e.preventDefault();
+        e.stopPropagation();
+        playSfx('select');
+        emitTelemetry(e, 'contextMenu', 'longpress');
+        longPressEl.dispatchEvent(new CustomEvent('vistuno:tv-longpress', { bubbles: true }));
+        return;
+      }
+    }
+
+    // 4. Global Remote Shortcuts (Home, Search, Favorites, Channel +/-)
+    if (
+      (action === 'home' ||
+        action === 'search' ||
+        action === 'favorites' ||
+        action === 'channelUp' ||
+        action === 'channelDown') &&
+      !e.repeat
+    ) {
+      const ev = new CustomEvent('vistuno:remote-action', {
+        detail: { action },
+        cancelable: true,
+      });
+      window.dispatchEvent(ev);
+      if (ev.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+    }
+
+    // 5. DPAD_CENTER / OK / Enter activation — WITH Press-and-Hold ("Clique e Segure") support!
+    if (action === 'ok') {
       enableTvMode();
       const scope = getActiveScope();
       const target =
@@ -516,11 +598,84 @@ export function initTvSpatialNavigation(): () => void {
         return;
       }
 
+      const longPressEl = remoteConfig.enableLongPress
+        ? target.closest<HTMLElement>('[data-tv-longpress="true"]')
+        : null;
+
+      if (longPressEl) {
+        // Intercept native Enter click so we can cleanly distinguish Short Press vs Long Press!
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.repeat) {
+          return;
+        }
+
+        cancelHoldState();
+        holdTarget = longPressEl;
+        holdTriggered = false;
+        const holdMs = remoteConfig.longPressDurationMs || 1500;
+        const visualDelay = Math.min(180, Math.floor(holdMs * 0.25));
+
+        holdVisualTimer = window.setTimeout(() => {
+          holdVisualTimer = null;
+          if (holdTarget === longPressEl && !holdTriggered) {
+            window.dispatchEvent(
+              new CustomEvent('vistuno:hold-progress', {
+                detail: { active: true, durationMs: Math.max(250, holdMs - visualDelay) },
+              })
+            );
+          }
+        }, visualDelay);
+
+        holdTimer = window.setTimeout(() => {
+          holdTimer = null;
+          if (holdTarget === longPressEl) {
+            holdTriggered = true;
+            cancelHoldState();
+            playSfx('select');
+            emitTelemetry(e, 'ok', 'longpress');
+            longPressEl.dispatchEvent(new CustomEvent('vistuno:tv-longpress', { bubbles: true }));
+          }
+        }, holdMs);
+        return;
+      }
+
+      if (e.repeat) return;
+
       if (code === 23 || (target.tagName !== 'BUTTON' && target.tagName !== 'A' && target.tagName !== 'SELECT')) {
         e.preventDefault();
         target.click();
       }
     }
+  };
+
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (isRemoteCaptureMode()) return;
+    if (!holdTarget) return;
+
+    const activeEl = document.activeElement as HTMLElement | null;
+    const action = resolveRemoteAction(e, isTextInput(activeEl));
+    if (action !== 'ok') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const target = holdTarget;
+    const wasLongPress = holdTriggered;
+    cancelHoldState();
+    holdTarget = null;
+    holdTriggered = false;
+
+    if (!wasLongPress && target.isConnected && isElementVisible(target)) {
+      target.click();
+    }
+  };
+
+  const onWindowBlur = () => {
+    cancelHoldState();
+    holdTarget = null;
+    holdTriggered = false;
   };
 
   // Track modal open/close transitions so closing a modal restores focus to the exact trigger card!
@@ -568,6 +723,8 @@ export function initTvSpatialNavigation(): () => void {
   observer.observe(document.body, { childList: true, subtree: true });
 
   window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('blur', onWindowBlur);
   window.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('focusin', onFocusIn);
 
@@ -577,10 +734,13 @@ export function initTvSpatialNavigation(): () => void {
   }, 140);
 
   const cleanup = () => {
+    cancelHoldState();
     window.clearTimeout(bootTimer);
     if (rafId) window.cancelAnimationFrame(rafId);
     observer.disconnect();
     window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('blur', onWindowBlur);
     window.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('focusin', onFocusIn);
     delete (window as unknown as { __vistunoHandleTvBack?: () => void }).__vistunoHandleTvBack;

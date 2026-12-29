@@ -1183,6 +1183,24 @@ p {
   animation: vistunoKidsBob 2.6s ease-in-out infinite;
 }
 
+/* Press-and-Hold OK / Enter progress pill fill */
+@keyframes vistunoHoldBarFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.vistuno-hold-bar-fill {
+  transform-origin: left center;
+  animation-name: vistunoHoldBarFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

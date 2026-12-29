@@ -29,6 +29,7 @@ import type {
 import { VideoSurface } from './VideoSurface';
 import { groupLiveChannels, smartMatch } from '../utils/dedupe';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 
 interface LiveTvViewProps {
   playlists: PlaylistSource[];
@@ -759,6 +760,16 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     key={group.groupKey}
                     type="button"
                     data-focusable="true"
+                    {...(!locked
+                      ? getLongPressCardProps({
+                          kind: 'live',
+                          id: group.variants[0].channel.id,
+                          title: group.cleanName,
+                          subtitle: group.categoryName,
+                          poster: group.logo,
+                          liveChannel: group.variants[0].channel,
+                        })
+                      : {})}
                     onClick={() => handleGroupClick(group, false)}
                     className={`rounded-[10px] p-4 border text-left flex flex-col justify-between gap-3 cursor-pointer ${
                       isSelected ? 'bg-elevated border-accent' : 'bg-surface border-white/10'
@@ -813,12 +824,22 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 return (
                   <div
                     key={group.groupKey}
+                    role="button"
                     tabIndex={0}
+                    data-focusable="true"
+                    {...(!locked
+                      ? getLongPressCardProps({
+                          kind: 'live',
+                          id: primaryCh.id,
+                          title: group.cleanName,
+                          subtitle: group.categoryName,
+                          poster: group.logo,
+                          epgNowTitle: liveProg?.title,
+                          liveChannel: primaryCh,
+                        })
+                      : {})}
                     onClick={() => handleGroupClick(group, false)}
                     onDoubleClick={() => handleGroupClick(group, true)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleGroupClick(group, false);
-                    }}
                     className={`flex items-stretch ${
                       prefs.viewMode === 'compact' ? 'min-h-[48px]' : 'min-h-[60px]'
                     } px-3.5 md:px-4 transition cursor-pointer ${

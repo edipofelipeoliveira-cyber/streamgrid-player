@@ -26,6 +26,7 @@ import {
   upgradeKnownImageUrl,
 } from '../services/metadataEnricher';
 import { MovieDetailScreen } from './MovieDetailScreen';
+import { getLongPressCardProps } from '../utils/tvContextMenu';
 
 interface MoviesViewProps {
   activePlaylist?: PlaylistSource | null;
@@ -588,6 +589,19 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     type="button"
                     data-focusable="true"
                     data-tv-autofocus={idx === 0 ? 'true' : undefined}
+                    {...(!locked
+                      ? getLongPressCardProps({
+                          kind: 'movie',
+                          id: g.variants[0]?.item.id || g.groupKey,
+                          title: g.cleanTitle,
+                          subtitle: g.categoryName,
+                          year: g.year,
+                          rating: g.rating,
+                          poster: g.poster,
+                          movieGroup: g,
+                          onOpenDetails: () => openDetail(g),
+                        })
+                      : {})}
                     onFocus={() => setPreviewItem(g)}
                     onMouseEnter={() => setPreviewItem(g)}
                     onClick={() => openDetail(g)}
