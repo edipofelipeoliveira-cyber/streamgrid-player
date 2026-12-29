@@ -33,9 +33,13 @@ interface VideoSurfaceProps {
   playbackRate?: number;
   selectedAudioTrack?: number;
   selectedSubtitleTrack?: number;
+  selectedQualityLevel?: number;
+  hideBuiltInMuteButton?: boolean;
   className?: string;
   compactError?: boolean;
   onTracksChanged?: (audio: MediaTrackOption[], subtitles: MediaTrackOption[]) => void;
+  onQualityLevelsChanged?: (levels: MediaTrackOption[], activeLevel: number) => void;
+  onVideoMeta?: (meta: { width: number; height: number; bufferedEnd: number }) => void;
   onPlaying?: () => void;
   onEnded?: () => void;
   onFatalError?: () => void;
@@ -64,9 +68,13 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   playbackRate = 1,
   selectedAudioTrack,
   selectedSubtitleTrack,
+  selectedQualityLevel = -1,
+  hideBuiltInMuteButton = false,
   className = '',
   compactError = false,
   onTracksChanged,
+  onQualityLevelsChanged,
+  onVideoMeta,
   onPlaying,
   onEnded,
   onFatalError,
@@ -120,8 +128,19 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   useEffect(() => {
     if (hlsRef.current && typeof selectedSubtitleTrack === 'number') {
       hlsRef.current.subtitleTrack = selectedSubtitleTrack;
+    } else if (videoRef.current?.textTracks) {
+      const tracks = videoRef.current.textTracks;
+      for (let i = 0; i < tracks.length; i++) {
+        tracks[i].mode = i === selectedSubtitleTrack ? 'showing' : 'disabled';
+      }
     }
-  }, [selectedSubtitleTrack]);
+  }, [selectedSubtitleTrack, videoRef]);
+
+  useEffect(() => {
+    if (hlsRef.current && typeof selectedQualityLevel === 'number') {
+      hlsRef.current.currentLevel = selectedQualityLevel;
+    }
+  }, [selectedQualityLevel]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -241,16 +260,34 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     };
 
     const emitTracks = (h: Hls) => {
-      if (!onTracksChanged) return;
-      const audio: MediaTrackOption[] = (h.audioTracks || []).map((t, idx) => ({
-        id: idx,
-        label: t.name || t.lang || `Áudio ${idx + 1}`,
-      }));
-      const subs: MediaTrackOption[] = (h.subtitleTracks || []).map((t, idx) => ({
-        id: idx,
-        label: t.name || t.lang || `Legenda ${idx + 1}`,
-      }));
-      onTracksChanged(audio, subs);
+      if (onTracksChanged) {
+        const audio: MediaTrackOption[] = (h.audioTracks || []).map((t, idx) => ({
+          id: idx,
+          label: t.name || t.lang || `Áudio ${idx + 1}`,
+        }));
+        const subs: MediaTrackOption[] = (h.subtitleTracks || []).map((t, idx) => ({
+          id: idx,
+          label: t.name || t.lang || `Legenda ${idx + 1}`,
+        }));
+        onTracksChanged(audio, subs);
+      }
+      if (onQualityLevelsChanged) {
+        const levels: MediaTrackOption[] = (h.levels || []).map((lvl, idx) => {
+          const resLabel =
+            lvl.height >= 2160
+              ? '2160p (4K)'
+              : lvl.height >= 1080
+                ? '1080p (Full HD)'
+                : lvl.height >= 720
+                  ? '720p (HD)'
+                  : lvl.height > 0
+                    ? `${lvl.height}p`
+                    : `Nível ${idx + 1}`;
+          const mbps = lvl.bitrate ? ` • ${(lvl.bitrate / 1_000_000).toFixed(1)} Mbps` : '';
+          return { id: idx, label: `${resLabel}${mbps}` };
+        });
+        onQualityLevelsChanged(levels, h.currentLevel);
+      }
     };
 
     if (isHls && Hls.isSupported()) {
@@ -277,6 +314,10 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       });
 
       hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+        if (hls) emitTracks(hls);
+      });
+
+      hls.on(Hls.Events.LEVEL_SWITCHED, () => {
         if (hls) emitTracks(hls);
       });
 
@@ -387,21 +428,47 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     video.addEventListener('loadedmetadata', handleLoadedMetadata);
     video.addEventListener('playing', handlePlaying);
     video.addEventListener('waiting', handleWaiting);
+    const reportVideoMeta = () => {
+      if (!onVideoMeta) return;
+      let bufferedEnd = 0;
+      try {
+        if (video.buffered && video.buffered.length > 0) {
+          bufferedEnd = video.buffered.end(video.buffered.length - 1);
+        }
+      } catch {
+        bufferedEnd = 0;
+      }
+      onVideoMeta({
+        width: video.videoWidth || 0,
+        height: video.videoHeight || 0,
+        bufferedEnd,
+      });
+    };
+
+    const handleProgress = () => reportVideoMeta();
+    const handleResize = () => reportVideoMeta();
+
     video.addEventListener('canplay', handleCanPlay);
     video.addEventListener('ended', handleEnded);
     video.addEventListener('error', handleError);
     video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('progress', handleProgress);
+    video.addEventListener('resize', handleResize);
+    video.addEventListener('loadedmetadata', handleResize);
 
     return () => {
       cancelled = true;
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      video.removeEventListener('loadedmetadata', handleResize);
       video.removeEventListener('playing', handlePlaying);
       video.removeEventListener('waiting', handleWaiting);
       video.removeEventListener('canplay', handleCanPlay);
       video.removeEventListener('ended', handleEnded);
       video.removeEventListener('error', handleError);
       video.removeEventListener('timeupdate', handleTimeUpdate);
+      video.removeEventListener('progress', handleProgress);
+      video.removeEventListener('resize', handleResize);
       if (hls) {
         hls.destroy();
         hlsRef.current = null;
@@ -459,7 +526,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         </div>
       )}
 
-      {!controls && localMuted && !errorDiag && (
+      {!controls && !hideBuiltInMuteButton && localMuted && !errorDiag && (
         <button
           type="button"
           onClick={(e) => {
@@ -477,7 +544,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         </button>
       )}
 
-      {!controls && !localMuted && !errorDiag && !loading && (
+      {!controls && !hideBuiltInMuteButton && !localMuted && !errorDiag && !loading && (
         <button
           type="button"
           onClick={(e) => {
