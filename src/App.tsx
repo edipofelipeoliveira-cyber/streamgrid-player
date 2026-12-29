@@ -1527,19 +1527,26 @@ export default function App() {
         </div>
       </header>
 
-      {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Sub-menu smoothly unfolds FROM INSIDE the main bar (Top OR Side) */}
+      {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Auto-shrinks to icons when inactive & expands smoothly on focus/hover */}
       {isTopNav ? (
         <div data-tv-zone="nav" className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
-          <header className="vistuno-dock-surface w-full max-w-6xl rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden select-none">
+          <header
+            data-expanded={nav === 'settings' ? 'true' : undefined}
+            className="tv-top-dock vistuno-dock-surface w-fit max-w-[calc(100vw-2rem)] rounded-[22px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden select-none"
+          >
             {/* Primary Top Row */}
-            <div className="h-14 px-3.5 flex items-center justify-between gap-3">
+            <div className="tv-top-row h-13 px-2.5 flex items-center justify-between">
               <button
                 type="button"
+                data-focusable="true"
                 onClick={() => navigateTo('home')}
                 title="VISTUNO — Início"
-                className="px-1.5 py-1 rounded-[12px] hover:bg-white/5 transition cursor-pointer shrink-0"
+                className="tv-compact-focus tv-top-item h-9 rounded-[12px] hover:bg-white/5 inline-flex items-center transition cursor-pointer shrink-0"
               >
-                <VistunoLogo size="sm" />
+                <VistunoLogo size="sm" showWordmark={false} />
+                <span className="tv-top-label font-display text-sm font-extrabold tracking-[0.08em] text-ink">
+                  VISTUNO
+                </span>
               </button>
 
               <nav
@@ -1553,29 +1560,32 @@ export default function App() {
                     <button
                       key={item.id}
                       type="button"
+                      data-focusable="true"
+                      data-tv-active={active ? 'true' : undefined}
                       onClick={() => navigateTo(item.id)}
                       title={item.label}
                       aria-label={item.label}
-                      className={`relative h-9 px-3 rounded-[12px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
+                      className={`tv-compact-focus tv-top-item relative h-9 rounded-[12px] inline-flex items-center text-xs font-semibold cursor-pointer shrink-0 ${
                         active
-                          ? 'bg-elevated text-ink'
+                          ? 'bg-elevated text-ink ring-1 ring-accent/35'
                           : 'text-muted hover:text-ink hover:bg-white/[0.05]'
                       }`}
                     >
-                      <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
-                      <span className="hidden lg:inline">{item.shortLabel}</span>
+                      <Icon size={18} weight={active ? 'fill' : 'regular'} className={`shrink-0 ${active ? 'text-accent' : ''}`} />
+                      <span className="tv-top-label">{item.shortLabel}</span>
                       {active && (
-                        <span className="absolute bottom-0.5 left-3 right-3 h-[2.5px] rounded-full bg-accent" />
+                        <span className="absolute bottom-0.5 left-2.5 right-2.5 h-[2.5px] rounded-full bg-accent" />
                       )}
                     </button>
                   );
                 })}
               </nav>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {parentalConfig.enabled && parentalPin && (
                   <button
                     type="button"
+                    data-focusable="true"
                     onClick={() => {
                       if (parentalUnlocked) {
                         setParentalUnlocked(false);
@@ -1586,7 +1596,7 @@ export default function App() {
                     }}
                     title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
                     aria-label="Status do Controle Parental"
-                    className={`w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                    className={`tv-compact-focus w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
                       parentalUnlocked
                         ? 'text-accent bg-elevated'
                         : 'text-muted hover:text-ink hover:bg-white/[0.05]'
@@ -1598,23 +1608,14 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(true)}
-                  title="Adicionar ou gerenciar playlist"
-                  aria-label="Adicionar playlist"
-                  className="w-9 h-9 rounded-[11px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
-                >
-                  <Plus size={18} weight="bold" />
-                </button>
-
-                <button
-                  type="button"
+                  data-focusable="true"
                   onClick={() => {
                     setProfileGateDismissable(true);
                     setShowProfileGate(true);
                   }}
-                  title={`Perfil: ${profileName} • Trocar perfil`}
+                  title={`Perfil: ${profileName} • Trocar ou editar perfil`}
                   aria-label="Trocar perfil"
-                  className="w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                  className="tv-compact-focus w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
                 >
                   <ProfileAvatar
                     avatarId={activeProfile?.avatarId}
@@ -1626,12 +1627,14 @@ export default function App() {
 
                 <button
                   type="button"
+                  data-focusable="true"
+                  data-tv-active={nav === 'settings' ? 'true' : undefined}
                   onClick={() => navigateTo('settings')}
                   title="Configurações"
                   aria-label="Configurações"
-                  className={`relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                  className={`tv-compact-focus relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
                     nav === 'settings'
-                      ? 'bg-elevated text-accent'
+                      ? 'bg-elevated text-accent ring-1 ring-accent/35'
                       : 'text-muted hover:text-ink hover:bg-white/[0.05]'
                   }`}
                 >
@@ -1783,23 +1786,11 @@ export default function App() {
               <button
                 type="button"
                 data-focusable="true"
-                onClick={() => setShowAddModal(true)}
-                title="Adicionar ou gerenciar playlist"
-                aria-label="Adicionar playlist"
-                className="tv-compact-focus w-full h-11 px-3 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden"
-              >
-                <Plus size={19} weight="bold" className="shrink-0" />
-                <span className="tv-rail-label text-[14px] font-semibold">Nova Lista</span>
-              </button>
-
-              <button
-                type="button"
-                data-focusable="true"
                 onClick={() => {
                   setProfileGateDismissable(true);
                   setShowProfileGate(true);
                 }}
-                title={`Perfil: ${profileName} • Trocar perfil`}
+                title={`Perfil: ${profileName} • Trocar ou editar perfil`}
                 aria-label="Trocar perfil"
                 className="tv-compact-focus w-full h-11 px-2.5 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center gap-3 transition-colors cursor-pointer overflow-hidden"
               >
@@ -2331,6 +2322,10 @@ export default function App() {
           onCreateProfile={handleCreateProfile}
           onUpdateProfile={handleUpdateProfile}
           onDeleteProfile={handleDeleteProfile}
+          onOpenAddPlaylist={() => {
+            setShowProfileGate(false);
+            setShowAddModal(true);
+          }}
           onClose={() => setShowProfileGate(false)}
         />
       )}

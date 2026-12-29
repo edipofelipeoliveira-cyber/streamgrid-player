@@ -988,19 +988,43 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
               className={
                 isHeroPortraitArt
-                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-35 blur-2xl scale-110 transition-opacity duration-700'
-                  : 'absolute inset-0 w-full h-full object-cover object-[68%_22%] opacity-90 vistuno-hero-kenburns'
+                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-50 blur-2xl scale-115 brightness-[1.12] saturate-[1.12] transition-opacity duration-700'
+                  : 'absolute inset-0 w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.14] contrast-[1.04] saturate-[1.08] vistuno-hero-kenburns'
+              }
+              style={
+                !isHeroPortraitArt
+                  ? {
+                      maskImage:
+                        'linear-gradient(90deg, transparent 0%, black 16%, black 88%, transparent 100%)',
+                      WebkitMaskImage:
+                        'linear-gradient(90deg, transparent 0%, black 16%, black 88%, transparent 100%)',
+                    }
+                  : undefined
               }
             />
 
-            {/* When source only supplies a vertical 2:3 poster, display crisp uncropped key art on the right instead of zooming across faces */}
+            {/* When source only supplies a vertical 2:3 poster, blend it seamlessly on the right with feathered masks — ZERO hard borders */}
             {isHeroPortraitArt && (
-              <div className="hidden sm:flex absolute right-10 lg:right-20 top-1/2 -translate-y-1/2 z-[5] pointer-events-none">
+              <div
+                className="hidden sm:block absolute right-0 top-0 bottom-0 w-[62%] lg:w-[56%] z-[4] pointer-events-none overflow-hidden"
+                style={{
+                  maskImage:
+                    'linear-gradient(90deg, transparent 0%, black 26%, black 84%, transparent 100%)',
+                  WebkitMaskImage:
+                    'linear-gradient(90deg, transparent 0%, black 26%, black 84%, transparent 100%)',
+                }}
+              >
                 <img
                   src={heroArtUrl}
                   alt=""
                   aria-hidden="true"
-                  className="max-h-[320px] lg:max-h-[400px] w-auto rounded-[12px] object-contain shadow-2xl border border-white/15"
+                  className="w-full h-full object-cover object-[50%_18%] brightness-[1.12] contrast-[1.04] saturate-[1.08]"
+                  style={{
+                    maskImage:
+                      'linear-gradient(180deg, transparent 0%, black 12%, black 82%, transparent 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(180deg, transparent 0%, black 12%, black 82%, transparent 100%)',
+                  }}
                 />
               </div>
             )}
@@ -1009,19 +1033,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="absolute inset-0 bg-gradient-to-br from-surface via-canvas to-canvas" />
         )}
 
-        {/* Directional canvas masks using active theme --bg-canvas-rgb so Hero blends seamlessly into ANY chosen theme */}
+        {/* Luminous Cinema Edge Feathering — keeps artwork bright and vivid while softly melting ALL 4 borders into --bg-canvas */}
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="absolute inset-0 z-[5] pointer-events-none"
           style={{
             background:
-              'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.88) 32%, rgb(var(--bg-canvas-rgb) / 0.34) 58%, rgb(var(--bg-canvas-rgb) / 0.06) 100%)',
+              'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.78) 24%, rgb(var(--bg-canvas-rgb) / 0.22) 48%, transparent 66%, transparent 86%, rgb(var(--bg-canvas-rgb) / 0.72) 96%, var(--bg-canvas) 100%)',
           }}
         />
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="absolute inset-0 z-[5] pointer-events-none"
           style={{
             background:
-              'linear-gradient(0deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.58) 22%, rgb(var(--bg-canvas-rgb) / 0.04) 55%, rgb(var(--bg-canvas-rgb) / 0.22) 100%)',
+              'linear-gradient(0deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.56) 15%, transparent 40%, transparent 86%, rgb(var(--bg-canvas-rgb) / 0.45) 100%)',
           }}
         />
 
@@ -1051,7 +1075,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {activeHero ? (
               <>
                 <h1
-                  className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03]"
+                  className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
                   style={{ fontSize: 'clamp(1.85rem, 4.3vw, 3.7rem)' }}
                 >
                   {activeHero.title}
@@ -1077,7 +1101,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 {/* Only render synopsis when genuinely provided by the source or enriched metadata */}
                 {heroPlot && (
-                  <p className="vistuno-hero-item vistuno-hero-item-3 mt-3 text-[14px] sm:text-[16px] leading-[1.52] text-ink/85 line-clamp-2 max-w-xl">
+                  <p className="vistuno-hero-item vistuno-hero-item-3 mt-3 text-[14px] sm:text-[16px] leading-[1.52] text-ink/90 line-clamp-2 max-w-xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
                     {heroPlot}
                   </p>
                 )}

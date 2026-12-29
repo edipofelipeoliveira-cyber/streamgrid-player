@@ -386,10 +386,10 @@ p {
   transform: scale(0.985);
 }
 
-/* Google TV Expanding Side Navigation Rail (auto-expands cleanly when TV remote enters the rail) */
+/* Google TV Expanding Side Navigation Rail (auto-expands cleanly when TV remote or cursor enters the rail) */
 .tv-side-rail {
-  width: 76px;
-  transition: width 260ms var(--ease-out);
+  width: 72px;
+  transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-side-rail:focus-within,
@@ -403,7 +403,11 @@ p {
   max-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  transition: opacity 200ms var(--ease-out), max-width 260ms var(--ease-out);
+  transform: translateX(-6px);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-side-rail:focus-within .tv-rail-label,
@@ -411,6 +415,70 @@ p {
 .tv-side-rail[data-expanded="true"] .tv-rail-label {
   opacity: 1;
   max-width: 140px;
+  transform: translateX(0);
+}
+
+/* Dynamic Auto-Shrinking Floating Top Dock (collapses to compact icons-only pill when inactive, expands smoothly on focus/hover) */
+.tv-top-dock {
+  transition:
+    padding 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 280ms ease,
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tv-top-dock .tv-top-row {
+  gap: 0.35rem;
+  transition: gap 340ms cubic-bezier(0.22, 1, 0.36, 1), padding 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tv-top-dock:focus-within .tv-top-row,
+.tv-top-dock:hover .tv-top-row,
+.tv-top-dock[data-expanded="true"] .tv-top-row {
+  gap: 1.15rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.tv-top-dock .tv-top-item {
+  gap: 0;
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+  transition:
+    gap 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tv-top-dock:focus-within .tv-top-item,
+.tv-top-dock:hover .tv-top-item,
+.tv-top-dock[data-expanded="true"] .tv-top-item {
+  gap: 0.5rem;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+}
+
+.tv-top-dock .tv-top-label {
+  display: inline-block;
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: translateX(-5px);
+  transition:
+    opacity 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tv-top-dock:focus-within .tv-top-label,
+.tv-top-dock:hover .tv-top-label,
+.tv-top-dock[data-expanded="true"] .tv-top-label {
+  opacity: 1;
+  max-width: 110px;
+  transform: translateX(0);
 }
 
 /* Keep small rail/nav/toolbar buttons crisp without over-scaling outside container */
@@ -631,10 +699,10 @@ p {
 
 @keyframes vistunoHeroKenBurns {
   from {
-    transform: scale(1.055);
+    transform: scale(1.08);
   }
   to {
-    transform: scale(1);
+    transform: scale(1.025);
   }
 }
 

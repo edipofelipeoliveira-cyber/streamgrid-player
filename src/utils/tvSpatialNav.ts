@@ -407,24 +407,36 @@ export function initTvSpatialNavigation(): () => void {
             return;
           }
 
+          // Detect whether the navigation dock is horizontal (Top Dock) or vertical (Side Rail)
+          const navContainer = getZoneContainer(scope, 'nav');
+          const navRect = navContainer?.getBoundingClientRect();
+          const isHorizontalNav = Boolean(navRect && navRect.width > navRect.height * 1.4);
+
           // Reached boundary of current zone -> jump deterministically to adjacent zone!
           if (dir === 'left') {
             if (currentZone === 'content') {
               if (focusZone(scope, 'categories', true)) return;
-              if (focusZone(scope, 'nav', true)) return;
+              if (!isHorizontalNav && focusZone(scope, 'nav', true)) return;
             } else if (currentZone === 'categories') {
-              if (focusZone(scope, 'nav', true)) return;
+              if (!isHorizontalNav && focusZone(scope, 'nav', true)) return;
             }
           } else if (dir === 'right') {
-            if (currentZone === 'nav') {
+            if (currentZone === 'nav' && !isHorizontalNav) {
               if (focusZone(scope, 'categories', true)) return;
               if (focusZone(scope, 'content', true)) return;
             } else if (currentZone === 'categories') {
               if (focusZone(scope, 'content', true)) return;
             }
-          }
-          // Vertical edge inside a zone: stay cleanly inside the zone instead of jumping erratically
-          if (dir === 'up' || dir === 'down') {
+          } else if (dir === 'up') {
+            if (isHorizontalNav && (currentZone === 'content' || currentZone === 'categories')) {
+              if (focusZone(scope, 'nav', true)) return;
+            }
+            return;
+          } else if (dir === 'down') {
+            if (isHorizontalNav && currentZone === 'nav') {
+              if (focusZone(scope, 'content', true)) return;
+              if (focusZone(scope, 'categories', true)) return;
+            }
             return;
           }
         }

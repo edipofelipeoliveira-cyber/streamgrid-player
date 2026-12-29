@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  HardDrives,
   LockSimple,
   PencilSimple,
   Plus,
@@ -24,6 +25,7 @@ interface ProfileSelectorOverlayProps {
   onCreateProfile: (draft: Omit<UserProfile, 'id' | 'createdAt'>) => void;
   onUpdateProfile: (profileId: string, patch: Partial<Omit<UserProfile, 'id' | 'createdAt'>>) => void;
   onDeleteProfile: (profileId: string) => void;
+  onOpenAddPlaylist?: () => void;
   onClose?: () => void;
 }
 
@@ -35,6 +37,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
   onCreateProfile,
   onUpdateProfile,
   onDeleteProfile,
+  onOpenAddPlaylist,
   onClose,
 }) => {
   const [manageMode, setManageMode] = useState(false);
@@ -229,7 +232,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
               )}
             </div>
 
-            <div className="pt-2 flex items-center justify-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 data-focusable="true"
@@ -252,6 +255,18 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                   </>
                 )}
               </button>
+
+              {manageMode && onOpenAddPlaylist && (
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={onOpenAddPlaylist}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-surface hover:bg-elevated border border-white/15 text-xs sm:text-sm font-semibold text-ink transition cursor-pointer"
+                >
+                  <HardDrives size={17} weight="regular" className="text-accent" />
+                  Adicionar nova lista
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -363,6 +378,29 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                     className="w-full sm:w-28 px-3 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs text-ink placeholder-muted tabular-nums text-center tracking-[0.2em]"
                   />
                 </div>
+
+                {/* Add / Manage IPTV Playlists inside Profile Editor */}
+                {onOpenAddPlaylist && (
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    onClick={onOpenAddPlaylist}
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] bg-canvas hover:bg-elevated border border-white/10 text-left transition cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                        <HardDrives size={15} weight="regular" className="text-accent" />
+                        Adicionar nova lista IPTV
+                      </p>
+                      <p className="text-[11px] text-muted mt-0.5">
+                        Conecte Xtream Codes ou M3U para este perfil.
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-[7px] bg-accent/15 text-accent text-[11px] font-bold shrink-0">
+                      + Lista
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 
