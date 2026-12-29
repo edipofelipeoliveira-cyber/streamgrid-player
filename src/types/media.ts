@@ -416,6 +416,8 @@ export interface UserPreferences {
   sfxVolume: SfxVolumeLevel;
   sfxProfile: SfxProfileId;
   playerBufferMode: PlayerBufferMode;
+  showClock: boolean;
+  showClockDate: boolean;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -430,6 +432,8 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   sfxVolume: 'medium',
   sfxProfile: 'vistuno',
   playerBufferMode: 'normal',
+  showClock: true,
+  showClockDate: false,
   home: {
     carouselIntervalSec: 15,
     heroSource: 'all',

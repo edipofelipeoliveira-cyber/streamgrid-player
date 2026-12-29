@@ -22,31 +22,31 @@
 
 :root,
 [data-theme="vistuno"] {
-  --bg-canvas: #080d16;
-  --bg-canvas-rgb: 8 13 22;
-  --bg-surface: #101827;
-  --bg-surface-rgb: 16 24 39;
-  --bg-elevated: #172235;
-  --bg-elevated-rgb: 23 34 53;
-  --accent-primary: #25dcc3;
-  --accent-primary-rgb: 37 220 195;
-  --accent-contrast: #080d16;
+  --bg-canvas: #08090c;
+  --bg-canvas-rgb: 8 9 12;
+  --bg-surface: #0e1117;
+  --bg-surface-rgb: 14 17 23;
+  --bg-elevated: #151923;
+  --bg-elevated-rgb: 21 25 35;
+  --accent-primary: #14e3c2;
+  --accent-primary-rgb: 20 227 194;
+  --accent-contrast: #041311;
   --accent-secondary: #477cf5;
-  --accent-live: #e5484d;
-  --accent-live-rgb: 229 72 77;
-  --text-primary: #f4f7fb;
-  --text-secondary: #8996a8;
-  --border-subtle: rgba(244, 247, 251, 0.08);
+  --accent-live: #f43f5e;
+  --accent-live-rgb: 244 63 94;
+  --text-primary: #f5f6f8;
+  --text-secondary: #8a909e;
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --focus-ring: 2px solid var(--accent-primary);
   --radius-card: 12px;
-  --radius-pill: 10px;
+  --radius-pill: 9999px;
 
-  /* Awwwards Motion Easing & Typography System */
+  /* Editorial Hallmark / Awwwards Motion & Typography System (aligned with vistuno-site) */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-spring: cubic-bezier(0.22, 1.36, 0.36, 1);
-  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Compatibility aliases for existing utility classes (no neon glow!) */

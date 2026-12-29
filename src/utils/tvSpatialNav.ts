@@ -202,6 +202,39 @@ function focusZone(scope: HTMLElement, zone: TvZone, sound = true): boolean {
   return false;
 }
 
+function getHorizontalRail(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  return el.closest<HTMLElement>('[data-tv-rail="horizontal"]');
+}
+
+function scrollRailItemIntoView(rail: HTMLElement, el: HTMLElement, idx: number, total: number): void {
+  // Always ensure the rail itself is visible vertically first
+  try {
+    rail.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+  } catch {
+    // ignore
+  }
+
+  if (idx === 0) {
+    rail.scrollLeft = 0;
+    return;
+  }
+  if (idx === total - 1) {
+    rail.scrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    return;
+  }
+
+  const railRect = rail.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  const pad = 28;
+
+  if (elRect.right > railRect.right - pad) {
+    rail.scrollLeft += elRect.right - (railRect.right - pad);
+  } else if (elRect.left < railRect.left + pad) {
+    rail.scrollLeft -= railRect.left + pad - elRect.left;
+  }
+}
+
 function findNextCandidate(
   current: HTMLElement,
   candidates: HTMLElement[],
@@ -472,12 +505,75 @@ export function initTvSpatialNavigation(): () => void {
       }
 
       const currentZone = scope === document.body ? getZoneOf(anchor) : null;
+      const horizontalRail = getHorizontalRail(anchor);
+
+      // Detect whether the navigation dock is horizontal (Top Dock) or vertical (Side Rail)
+      const navContainer = scope === document.body ? getZoneContainer(scope, 'nav') : null;
+      const navRect = navContainer?.getBoundingClientRect();
+      const isHorizontalNav = Boolean(navRect && navRect.width > navRect.height * 1.4);
+
+      // Deterministic Leanback Horizontal Rail Traversal:
+      // Left/Right inside a horizontal rail ALWAYS walks strictly through siblings in DOM order
+      // all the way from card #0 to the very last card — NEVER jumping diagonally to another row!
+      if (horizontalRail && (dir === 'right' || dir === 'left')) {
+        const railItems = getCandidates(horizontalRail);
+        const idx = railItems.indexOf(anchor);
+        if (idx !== -1) {
+          if (dir === 'right') {
+            if (idx < railItems.length - 1) {
+              const nextCard = railItems[idx + 1];
+              scrollRailItemIntoView(horizontalRail, nextCard, idx + 1, railItems.length);
+              setVisualFocus(nextCard, {
+                scroll: false,
+                instantScroll: true,
+                sound: true,
+                focusDom: true,
+              });
+            }
+            // At the very last card of the rail, stay cleanly on it instead of jumping to another row
+            return;
+          } else {
+            if (idx > 0) {
+              const prevCard = railItems[idx - 1];
+              scrollRailItemIntoView(horizontalRail, prevCard, idx - 1, railItems.length);
+              setVisualFocus(prevCard, {
+                scroll: false,
+                instantScroll: true,
+                sound: true,
+                focusDom: true,
+              });
+              return;
+            }
+            // At index 0 of the rail: allow exiting left only to categories or vertical side nav
+            if (scope === document.body && currentZone === 'content') {
+              const openCatEv = new CustomEvent('vistuno:open-categories', { cancelable: true });
+              window.dispatchEvent(openCatEv);
+              if (openCatEv.defaultPrevented) {
+                playSfx('focus');
+                return;
+              }
+              if (focusZone(scope, 'categories', true)) return;
+              if (!isHorizontalNav && focusZone(scope, 'nav', true)) return;
+            }
+            return;
+          }
+        }
+      }
 
       // Zone-aware navigation on main screens (guarantees effortless Left/Right jumping between Nav <-> Categories <-> Content!)
       if (currentZone) {
         const zoneContainer = getZoneContainer(scope, currentZone);
         if (zoneContainer) {
-          const sameZoneCandidates = getCandidates(zoneContainer);
+          let sameZoneCandidates = getCandidates(zoneContainer);
+          // When moving Up/Down out of a horizontal rail, exclude siblings of the SAME rail
+          // and prioritize cards currently visible inside the horizontal viewport.
+          if (horizontalRail && (dir === 'up' || dir === 'down')) {
+            sameZoneCandidates = sameZoneCandidates.filter((cand) => {
+              if (cand.closest('[data-tv-rail="horizontal"]') === horizontalRail) return false;
+              const r = cand.getBoundingClientRect();
+              return r.right > 4 && r.left < window.innerWidth - 4;
+            });
+          }
           const sameZoneNext = findNextCandidate(anchor, sameZoneCandidates, dir);
           if (sameZoneNext) {
             setVisualFocus(sameZoneNext, {
@@ -488,11 +584,6 @@ export function initTvSpatialNavigation(): () => void {
             });
             return;
           }
-
-          // Detect whether the navigation dock is horizontal (Top Dock) or vertical (Side Rail)
-          const navContainer = getZoneContainer(scope, 'nav');
-          const navRect = navContainer?.getBoundingClientRect();
-          const isHorizontalNav = Boolean(navRect && navRect.width > navRect.height * 1.4);
 
           // Reached boundary of current zone -> jump deterministically to adjacent zone!
           if (dir === 'left') {

@@ -393,6 +393,8 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       parsed.playerBufferMode === 'xlarge'
         ? parsed.playerBufferMode
         : 'normal';
+    const showClock = typeof parsed.showClock === 'boolean' ? parsed.showClock : true;
+    const showClockDate = typeof parsed.showClockDate === 'boolean' ? parsed.showClockDate : false;
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
       pageTransition,
@@ -401,6 +403,8 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       sfxVolume,
       sfxProfile,
       playerBufferMode,
+      showClock,
+      showClockDate,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),

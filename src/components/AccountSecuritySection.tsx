@@ -1,13 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  CheckCircle,
-  Globe,
-  Key,
-  ShieldCheck,
-  SignOut,
-  Trash,
-  UserCircle,
-} from '@phosphor-icons/react';
+import { CheckCircle, Key, ShieldCheck, SignOut, Trash } from '@phosphor-icons/react';
 import { APP_LOCALES, APP_STRINGS, type AppLocale } from '../i18n/translations';
 import {
   changePasswordGuarded,
@@ -21,7 +13,6 @@ import {
   type TotpEnrollPayload,
   type VistunoAccountSnapshot,
 } from '../services/vistunoAccount';
-import { resolveEntitlements } from '../utils/entitlements';
 
 interface AccountSecuritySectionProps {
   locale: AppLocale;
@@ -39,12 +30,12 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
   onOpenAuthModal,
 }) => {
   const t = APP_STRINGS[locale].account;
-  const ent = resolveEntitlements(account.tier);
 
   const [devices, setDevices] = useState<LinkedDevice[]>([]);
   const [enrollData, setEnrollData] = useState<TotpEnrollPayload | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showSecurityPanel, setShowSecurityPanel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -66,7 +57,7 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
     account.tier === 'active'
       ? t.activeBadge
       : account.tier === 'trial'
-        ? `${t.trialBadge} • ${account.trialDaysLeft}d`
+        ? `${t.trialBadge} · ${account.trialDaysLeft}d`
         : account.tier === 'limited'
           ? t.limitedBadge
           : t.guestBadge;
@@ -99,7 +90,7 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
         setEnrollData(null);
         setTotpCode('');
         onAccountChanged(res.snapshot);
-        setStatusMsg({ ok: true, text: '2FA (Autenticação em dois fatores) ativado com sucesso!' });
+        setStatusMsg({ ok: true, text: 'Autenticação em dois fatores (2FA) ativada.' });
       }
     } finally {
       setBusy(false);
@@ -118,7 +109,7 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
         setNewPassword('');
         setStatusMsg({
           ok: true,
-          text: 'Senha alterada! Todas as demais sessões foram desconectadas por segurança.',
+          text: 'Senha atualizada. Outras sessões foram desconectadas por segurança.',
         });
       }
     } finally {
@@ -131,193 +122,190 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
     try {
       const next = await signOutVistunoAccount();
       setEnrollData(null);
+      setShowSecurityPanel(false);
       onAccountChanged(next);
-      setStatusMsg({ ok: true, text: 'Você saiu da sua conta. Modo Visitante ativo.' });
+      setStatusMsg({ ok: true, text: 'Sessão encerrada. Modo local ativo.' });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-4">
-      {/* Language Selector (10 Global Languages + Auto RTL) */}
-      <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-display text-[13px] font-semibold text-ink flex items-center gap-1.5">
-              <Globe size={15} weight="fill" className="text-accent" />
-              Idioma do Aplicativo (10 Idiomas)
-            </h3>
-            <p className="text-[11px] text-muted mt-0.5">
-              Detecção automática do sistema + suporte nativo RTL para Árabe.
-            </p>
-          </div>
-          <select
-            aria-label="Selecionar idioma"
-            value={locale}
-            onChange={(e) => onChangeLocale(e.target.value as AppLocale)}
-            className="px-3 py-1.5 rounded-[8px] bg-canvas border border-white/10 text-xs font-semibold text-ink cursor-pointer"
-          >
-            {APP_LOCALES.map((loc) => (
-              <option key={loc.code} value={loc.code} className="bg-surface text-ink">
-                {loc.short} — {loc.label}
-              </option>
-            ))}
-          </select>
+    <div className="divide-y divide-white/[0.07]">
+      {/* Language Row */}
+      <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-medium text-ink">Idioma do aplicativo</p>
+          <p className="text-xs text-muted mt-0.5">
+            10 idiomas com detecção automática e suporte RTL para Árabe.
+          </p>
         </div>
-      </section>
+        <select
+          aria-label="Selecionar idioma"
+          data-focusable="true"
+          value={locale}
+          onChange={(e) => onChangeLocale(e.target.value as AppLocale)}
+          className="px-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs font-medium text-ink cursor-pointer focus:outline-none focus:border-accent shrink-0"
+        >
+          {APP_LOCALES.map((loc) => (
+            <option key={loc.code} value={loc.code} className="bg-surface text-ink">
+              {loc.short} — {loc.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
-      {/* Account, 5-Day Trial Status & 2FA Security */}
-      <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-display text-[13px] font-semibold text-ink flex items-center gap-1.5">
-              <UserCircle size={15} weight="fill" className="text-accent" />
-              {t.tabLabel}
-            </h3>
-            <p className="text-[11px] text-muted mt-0.5">
-              {account.authenticated ? account.email : 'Modo local sem cadastro — sem anúncios.'}
+      {/* Account & Security Row */}
+      <div className="py-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <p className="text-[13.5px] font-medium text-ink">{t.tabLabel}</p>
+              <span className="inline-flex items-center gap-1.5 font-mono-meta text-[11px] text-accent">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+                {tierLabel}
+              </span>
+            </div>
+            <p className="text-xs text-muted mt-0.5 truncate">
+              {account.authenticated
+                ? account.email
+                : 'Opcional — suas listas ficam salvas localmente no dispositivo.'}
             </p>
           </div>
 
-          <span className="px-2.5 py-1 rounded-full bg-accent/15 text-accent text-[11px] font-bold">
-            {tierLabel}
-          </span>
-        </div>
-
-        {/* Active Limits Summary (Zero Billing) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-          <div className="rounded-[8px] bg-canvas border border-white/10 px-2.5 py-2">
-            <p className="text-muted">Playlists</p>
-            <p className="font-bold text-ink mt-0.5">
-              {ent.maxPlaylists > 10 ? 'Ilimitadas' : `${ent.maxPlaylists} lista`}
-            </p>
-          </div>
-          <div className="rounded-[8px] bg-canvas border border-white/10 px-2.5 py-2">
-            <p className="text-muted">Perfis</p>
-            <p className="font-bold text-ink mt-0.5">Até {ent.maxProfiles}</p>
-          </div>
-          <div className="rounded-[8px] bg-canvas border border-white/10 px-2.5 py-2">
-            <p className="text-muted">Multi-Tela</p>
-            <p className="font-bold text-ink mt-0.5">{ent.canMultiview ? 'Liberada' : 'Conta grátis'}</p>
-          </div>
-          <div className="rounded-[8px] bg-canvas border border-white/10 px-2.5 py-2">
-            <p className="text-muted">VISTUNO KIDS</p>
-            <p className="font-bold text-ink mt-0.5">
-              {ent.kidsAccess === 'full' ? 'Completo (4 mundos)' : ent.kidsAccess === 'basic' ? 'Básico (1 mundo)' : 'Conta grátis'}
-            </p>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {!account.authenticated ? (
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={onOpenAuthModal}
+                className="px-4 py-2 rounded-full bg-accent text-accent-fg text-xs font-bold hover:brightness-105 transition cursor-pointer"
+              >
+                {t.signInCta}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => setShowSecurityPanel((v) => !v)}
+                  className="px-4 py-2 rounded-full border border-white/[0.12] bg-surface hover:bg-elevated text-xs font-medium text-ink transition cursor-pointer"
+                >
+                  {showSecurityPanel ? 'Ocultar segurança' : 'Segurança & 2FA'}
+                </button>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  disabled={busy}
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/[0.1] text-xs text-muted hover:text-ink hover:border-white/25 transition cursor-pointer"
+                >
+                  <SignOut size={13} />
+                  <span>{t.signOutCta}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         {statusMsg && (
-          <div
-            className={`rounded-[8px] border px-3 py-2 text-xs ${
-              statusMsg.ok
-                ? 'border-accent/35 bg-accent/10 text-accent'
-                : 'border-live/40 bg-live/10 text-rose-300'
-            }`}
-          >
-            {statusMsg.text}
-          </div>
+          <p className={`text-xs ${statusMsg.ok ? 'text-accent' : 'text-live'}`}>{statusMsg.text}</p>
         )}
 
-        {!account.authenticated ? (
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="w-full py-2.5 px-4 rounded-[10px] bg-accent text-accent-fg text-xs font-bold hover:brightness-105 cursor-pointer"
-          >
-            {t.signInCta}
-          </button>
-        ) : (
-          <div className="space-y-3 pt-2 border-t border-white/10">
-            {/* 2FA TOTP Enrollment */}
-            <div className="rounded-[10px] bg-canvas border border-white/10 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+        {/* Expandable 2FA + Password + Devices Drawer (keeps Settings calm until needed) */}
+        {account.authenticated && showSecurityPanel && (
+          <div className="pt-4 border-t border-white/[0.06] space-y-5">
+            {/* 2FA */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
                 <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                  <ShieldCheck size={15} weight="fill" className="text-accent" />
+                  <ShieldCheck size={14} weight="fill" className="text-accent" />
                   {t.security2faTitle}
                 </p>
-                {account.mfaEnabled ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent">
-                    <CheckCircle size={13} weight="fill" />
-                    Ativo
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleStart2FA}
-                    className="px-2.5 py-1 rounded-[7px] bg-accent text-accent-fg text-[11px] font-bold cursor-pointer"
-                  >
-                    Ativar 2FA
-                  </button>
-                )}
+                <p className="text-[11px] text-muted mt-0.5">
+                  Exige código temporário (TOTP) ao entrar e alterar senha.
+                </p>
               </div>
-
-              {enrollData && (
-                <form onSubmit={handleConfirm2FA} className="space-y-2.5 pt-2 border-t border-white/10">
-                  <div className="flex justify-center rounded-[10px] bg-white p-2.5">
-                    <img src={enrollData.qrCode} alt="QR Code 2FA" className="w-36 h-36" />
-                  </div>
-                  <p className="text-[10px] font-mono text-muted break-all">
-                    Chave: <span className="text-ink">{enrollData.secret}</span>
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      required
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Código 6 dígitos"
-                      className="flex-1 px-3 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs font-mono text-ink"
-                    />
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="px-3 py-1.5 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer"
-                    >
-                      Confirmar
-                    </button>
-                  </div>
-                </form>
+              {account.mfaEnabled ? (
+                <span className="inline-flex items-center gap-1 font-mono-meta text-xs text-accent">
+                  <CheckCircle size={13} weight="fill" />
+                  Ativado
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-focusable="true"
+                  disabled={busy}
+                  onClick={handleStart2FA}
+                  className="px-4 py-1.5 rounded-full bg-ink text-canvas text-xs font-semibold hover:bg-accent hover:text-accent-fg transition cursor-pointer shrink-0"
+                >
+                  Ativar 2FA
+                </button>
               )}
             </div>
 
-            {/* Password Change Guarded by 2FA */}
-            <form onSubmit={handleChangePassword} className="flex flex-col sm:flex-row gap-2">
+            {enrollData && (
+              <form onSubmit={handleConfirm2FA} className="max-w-xs space-y-3 pt-1">
+                <div className="inline-block rounded-xl bg-white p-2.5">
+                  <img src={enrollData.qrCode} alt="QR Code 2FA" className="w-32 h-32" />
+                </div>
+                <p className="text-[10.5px] font-mono-meta text-muted break-all">
+                  Chave: <span className="text-ink">{enrollData.secret}</span>
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Código 6 dígitos"
+                    className="flex-1 px-3 py-2 rounded-xl bg-surface border border-white/[0.1] text-xs font-mono-meta text-ink"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-4 py-2 rounded-full bg-accent text-accent-fg text-xs font-bold cursor-pointer"
+                  >
+                    Confirmar
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Password */}
+            <form onSubmit={handleChangePassword} className="flex flex-col sm:flex-row gap-2.5 max-w-md">
               <div className="relative flex-1">
-                <Key size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                <Key size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
                 <input
                   type="password"
                   minLength={8}
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Nova senha (exige 2FA se ativo)"
-                  className="w-full pl-8 pr-3 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink"
+                  placeholder="Nova senha (mín. 8 caracteres)"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs text-ink placeholder-muted"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="px-3.5 py-2 rounded-[8px] bg-elevated hover:bg-white/15 border border-white/10 text-xs font-semibold text-ink cursor-pointer shrink-0"
+                className="px-4 py-2 rounded-full border border-white/[0.14] text-xs font-medium text-ink hover:border-white/30 transition cursor-pointer shrink-0"
               >
-                Trocar senha
+                Atualizar senha
               </button>
             </form>
 
-            {/* Linked Devices */}
+            {/* Devices */}
             {devices.length > 0 && (
-              <div className="rounded-[10px] bg-canvas border border-white/10 p-3 space-y-2">
-                <p className="text-[11px] font-semibold text-muted">
+              <div className="space-y-2">
+                <p className="font-mono-meta text-[11px] text-muted">
                   Dispositivos vinculados ({devices.length}/{account.maxDevices})
                 </p>
-                <div className="space-y-1.5">
+                <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
                   {devices.map((d) => (
-                    <div key={d.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div key={d.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
                       <span className="text-ink truncate">{d.device_name}</span>
                       <button
                         type="button"
@@ -325,36 +313,26 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
                           await revokeMyDevice(d.id);
                           setDevices((prev) => prev.filter((x) => x.id !== d.id));
                         }}
-                        className="p-1.5 rounded-[6px] text-rose-300 hover:bg-live/15 cursor-pointer"
-                        title="Desvincular dispositivo"
+                        className="inline-flex items-center gap-1 text-live hover:underline cursor-pointer shrink-0"
                       >
                         <Trash size={13} />
+                        <span>Desvincular</span>
                       </button>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-canvas hover:bg-elevated border border-white/10 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
-            >
-              <SignOut size={14} />
-              <span>{t.signOutCta}</span>
-            </button>
           </div>
         )}
 
-        {/* Legal & Data Deletion Links (Google Play Mandatory) */}
-        <div className="pt-2.5 border-t border-white/10 flex flex-wrap gap-3 text-[11px] text-muted">
+        {/* Quiet Legal & Deletion Links */}
+        <div className="flex flex-wrap gap-x-5 gap-y-1.5 pt-1 text-[11px] text-muted">
           <a
             href={`${VISTUNO_SITE_URL}/termos`}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-accent underline underline-offset-4"
+            className="hover:text-ink underline underline-offset-4"
           >
             Termos de Uso
           </a>
@@ -362,20 +340,20 @@ export const AccountSecuritySection: React.FC<AccountSecuritySectionProps> = ({
             href={`${VISTUNO_SITE_URL}/privacidade`}
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-accent underline underline-offset-4"
+            className="hover:text-ink underline underline-offset-4"
           >
-            Política de Privacidade
+            Privacidade
           </a>
           <a
             href={`${VISTUNO_SITE_URL}/excluir-conta`}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-rose-300 hover:underline underline-offset-4"
+            className="text-live/85 hover:text-live underline underline-offset-4"
           >
             {t.deleteAccountLink}
           </a>
         </div>
-      </section>
+      </div>
     </div>
   );
 };

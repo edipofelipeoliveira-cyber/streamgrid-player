@@ -101,6 +101,7 @@ import { initTvSpatialNavigation } from './utils/tvSpatialNav';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { VistunoKidsLogo } from './components/VistunoKidsLogo';
+import { ClockWidget } from './components/ClockWidget';
 import {
   KIDS_BACKDROPS,
   KIDS_CUSTOM_ASSETS,
@@ -1821,7 +1822,10 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {userPrefs.showClock && (
+              <ClockWidget showDate={false} locale={appLocale} compact />
+            )}
             <button
               type="button"
               onClick={() => navigateTo('search')}
@@ -2228,6 +2232,13 @@ export default function App() {
             </div>
           </div>
         </aside>
+      )}
+
+      {/* MINIMALIST LIVE CLOCK (Top-Right — Time always visible, Date optional or revealed on hover) */}
+      {userPrefs.showClock && !fullscreenTarget && (
+        <div className="hidden md:flex fixed top-3.5 right-5 z-20 pointer-events-auto">
+          <ClockWidget showDate={userPrefs.showClockDate} locale={appLocale} />
+        </div>
       )}
 
       {/* MAIN CONTENT VIEWPORT — Smooth selectable transition animation across all views */}

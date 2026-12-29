@@ -84,10 +84,11 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
         )}
       </div>
 
-      {/* Generous padding + matching scroll-px-5 ensures snap-start keeps a 20px left buffer so the 1st card's scale + focus ring NEVER clip */}
+      {/* Generous padding + data-tv-rail guarantees deterministic left/right D-Pad traversal all the way to the end without jumping rows */}
       <div
         ref={scrollerRef}
-        className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-5 -mx-5 scroll-px-5 snap-x scroll-smooth"
+        data-tv-rail="horizontal"
+        className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-5 -mx-5"
       >
         {children}
       </div>

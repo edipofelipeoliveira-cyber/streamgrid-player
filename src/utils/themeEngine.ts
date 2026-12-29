@@ -2,14 +2,14 @@ import type { CustomThemePalette, SkeletonThemeId } from '../types/media';
 
 export const PRESET_PALETTES: Record<Exclude<SkeletonThemeId, 'custom'>, CustomThemePalette> = {
   vistuno: {
-    bgCanvas: '#080D16',
-    bgSurface: '#101827',
-    bgElevated: '#172235',
-    accentPrimary: '#25DCC3',
+    bgCanvas: '#08090C',
+    bgSurface: '#0E1117',
+    bgElevated: '#151923',
+    accentPrimary: '#14E3C2',
     accentSecondary: '#477CF5',
-    accentLive: '#E5484D',
-    textPrimary: '#F4F7FB',
-    textSecondary: '#8996A8',
+    accentLive: '#F43F5E',
+    textPrimary: '#F5F6F8',
+    textSecondary: '#8A909E',
   },
   oled: {
     bgCanvas: '#000000',
