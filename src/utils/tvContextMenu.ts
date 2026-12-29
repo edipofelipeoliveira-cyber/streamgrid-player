@@ -1,6 +1,15 @@
 import type React from 'react';
 import type { GroupedVod, LiveChannel, SeriesItem } from '../types/media';
 
+export interface AnchorRect {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
 export interface TvContextMenuPayload {
   kind: 'movie' | 'series' | 'live';
   id: string;
@@ -16,13 +25,29 @@ export interface TvContextMenuPayload {
   liveChannel?: LiveChannel;
   historyId?: string;
   onOpenDetails?: () => void;
+  /** Exact viewport rect of the card or click point that spawned the anchored popover */
+  anchorRect?: AnchorRect;
 }
 
 const payloadByElement = new WeakMap<HTMLElement, TvContextMenuPayload>();
 let listenerInitialized = false;
 
+function snapshotRect(el: HTMLElement): AnchorRect {
+  const r = el.getBoundingClientRect();
+  return {
+    top: r.top,
+    left: r.left,
+    right: r.right,
+    bottom: r.bottom,
+    width: r.width,
+    height: r.height,
+  };
+}
+
 export function dispatchTvContextMenu(payload: TvContextMenuPayload): void {
-  window.dispatchEvent(new CustomEvent<TvContextMenuPayload>('vistuno:open-context-menu', { detail: payload }));
+  window.dispatchEvent(
+    new CustomEvent<TvContextMenuPayload>('vistuno:open-context-menu', { detail: payload })
+  );
 }
 
 function ensureLongPressBridge(): void {
@@ -35,14 +60,17 @@ function ensureLongPressBridge(): void {
     if (!holder) return;
     const payload = payloadByElement.get(holder);
     if (payload) {
-      dispatchTvContextMenu(payload);
+      dispatchTvContextMenu({
+        ...payload,
+        anchorRect: snapshotRect(holder),
+      });
     }
   });
 }
 
 /**
  * Attaches zero-overhead Press-and-Hold (OK / Enter), Context Menu key (M / Menu),
- * and PC Right-Click support to any Movie, Series, Live Channel, or History card.
+ * and PC Right-Click anchored popover support to any Movie, Series, Live Channel, or History card.
  */
 export function getLongPressCardProps(payload: TvContextMenuPayload) {
   ensureLongPressBridge();
@@ -54,7 +82,17 @@ export function getLongPressCardProps(payload: TvContextMenuPayload) {
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      dispatchTvContextMenu(payload);
+      dispatchTvContextMenu({
+        ...payload,
+        anchorRect: {
+          top: e.clientY,
+          left: e.clientX,
+          right: e.clientX,
+          bottom: e.clientY,
+          width: 0,
+          height: 0,
+        },
+      });
     },
   };
 }

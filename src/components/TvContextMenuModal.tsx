@@ -1,15 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  FilmSlate,
   Heart,
   Info,
-  MonitorPlay,
   Play,
   SquaresFour,
-  Star,
-  Television,
   Trash,
-  X,
   YoutubeLogo,
 } from '@phosphor-icons/react';
 import type { TvContextMenuPayload } from '../utils/tvContextMenu';
@@ -27,8 +22,9 @@ interface TvContextMenuModalProps {
 }
 
 /**
- * 10-Foot Smart TV Quick-Actions Context Menu
- * Triggered by Press-and-Hold OK / Enter, Menu/Info button, Tecla M, or Right-Click on any card.
+ * Compact Card-Anchored Quick-Actions Popover (Floating UI / Stremio / TiviMate pattern)
+ * Spawns right next to the focused/clicked card (auto-flipping left/right/up/down to stay inside viewport)
+ * without opening a heavy centered modal or obscuring the surrounding screen.
  */
 export const TvContextMenuModal: React.FC<TvContextMenuModalProps> = ({
   payload,
@@ -41,14 +37,74 @@ export const TvContextMenuModal: React.FC<TvContextMenuModalProps> = ({
   onRemoveFromHistory,
   onClose,
 }) => {
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; ready: boolean }>({
+    left: 24,
+    top: 24,
+    ready: false,
+  });
+
   useEffect(() => {
     const onTvBack = (ev: Event) => {
       ev.preventDefault();
       onClose();
     };
+    const onKeyClose = (e: KeyboardEvent) => {
+      // Pressing Left/Right inside the vertical popover dismisses cleanly like Apple TV / Android TV
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
     window.addEventListener('vistuno:tv-back', onTvBack);
-    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
+    window.addEventListener('keydown', onKeyClose, true);
+    return () => {
+      window.removeEventListener('vistuno:tv-back', onTvBack);
+      window.removeEventListener('keydown', onKeyClose, true);
+    };
   }, [onClose]);
+
+  useLayoutEffect(() => {
+    const menuEl = popoverRef.current;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const menuW = menuEl?.offsetWidth || 228;
+    const menuH = menuEl?.offsetHeight || 210;
+    const pad = 12;
+    const gap = 10;
+
+    const r = payload.anchorRect;
+    let left: number;
+    let top: number;
+
+    if (!r) {
+      left = Math.round((vw - menuW) / 2);
+      top = Math.round((vh - menuH) / 2);
+    } else if (r.width === 0 && r.height === 0) {
+      // Pointer right-click: place directly at cursor with viewport flip
+      left = r.left + 6 + menuW <= vw - pad ? r.left + 6 : r.left - menuW - 6;
+      top = r.top + 6 + menuH <= vh - pad ? r.top + 6 : r.top - menuH - 6;
+    } else {
+      // Focused TV/PC card: prefer right side of card, auto-flip to left side if near right edge
+      const fitsRight = r.right + gap + menuW <= vw - pad;
+      const fitsLeft = r.left - gap - menuW >= pad;
+      if (fitsRight) {
+        left = r.right + gap;
+      } else if (fitsLeft) {
+        left = r.left - gap - menuW;
+      } else {
+        // Overlay cleanly near card center if card is ultra-wide
+        left = r.left + (r.width - menuW) / 2;
+      }
+      // Align top cleanly with card top, clamped inside viewport
+      top = r.top + 4;
+    }
+
+    left = Math.max(pad, Math.min(vw - menuW - pad, Math.round(left)));
+    top = Math.max(pad, Math.min(vh - menuH - pad, Math.round(top)));
+    setPos({ left, top, ready: true });
+  }, [payload]);
 
   const handleOpenTrailer = () => {
     const q = encodeURIComponent(
@@ -58,183 +114,137 @@ export const TvContextMenuModal: React.FC<TvContextMenuModalProps> = ({
     onClose();
   };
 
-  const kindLabel =
-    payload.kind === 'movie' ? 'Filme' : payload.kind === 'series' ? 'Série' : 'Canal ao Vivo';
-
   return (
     <div
-      className="fixed inset-0 z-[85] bg-black/78 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-[88] bg-black/25"
       onClick={onClose}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
+        ref={popoverRef}
         data-tv-scope="modal"
-        role="dialog"
+        role="menu"
         aria-modal="true"
-        aria-label={`Opções de ${payload.title}`}
+        aria-label={`Ações rápidas de ${payload.title}`}
         onClick={(e) => e.stopPropagation()}
-        className="vistuno-modal-in w-full sm:max-w-md rounded-t-[24px] sm:rounded-[24px] bg-surface border border-white/14 shadow-[0_28px_80px_rgba(0,0,0,0.82)] overflow-hidden text-ink pb-safe sm:pb-0"
+        style={{
+          left: `${pos.left}px`,
+          top: `${pos.top}px`,
+          opacity: pos.ready ? 1 : 0,
+        }}
+        className="vistuno-popover-in fixed w-[228px] rounded-[14px] bg-surface/96 backdrop-blur-xl border border-white/16 shadow-[0_18px_46px_rgba(0,0,0,0.72)] overflow-hidden text-ink p-1.5"
       >
-        {/* Header with Media Preview */}
-        <div className="p-5 border-b border-white/10 flex items-center gap-4">
-          <div
-            className={`shrink-0 rounded-[12px] bg-elevated border border-white/10 overflow-hidden flex items-center justify-center ${
-              payload.kind === 'live' ? 'w-16 h-12 p-1.5' : 'w-14 h-20'
-            }`}
-          >
-            {payload.poster ? (
-              <img
-                src={payload.poster}
-                alt={payload.title}
-                className={`w-full h-full ${payload.kind === 'live' ? 'object-contain' : 'object-cover'}`}
-              />
-            ) : payload.kind === 'live' ? (
-              <Television size={24} weight="duotone" className="text-accent" />
-            ) : payload.kind === 'series' ? (
-              <MonitorPlay size={24} weight="duotone" className="text-accent" />
-            ) : (
-              <FilmSlate size={24} weight="duotone" className="text-accent" />
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-muted font-mono-meta">
-              <span className="px-2 py-0.5 rounded-[6px] bg-accent/15 text-accent uppercase tracking-wider text-[10px] font-bold">
-                {kindLabel}
-              </span>
-              {payload.year && <span>{payload.year}</span>}
-              {payload.rating && parseFloat(payload.rating) > 0 && (
-                <span className="inline-flex items-center gap-0.5 text-amber-300 font-bold">
-                  <Star size={11} weight="fill" />
-                  {parseFloat(payload.rating).toFixed(1)}
-                </span>
-              )}
-            </div>
-
-            <h3 className="font-display text-base sm:text-lg font-bold text-ink truncate mt-1">
-              {payload.title}
-            </h3>
-
-            {payload.epgNowTitle ? (
-              <p className="text-xs text-accent truncate mt-0.5">Agora: {payload.epgNowTitle}</p>
-            ) : payload.subtitle ? (
-              <p className="text-xs text-muted truncate mt-0.5">{payload.subtitle}</p>
-            ) : null}
-            {payload.epgNextTitle && (
-              <p className="text-[11px] text-muted truncate">A seguir: {payload.epgNextTitle}</p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            data-focusable="true"
-            onClick={onClose}
-            aria-label="Fechar opções"
-            className="w-9 h-9 rounded-[10px] bg-elevated hover:bg-white/10 text-muted hover:text-ink flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <X size={18} weight="bold" />
-          </button>
+        {/* Ultra-compact 1-line title header so user knows the exact card */}
+        <div className="px-2.5 py-1.5 mb-1 border-b border-white/[0.08]">
+          <p className="text-[11.5px] font-bold text-ink truncate leading-tight">{payload.title}</p>
+          {payload.epgNowTitle && (
+            <p className="text-[10px] text-accent truncate mt-0.5">{payload.epgNowTitle}</p>
+          )}
         </div>
 
-        {/* Action List */}
-        <div className="p-3.5 space-y-2">
+        {/* Crisp compact vertical quick-action rows */}
+        <div className="flex flex-col gap-0.5">
           <button
             type="button"
+            role="menuitem"
             data-focusable="true"
             data-tv-autofocus="true"
             onClick={() => {
               onClose();
               onPlay();
             }}
-            className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-[14px] bg-accent text-accent-fg font-display text-sm font-bold shadow-md hover:brightness-105 cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-ink hover:bg-accent hover:text-accent-fg focus-visible:bg-accent focus-visible:text-accent-fg cursor-pointer text-left transition-colors"
           >
-            <Play size={18} weight="fill" />
-            <span>
-              {payload.kind === 'series'
-                ? 'Abrir temporadas e episódios'
-                : payload.kind === 'live'
-                  ? 'Assistir canal agora'
-                  : 'Assistir agora'}
+            <Play size={15} weight="fill" className="shrink-0" />
+            <span className="truncate">
+              {payload.kind === 'series' ? 'Episódios' : 'Assistir'}
             </span>
           </button>
 
           {payload.kind === 'movie' && onOpenDetails && (
             <button
               type="button"
+              role="menuitem"
               data-focusable="true"
               onClick={() => {
                 onClose();
                 onOpenDetails();
               }}
-              className="w-full flex items-center gap-3.5 px-4 py-3 rounded-[14px] bg-elevated/85 hover:bg-elevated border border-white/[0.07] text-sm font-semibold text-ink cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-ink hover:bg-white/10 cursor-pointer text-left transition-colors"
             >
-              <Info size={18} weight="duotone" className="text-accent" />
-              <span>Ver detalhes, sinopse e versões</span>
+              <Info size={15} weight="duotone" className="text-accent shrink-0" />
+              <span className="truncate">Detalhes</span>
             </button>
           )}
 
           {payload.kind === 'live' && onAddToMultiview && (
             <button
               type="button"
+              role="menuitem"
               data-focusable="true"
               onClick={() => {
                 onClose();
                 onAddToMultiview();
               }}
-              className="w-full flex items-center gap-3.5 px-4 py-3 rounded-[14px] bg-elevated/85 hover:bg-elevated border border-white/[0.07] text-sm font-semibold text-ink cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-ink hover:bg-white/10 cursor-pointer text-left transition-colors"
             >
-              <SquaresFour size={18} weight="duotone" className="text-accent" />
-              <span>Abrir na Multi-Tela (até 4 canais)</span>
+              <SquaresFour size={15} weight="duotone" className="text-accent shrink-0" />
+              <span className="truncate">Multi-Tela</span>
             </button>
           )}
 
           {payload.kind !== 'live' && (
             <button
               type="button"
+              role="menuitem"
               data-focusable="true"
               onClick={handleOpenTrailer}
-              className="w-full flex items-center gap-3.5 px-4 py-3 rounded-[14px] bg-elevated/85 hover:bg-elevated border border-white/[0.07] text-sm font-semibold text-ink cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-ink hover:bg-white/10 cursor-pointer text-left transition-colors"
             >
-              <YoutubeLogo size={18} weight="fill" className="text-rose-400" />
-              <span>Buscar trailer oficial (YouTube)</span>
+              <YoutubeLogo size={15} weight="fill" className="text-rose-400 shrink-0" />
+              <span className="truncate">Ver trailer</span>
             </button>
           )}
 
           <button
             type="button"
+            role="menuitem"
             data-focusable="true"
             onClick={() => {
               onToggleFavorite();
               onClose();
             }}
-            className="w-full flex items-center gap-3.5 px-4 py-3 rounded-[14px] bg-elevated/85 hover:bg-elevated border border-white/[0.07] text-sm font-semibold text-ink cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-ink hover:bg-white/10 cursor-pointer text-left transition-colors"
           >
             <Heart
-              size={18}
+              size={15}
               weight={isFavorite ? 'fill' : 'regular'}
-              className={isFavorite ? 'text-rose-400' : 'text-accent'}
+              className={isFavorite ? 'text-rose-400 shrink-0' : 'text-accent shrink-0'}
             />
-            <span>{isFavorite ? 'Remover dos Favoritos' : 'Adicionar aos Favoritos'}</span>
+            <span className="truncate">{isFavorite ? 'Remover favorito' : 'Favoritar'}</span>
           </button>
 
           {isInHistory && onRemoveFromHistory && (
-            <button
-              type="button"
-              data-focusable="true"
-              onClick={() => {
-                onRemoveFromHistory();
-                onClose();
-              }}
-              className="w-full flex items-center gap-3.5 px-4 py-3 rounded-[14px] bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/20 text-sm font-semibold text-rose-200 cursor-pointer text-left"
-            >
-              <Trash size={18} weight="duotone" className="text-rose-300" />
-              <span>Remover de Continuar Assistindo</span>
-            </button>
+            <>
+              <div className="my-1 border-t border-white/[0.08]" />
+              <button
+                type="button"
+                role="menuitem"
+                data-focusable="true"
+                onClick={() => {
+                  onRemoveFromHistory();
+                  onClose();
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer text-left transition-colors"
+              >
+                <Trash size={15} weight="duotone" className="shrink-0" />
+                <span className="truncate">Remover da lista</span>
+              </button>
+            </>
           )}
-        </div>
-
-        <div className="px-5 py-2.5 border-t border-white/[0.07] bg-black/20 flex items-center justify-between text-[11px] text-muted">
-          <span>Dica: Segure OK / Enter ou aperte M em qualquer card</span>
-          <span className="font-mono-meta">Voltar fecha</span>
         </div>
       </div>
     </div>

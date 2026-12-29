@@ -620,9 +620,21 @@ export function initTvSpatialNavigation(): () => void {
         holdVisualTimer = window.setTimeout(() => {
           holdVisualTimer = null;
           if (holdTarget === longPressEl && !holdTriggered) {
+            const r = longPressEl.getBoundingClientRect();
             window.dispatchEvent(
               new CustomEvent('vistuno:hold-progress', {
-                detail: { active: true, durationMs: Math.max(250, holdMs - visualDelay) },
+                detail: {
+                  active: true,
+                  durationMs: Math.max(250, holdMs - visualDelay),
+                  rect: {
+                    top: r.top,
+                    left: r.left,
+                    right: r.right,
+                    bottom: r.bottom,
+                    width: r.width,
+                    height: r.height,
+                  },
+                },
               })
             );
           }

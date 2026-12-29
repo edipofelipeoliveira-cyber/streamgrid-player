@@ -203,7 +203,11 @@ export default function App() {
   const [parentalUnlocked, setParentalUnlocked] = useState<boolean>(false);
   const [pinRequest, setPinRequest] = useState<PendingPinRequest | null>(null);
   const [contextMenuPayload, setContextMenuPayload] = useState<TvContextMenuPayload | null>(null);
-  const [holdProgress, setHoldProgress] = useState<{ active: boolean; durationMs: number }>({
+  const [holdProgress, setHoldProgress] = useState<{
+    active: boolean;
+    durationMs: number;
+    rect?: { top: number; left: number; right: number; bottom: number; width: number; height: number };
+  }>({
     active: false,
     durationMs: 0,
   });
@@ -599,7 +603,13 @@ export default function App() {
       if (detail) setContextMenuPayload(detail);
     };
     const onHoldProgress = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ active: boolean; durationMs: number }>).detail;
+      const detail = (
+        ev as CustomEvent<{
+          active: boolean;
+          durationMs: number;
+          rect?: { top: number; left: number; right: number; bottom: number; width: number; height: number };
+        }>
+      ).detail;
       if (detail) setHoldProgress(detail);
     };
     const onRemoteAction = (ev: Event) => {
@@ -2667,18 +2677,28 @@ export default function App() {
         />
       )}
 
-      {/* Sleek Press-and-Hold OK / Enter Visual Progress Pill */}
+      {/* Compact Press-and-Hold OK / Enter Bar Anchored Directly on the Held Card */}
       {holdProgress.active && (
         <div
           aria-live="polite"
-          className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[90] pointer-events-none px-4 py-2.5 rounded-full bg-surface/95 backdrop-blur-md border border-accent/45 shadow-[0_14px_36px_rgba(0,0,0,0.65)] flex items-center gap-3"
+          style={
+            holdProgress.rect
+              ? {
+                  left: `${Math.max(12, Math.min(window.innerWidth - 180, holdProgress.rect.left + holdProgress.rect.width / 2 - 84))}px`,
+                  top: `${Math.max(12, Math.min(window.innerHeight - 48, holdProgress.rect.bottom - 30))}px`,
+                }
+              : undefined
+          }
+          className={`fixed z-[90] pointer-events-none w-[168px] px-2.5 py-1.5 rounded-full bg-canvas/95 backdrop-blur-md border border-accent/60 shadow-[0_10px_28px_rgba(0,0,0,0.75)] flex flex-col gap-1 ${
+            holdProgress.rect ? '' : 'bottom-20 md:bottom-8 left-1/2 -translate-x-1/2'
+          }`}
         >
-          <span className="text-xs font-bold text-ink whitespace-nowrap">
-            Segure OK / Enter para opções...
+          <span className="text-[10px] font-bold text-ink text-center leading-none">
+            Segurando OK...
           </span>
-          <div className="w-24 h-1.5 rounded-full bg-white/15 overflow-hidden">
+          <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden">
             <div
-              key={`hold-${holdProgress.durationMs}`}
+              key={`hold-${holdProgress.durationMs}-${holdProgress.rect?.left || 0}`}
               className="h-full rounded-full bg-accent vistuno-hold-bar-fill"
               style={{ animationDuration: `${holdProgress.durationMs}ms` }}
             />
