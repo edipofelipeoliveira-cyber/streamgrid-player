@@ -124,6 +124,20 @@ import { SearchView } from './components/SearchView';
 import { MyListView } from './components/MyListView';
 import { SettingsView, type SettingsTab } from './components/SettingsView';
 import { FullscreenPlayerModal } from './components/FullscreenPlayerModal';
+import { ComplianceOnboardingModal } from './components/ComplianceOnboardingModal';
+import {
+  APP_STRINGS,
+  applyAndSaveAppLocale,
+  detectInitialAppLocale,
+  type AppLocale,
+} from './i18n/translations';
+import {
+  fetchServerAccountSnapshot,
+  getGuestSnapshot,
+  loadTermsAcceptance,
+  type VistunoAccountSnapshot,
+} from './services/vistunoAccount';
+import { resolveEntitlements } from './utils/entitlements';
 
 const RAIL_PRIMARY_ITEMS: { id: NavSection; label: string; shortLabel: string; icon: PhosphorIcon }[] = [
   { id: 'search', label: 'Busca', shortLabel: 'Busca', icon: MagnifyingGlass },
@@ -253,6 +267,45 @@ export default function App() {
   ]);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [appLocale, setAppLocaleState] = useState<AppLocale>(() => detectInitialAppLocale());
+  const [accountSnapshot, setAccountSnapshot] = useState<VistunoAccountSnapshot>(() => getGuestSnapshot());
+  const [onboardingModal, setOnboardingModal] = useState<'terms' | 'auth' | null>(() =>
+    loadTermsAcceptance().accepted ? null : 'terms'
+  );
+  const [onboardingDismissable, setOnboardingDismissable] = useState(false);
+
+  const entitlements = useMemo(() => resolveEntitlements(accountSnapshot.tier), [accountSnapshot.tier]);
+  const navStrings = APP_STRINGS[appLocale].nav;
+
+  const handleChangeAppLocale = useCallback((next: AppLocale) => {
+    setAppLocaleState(next);
+    applyAndSaveAppLocale(next);
+  }, []);
+
+  useEffect(() => {
+    applyAndSaveAppLocale(appLocale);
+  }, [appLocale]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchServerAccountSnapshot().then((snap) => {
+      if (!cancelled) setAccountSnapshot(snap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openFreeAccountModal = useCallback((reasonMsg?: string) => {
+    if (reasonMsg) {
+      setToast(reasonMsg);
+      window.setTimeout(() => {
+        setToast((prev) => (prev === reasonMsg ? null : prev));
+      }, 3600);
+    }
+    setOnboardingDismissable(true);
+    setOnboardingModal('auth');
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -405,8 +458,15 @@ export default function App() {
 
   const handleCreateProfile = useCallback(
     (draft: Omit<UserProfile, 'id' | 'createdAt'>) => {
-      if (profiles.length >= MAX_PROFILES) {
-        showToast(`Limite atual de ${MAX_PROFILES} perfis atingido.`);
+      const allowedProfiles = Math.min(MAX_PROFILES, entitlements.maxProfiles);
+      if (profiles.length >= allowedProfiles) {
+        if (allowedProfiles < MAX_PROFILES) {
+          openFreeAccountModal(
+            'Crie sua conta gratuita (teste completo de 5 dias) para usar até 3 perfis isolados.'
+          );
+        } else {
+          showToast(`Limite atual de ${MAX_PROFILES} perfis atingido.`);
+        }
         return;
       }
       const newProf: UserProfile = {
@@ -419,7 +479,7 @@ export default function App() {
       saveProfiles(next);
       activateProfile(newProf);
     },
-    [profiles, activateProfile, showToast]
+    [profiles, entitlements.maxProfiles, openFreeAccountModal, activateProfile, showToast]
   );
 
   const handleUpdateProfile = useCallback(
@@ -494,6 +554,20 @@ export default function App() {
       setMobileDrawerOpen(false);
       if (next === nav) return;
 
+      // Enforce non-billing access matrix (Guest / Limited vs Free 5-Day Trial Account)
+      if (next === 'multiview' && !entitlements.canMultiview) {
+        openFreeAccountModal(
+          'Multi-Tela está liberada criando sua conta gratuita (5 dias completos, sem cartão).'
+        );
+        return;
+      }
+      if (next === 'kids' && entitlements.kidsAccess === 'locked') {
+        openFreeAccountModal(
+          'Crie sua conta gratuita (5 dias completos, sem cartão) para liberar o VISTUNO KIDS.'
+        );
+        return;
+      }
+
       // Dedicated joyful portal animation when entering or leaving VISTUNO KIDS
       if (next === 'kids' && nav !== 'kids') {
         triggerKidsTransition('entering', () => {
@@ -539,7 +613,18 @@ export default function App() {
         // ignore
       }
     },
-    [nav, kidsLocked, parentalConfig, parentalPin, parentalUnlocked, requestParentalUnlock, triggerKidsTransition]
+    [
+      nav,
+      kidsLocked,
+      entitlements.canMultiview,
+      entitlements.kidsAccess,
+      openFreeAccountModal,
+      parentalConfig,
+      parentalPin,
+      parentalUnlocked,
+      requestParentalUnlock,
+      triggerKidsTransition,
+    ]
   );
 
   const handleGoBack = useCallback(() => {
@@ -1990,7 +2075,7 @@ export default function App() {
                       className={`shrink-0 ${active ? 'text-accent' : ''}`}
                     />
                     <span className="tv-rail-label text-[14px] font-semibold">
-                      {item.label}
+                      {navStrings[item.id] || item.label}
                     </span>
                   </button>
                 );
@@ -2067,7 +2152,7 @@ export default function App() {
                   weight={nav === 'settings' ? 'fill' : 'regular'}
                   className={`shrink-0 ${nav === 'settings' ? 'text-accent' : ''}`}
                 />
-                <span className="tv-rail-label text-[14px] font-semibold">Configurações</span>
+                <span className="tv-rail-label text-[14px] font-semibold">{navStrings.settings}</span>
               </button>
             </div>
           </div>
@@ -2361,6 +2446,11 @@ export default function App() {
             activeTab={settingsTab}
             tabDirection={settingsDir}
             onSelectTab={handleSelectSettingsTab}
+            appLocale={appLocale}
+            onChangeAppLocale={handleChangeAppLocale}
+            accountSnapshot={accountSnapshot}
+            onAccountSnapshotChanged={setAccountSnapshot}
+            onOpenAuthModal={() => openFreeAccountModal()}
             playlists={playlists}
             activePlaylistId={activePlaylist?.id || null}
             syncingId={syncingId}
@@ -2425,7 +2515,15 @@ export default function App() {
             onEditPlaylist={(pl) => setEditingPlaylist(pl)}
             onRefreshPlaylist={syncPlaylistSource}
             onDeletePlaylist={handleDeletePlaylist}
-            onOpenAddModal={() => setShowAddModal(true)}
+            onOpenAddModal={() => {
+              if (playlists.length >= entitlements.maxPlaylists) {
+                openFreeAccountModal(
+                  'No modo visitante/limitado você pode manter 1 lista ativa. Crie sua conta gratuita (5 dias) para listas ilimitadas.'
+                );
+                return;
+              }
+              setShowAddModal(true);
+            }}
             onBack={handleGoBack}
           />
         )}
@@ -2717,6 +2815,25 @@ export default function App() {
         </div>
       )}
     </div>
+      )}
+
+      {/* Mandatory Terms of Use & Optional Free Account (5-Day Trial / 2FA) Modal */}
+      {onboardingModal && (
+        <ComplianceOnboardingModal
+          locale={appLocale}
+          onChangeLocale={handleChangeAppLocale}
+          initialStep={onboardingModal}
+          canDismiss={onboardingDismissable}
+          onComplete={(snap) => {
+            if (snap) setAccountSnapshot(snap);
+            setOnboardingModal(null);
+            setOnboardingDismissable(false);
+          }}
+          onDismiss={() => {
+            setOnboardingModal(null);
+            setOnboardingDismissable(false);
+          }}
+        />
       )}
 
       {/* Persistent Root-Level Kids Portal Overlay — NEVER remounts during nav switch (100% glitch-free!) */}

@@ -61,12 +61,21 @@ import {
   type RemoteControlConfig,
 } from '../config/remoteControl';
 
+import type { AppLocale } from '../i18n/translations';
+import type { VistunoAccountSnapshot } from '../services/vistunoAccount';
+import { AccountSecuritySection } from './AccountSecuritySection';
+
 export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'remote' | 'playlists';
 
 interface SettingsViewProps {
   activeTab: SettingsTab;
   tabDirection?: 'fwd' | 'back';
   onSelectTab: (tab: SettingsTab) => void;
+  appLocale: AppLocale;
+  onChangeAppLocale: (next: AppLocale) => void;
+  accountSnapshot: VistunoAccountSnapshot;
+  onAccountSnapshotChanged: (next: VistunoAccountSnapshot) => void;
+  onOpenAuthModal: () => void;
   playlists: PlaylistSource[];
   activePlaylistId: string | null;
   syncingId: string | null;
@@ -191,6 +200,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   activeTab: tab,
   tabDirection = 'fwd',
   onSelectTab: setTab,
+  appLocale,
+  onChangeAppLocale,
+  accountSnapshot,
+  onAccountSnapshotChanged,
+  onOpenAuthModal,
   playlists,
   activePlaylistId,
   syncingId,
@@ -456,6 +470,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* ============================================================== */}
           {tab === 'appearance' && (
             <div className="space-y-4">
+              {/* Language (10 idioms) + Account / 2FA / Terms / Deletion */}
+              <AccountSecuritySection
+                locale={appLocale}
+                onChangeLocale={onChangeAppLocale}
+                account={accountSnapshot}
+                onAccountChanged={onAccountSnapshotChanged}
+                onOpenAuthModal={onOpenAuthModal}
+              />
+
               {/* Active Profile */}
               <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
