@@ -354,13 +354,13 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   },
   movies: {
     viewMode: 'grid',
-    density: 'comfortable',
+    density: 'compact',
     defaultSort: 'default',
     showMetadataBadges: false,
   },
   series: {
     viewMode: 'grid',
-    density: 'comfortable',
+    density: 'compact',
     defaultSort: 'default',
     autoPlayNextEpisode: true,
     showMetadataBadges: false,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowClockwise,
   ArrowDown,
   ArrowUp,
   CaretLeft,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smiley,
+  Sparkle,
   Star,
   Television,
   X,
@@ -187,8 +189,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onToggleFavorite,
 }) => {
   const [dayKey, setDayKey] = useState<number>(() => getCurrentDayKey());
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [refreshPulse, setRefreshPulse] = useState(false);
   const [heroIdx, setHeroIdx] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+
+  const effectiveSeed = dayKey + refreshNonce * 131;
+
+  const handleRefreshRecommendations = () => {
+    setRefreshNonce((n) => n + 1);
+    setHeroIdx(0);
+    setRefreshPulse(true);
+    window.setTimeout(() => setRefreshPulse(false), 900);
+  };
 
   // Automatically rotate Home highlights every 24 hours without user action
   useEffect(() => {
@@ -266,7 +279,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         backdrop: g.backdrop,
         tags: Array.from(tagSet).slice(0, 2),
         movieGroup: g,
-        score: scoreMovieHero(g, dayKey),
+        score: scoreMovieHero(g, effectiveSeed),
       };
     });
 
@@ -285,7 +298,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       backdrop: s.backdrop,
       tags: ['SÉRIE'],
       seriesItem: s,
-      score: scoreSeriesHero(s, dayKey),
+      score: scoreSeriesHero(s, effectiveSeed),
     }));
 
     let pool: HeroItem[] = [];
@@ -318,7 +331,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       catCount.set(item.categoryId, c + 1);
     }
     return chosen.length > 0 ? chosen : pool.slice(0, 12);
-  }, [safeMovies, safeSeries, homePrefs.heroSource, dayKey]);
+  }, [safeMovies, safeSeries, homePrefs.heroSource, effectiveSeed]);
 
   useEffect(() => {
     setHeroIdx(0);
@@ -449,8 +462,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         : null;
 
   const featuredMovies = useMemo(() => {
-    return [...safeMovies].sort((a, b) => scoreMovieHero(b, dayKey) - scoreMovieHero(a, dayKey)).slice(0, 16);
-  }, [safeMovies, dayKey]);
+    return [...safeMovies].sort((a, b) => scoreMovieHero(b, effectiveSeed) - scoreMovieHero(a, effectiveSeed)).slice(0, 16);
+  }, [safeMovies, effectiveSeed]);
 
   const top10Movies = useMemo(() => featuredMovies.slice(0, 10), [featuredMovies]);
 
@@ -486,12 +499,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
         liveEnrichedMap: enrichedMap,
         parentalConfig,
         parentalUnlocked,
-        dayKey,
+        dayKey: effectiveSeed,
         profileId: activeProfileId,
         maxRails: 8,
         itemsPerRail: 14,
       }),
-    [safeMovies, safeSeries, history, favorites, enrichedMap, parentalConfig, parentalUnlocked, dayKey, activeProfileId]
+    [safeMovies, safeSeries, history, favorites, enrichedMap, parentalConfig, parentalUnlocked, effectiveSeed, activeProfileId]
   );
 
   // Keep vodCategories prop referenced cleanly for interface compatibility
@@ -893,38 +906,61 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return (
           <section
             key={sectionId}
-            className="vistuno-card-surface rounded-[18px] bg-surface border border-white/[0.08] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+            className="relative overflow-hidden rounded-[22px] border border-[#38BDF8]/20 bg-gradient-to-br from-[#0F173D] via-[#131F4E] to-[#0B1126] p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-7 shadow-[0_24px_60px_rgba(0,0,0,0.48)]"
           >
-            <div className="space-y-2 max-w-xl">
+            {/* Soft joyful ambient auras (zero harsh neon) */}
+            <div
+              className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full opacity-25 blur-3xl"
+              style={{ background: 'radial-gradient(circle, #25DCC3 0%, transparent 70%)' }}
+            />
+            <div
+              className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full opacity-20 blur-3xl"
+              style={{ background: 'radial-gradient(circle, #FF5FA2 0%, transparent 70%)' }}
+            />
+
+            <div className="relative z-10 space-y-3.5 max-w-2xl">
               <div className="flex items-center gap-3 flex-wrap">
-                <VistunoKidsLogo size="sm" />
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-elevated border border-white/[0.08] text-[10px] font-semibold uppercase tracking-[0.12em] text-accent font-mono-meta">
+                <VistunoKidsLogo size="md" />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#25DCC3]/15 border border-[#25DCC3]/30 text-[11px] font-semibold text-[#7EF4E4]">
                   <ShieldCheck size={13} weight="fill" />
-                  Controle Parental
+                  Filtro Infantil Rígido
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-semibold text-white/85">
+                  <Sparkle size={13} weight="fill" className="text-[#FFE14D]" />
+                  Histórico 100% Isolado
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-semibold text-white/85">
+                  <LockSimple size={13} weight="fill" className="text-[#FF8A4C]" />
+                  Trava por PIN Parental
                 </span>
               </div>
-              <h3 className="font-display text-lg sm:text-2xl font-bold text-ink leading-tight">
-                Ambiente infantil isolado e proteção global por PIN
+
+              <h3 className="font-display text-xl sm:text-2xl lg:text-[28px] font-bold text-white leading-tight tracking-[-0.02em]">
+                Um espaço colorido e seguro feito só para as crianças
               </h3>
-              <p className="text-[13px] sm:text-[14px] text-muted leading-relaxed">
-                Ative o Modo Infantil separado com histórico independente ou configure o Controle Parental geral para proteger canais, filmes e categorias +18.
+              <p className="text-[13px] sm:text-[14.5px] text-white/75 leading-relaxed">
+                Desenhos, animações e canais infantis separados do catálogo adulto, com memória independente para não misturar com o seu perfil e proteção global por PIN.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+
+            <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate('kids')}
-                className="vistuno-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-accent text-accent-fg text-[14px] font-bold cursor-pointer"
+                className="vistuno-btn-primary inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#25DCC3] text-[#091326] text-[14px] font-extrabold shadow-[0_12px_30px_rgba(37,220,195,0.28)] cursor-pointer"
               >
-                <Smiley size={17} weight="fill" />
-                Abrir Kids
+                <Smiley size={18} weight="fill" />
+                Entrar no Kids
               </button>
               <button
                 type="button"
                 data-focusable="true"
                 onClick={() => onNavigate('settings')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-elevated hover:bg-canvas border border-white/[0.09] text-ink text-[14px] font-semibold cursor-pointer transition"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white text-[14px] font-semibold cursor-pointer transition"
               >
                 <LockSimple size={16} weight="regular" />
                 Controle Parental
@@ -946,15 +982,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         onMouseLeave={() => setHeroPaused(false)}
         className="relative w-full min-h-[300px] sm:min-h-[470px] lg:min-h-[540px] flex items-end overflow-hidden group/hero"
       >
-        {/* Subtle floating "Seções" customizer button in top-right of Hero */}
+        {/* Ultra-minimalist "Seções" ghost button in top-right of Hero */}
         <button
           type="button"
           data-focusable="true"
           onClick={() => setCustomizeOpen(true)}
-          className="tv-compact-focus absolute top-4 right-5 sm:right-10 lg:right-14 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/75 hover:bg-elevated backdrop-blur-md border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
+          className="tv-pill-focus absolute top-4 right-5 sm:right-10 lg:right-14 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-transparent hover:bg-white/[0.08] text-[11px] font-medium text-ink/55 hover:text-ink transition-colors cursor-pointer"
           title="Escolher e reordenar seções da página inicial"
         >
-          <SlidersHorizontal size={14} weight="bold" className="text-accent" />
+          <SlidersHorizontal size={13} weight="regular" className="text-accent/85" />
           <span className="hidden sm:inline">Seções</span>
         </button>
         {heroArtUrl && !heroImgFailed ? (
@@ -1170,51 +1206,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {heroSlides.length > 1 && (
-            <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
-              {/* 100% D-Pad Navigable Hero Slide Switcher + Timer Counter */}
-              <div className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-surface/75 backdrop-blur-md border border-white/[0.10]">
-                {heroExternalCredit && (
-                  <span className="hidden md:inline text-[10px] font-mono-meta text-muted/85 pl-1.5 pr-1">
-                    {heroExternalCredit}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => setHeroIdx((c) => (c - 1 + heroSlides.length) % heroSlides.length)}
-                  aria-label="Destaque anterior da Hero"
-                  title="Destaque anterior"
-                  className="tv-pill-focus w-7 h-7 rounded-full bg-white/[0.06] hover:bg-elevated text-ink flex items-center justify-center transition cursor-pointer"
-                >
-                  <CaretLeft size={14} weight="bold" />
-                </button>
-                <span className="px-1.5 text-[11px] font-semibold font-mono-meta text-ink tracking-wider tabular-nums">
-                  {String(safeHeroIdx + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}
-                </span>
-                <button
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => setHeroIdx((c) => (c + 1) % heroSlides.length)}
-                  aria-label="Próximo destaque da Hero"
-                  title="Próximo destaque"
-                  className="tv-pill-focus w-7 h-7 rounded-full bg-white/[0.06] hover:bg-elevated text-ink flex items-center justify-center transition cursor-pointer"
-                >
-                  <CaretRight size={14} weight="bold" />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-col sm:items-end gap-2 shrink-0">
+              {heroExternalCredit && (
+                <span className="text-[10px] font-mono-meta text-muted/75">{heroExternalCredit}</span>
+              )}
+              {/* Direct D-Pad Navigable Progress Bars — focusing or clicking any bar jumps straight to that Hero slide! */}
+              <div className="flex items-center gap-2 py-1" role="tablist" aria-label="Destaques da Hero">
                 {heroSlides.map((slide, idx) => {
                   const isActive = idx === safeHeroIdx;
                   return (
                     <button
                       key={slide.id}
                       type="button"
-                      data-tv-skip="true"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-focusable="true"
+                      onFocus={() => setHeroIdx(idx)}
                       onClick={() => setHeroIdx(idx)}
-                      aria-label={`Slide ${idx + 1}: ${slide.title}`}
-                      className={`relative h-[3px] rounded-full overflow-hidden transition-all cursor-pointer ${
-                        isActive ? 'w-10 bg-white/25' : 'w-2.5 bg-white/20 hover:bg-white/40'
+                      aria-label={`Destaque ${idx + 1}: ${slide.title}`}
+                      title={slide.title}
+                      className={`tv-hero-dot relative h-[4px] rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${
+                        isActive ? 'w-11 bg-white/30' : 'w-3.5 bg-white/22 hover:bg-white/45'
                       }`}
                     >
                       {isActive && (
@@ -1242,6 +1254,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* DYNAMICALLY ORDERED RAILS — Generous editorial spacing rhythm */}
       <div className="px-5 sm:px-10 lg:px-14 pt-6 pb-16 space-y-10 sm:space-y-12">
         {homePrefs.sectionOrder.map((secId) => renderSection(secId))}
+
+        {/* Manual Recommendations Refresh Footer (in addition to automatic 24h cycle) */}
+        <div className="pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-center sm:text-left">
+            <p className="text-sm font-semibold text-ink">
+              Quer ver outras sugestões de filmes e séries?
+            </p>
+            <p className="text-xs text-muted mt-0.5">
+              Suas faixas renovam automaticamente a cada 24h, ou toque ao lado para gerar uma nova seleção agora.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-focusable="true"
+            onClick={handleRefreshRecommendations}
+            className="tv-pill-focus inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-surface hover:bg-elevated border border-white/12 text-xs sm:text-sm font-semibold text-ink transition cursor-pointer shrink-0"
+          >
+            <ArrowClockwise
+              size={16}
+              weight="bold"
+              className={`text-accent ${refreshPulse ? 'animate-spin' : ''}`}
+            />
+            <span>{refreshPulse ? 'Recomendações renovadas!' : 'Atualizar recomendações'}</span>
+          </button>
+        </div>
       </div>
 
       {/* TV-FIRST FLOATING HOME CUSTOMIZER DRAWER — Animated, Rounded, Switches + Reorder */}

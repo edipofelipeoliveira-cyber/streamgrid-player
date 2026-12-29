@@ -620,6 +620,18 @@ p {
   outline-offset: 2px !important;
 }
 
+/* Hero Direct Progress-Bar Dots Focus Contract: ultra-clean minimal bar lift without bulky outline box */
+[data-tv-nav="true"] .tv-hero-dot[data-focused="true"],
+[data-tv-nav="true"] .tv-hero-dot:focus-visible,
+.tv-hero-dot[data-focused="true"],
+.tv-hero-dot:focus-visible,
+.tv-hero-dot:hover {
+  transform: scaleY(2.1) !important;
+  outline: none !important;
+  box-shadow: 0 0 12px rgb(var(--accent-primary-rgb, 37 220 195) / 0.75) !important;
+  background-color: rgba(255, 255, 255, 0.55) !important;
+}
+
 /* Pill / Season / Inline Controls Focus Contract: Inset crisp accent ring on BOTH focus & hover — NEVER clipped */
 [data-tv-nav="true"] .tv-pill-focus[data-focused="true"],
 [data-tv-nav="true"] .tv-pill-focus:focus-visible,

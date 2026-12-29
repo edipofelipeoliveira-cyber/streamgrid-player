@@ -1635,13 +1635,13 @@ export default function App() {
 
       {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Auto-shrinks to icons when inactive & expands smoothly on focus/hover */}
       {isTopNav ? (
-        <div data-tv-zone="nav" className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
+        <div data-tv-zone="nav" className="hidden md:flex shrink-0 w-full px-4 pt-3 pb-1 z-20 justify-center">
           <header
             data-expanded={nav === 'settings' ? 'true' : undefined}
-            className="tv-top-dock w-fit max-w-[calc(100vw-2rem)] rounded-[22px] overflow-hidden select-none"
+            className="tv-top-dock mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-[22px] overflow-hidden select-none"
           >
             {/* Primary Top Row */}
-            <div className="tv-top-row h-12 px-2 flex items-center justify-center">
+            <div className="tv-top-row h-12 px-2.5 flex items-center justify-center">
               <button
                 type="button"
                 data-focusable="true"
@@ -1818,7 +1818,7 @@ export default function App() {
               data-focusable="true"
               onClick={() => navigateTo('home')}
               title="VISTUNO — Início"
-              className="tv-compact-focus h-11 px-2.5 rounded-[12px] hover:bg-white/5 flex items-center gap-3 transition-colors cursor-pointer overflow-hidden"
+              className="tv-compact-focus w-full h-11 px-3 rounded-[12px] hover:bg-white/5 flex items-center justify-center gap-2.5 transition-colors cursor-pointer overflow-hidden"
             >
               <VistunoLogo size="md" showWordmark={false} />
               <span className="tv-rail-label font-display text-[17px] font-bold tracking-[0.06em] text-ink">

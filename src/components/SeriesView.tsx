@@ -50,6 +50,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   categories,
   series,
   prefs,
+  onUpdatePrefs,
   parentalConfig,
   parentalUnlocked,
   onRequestParentalUnlock,
@@ -668,31 +669,97 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           ))}
         </div>
 
-        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — zero unmount flash!) */}
+        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — richer, brighter + always-visible Category & Density bar!) */}
         {activePreview && (
-          <section className="hidden md:flex shrink-0 relative h-[220px] lg:h-[248px] bg-canvas overflow-hidden border-b border-white/[0.06]">
+          <section className="hidden md:flex shrink-0 relative h-[248px] lg:h-[282px] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">
             {previewBackdrop && !previewLocked && (
               <img
                 src={previewBackdrop}
                 alt=""
                 aria-hidden="true"
-                className="absolute right-0 top-0 h-full w-[62%] object-cover object-center opacity-75"
+                className="absolute right-0 top-0 h-full w-[68%] object-cover object-[55%_22%] opacity-90 brightness-[1.12] contrast-[1.04] saturate-[1.06]"
+                style={{
+                  maskImage: 'linear-gradient(90deg, transparent 0%, black 24%, black 92%, transparent 100%)',
+                  WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 24%, black 92%, transparent 100%)',
+                }}
               />
             )}
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 36%, rgb(var(--bg-canvas-rgb) / 0.72) 60%, rgb(var(--bg-canvas-rgb) / 0.16) 100%)',
+                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 32%, rgb(var(--bg-canvas-rgb) / 0.62) 56%, rgb(var(--bg-canvas-rgb) / 0.14) 84%, var(--bg-canvas) 100%)',
               }}
             />
             <div
               className="absolute inset-0 pointer-events-none"
-              style={{ background: 'linear-gradient(0deg, var(--bg-canvas) 0%, transparent 45%)' }}
+              style={{
+                background:
+                  'linear-gradient(0deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.45) 18%, transparent 50%)',
+              }}
             />
 
-            <div className="relative z-10 flex flex-col justify-center px-7 lg:px-9 max-w-2xl space-y-2">
-              <h2 className="font-display text-2xl lg:text-[30px] font-bold text-ink leading-tight tracking-[-0.025em] line-clamp-1">
+            {/* Pinned Always-Visible Top Strip: Category Back Indicator + Mini Grid Size Menu */}
+            <div className="relative z-10 flex items-center justify-between gap-3 px-6 lg:px-8 pt-3.5">
+              <button
+                type="button"
+                data-tv-skip="true"
+                onClick={() => (categoriesOpen ? setCategoriesOpen(false) : reopenCategories())}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface/80 hover:bg-elevated border border-white/[0.09] text-xs font-semibold text-ink cursor-pointer transition-colors"
+                title={categoriesOpen ? 'Recolher categorias' : 'Abrir categorias (← ou Voltar)'}
+              >
+                <CaretLeft
+                  size={13}
+                  weight="bold"
+                  className={`text-accent transition-transform duration-300 ${categoriesOpen ? 'rotate-180' : ''}`}
+                />
+                <span>{categoriesOpen ? activeCategoryLabel : `Categorias • ${activeCategoryLabel}`}</span>
+                {!categoriesOpen && (
+                  <span className="text-[10px] font-mono-meta text-muted hidden lg:inline">
+                    (← ou Voltar)
+                  </span>
+                )}
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] text-muted font-mono-meta">
+                  {filteredSeries.length} séries
+                </span>
+                <div
+                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-surface/80 border border-white/[0.09]"
+                  aria-label="Tamanho das séries"
+                >
+                  {(
+                    [
+                      { id: 'compact', label: 'P', title: '8 por fileira (Compacto)' },
+                      { id: 'comfortable', label: 'M', title: '6 por fileira (Médio)' },
+                      { id: 'large', label: 'G', title: '5 por fileira (Grande)' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = prefs.density === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-focusable="true"
+                        onClick={() => onUpdatePrefs({ density: opt.id })}
+                        title={opt.title}
+                        className={`tv-pill-focus px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-accent text-accent-fg'
+                            : 'text-muted hover:text-ink'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="relative z-10 flex flex-col justify-end px-6 lg:px-8 pb-5 max-w-2xl space-y-2">
+              <h2 className="font-display text-2xl lg:text-[32px] font-bold text-ink leading-tight tracking-[-0.025em] line-clamp-1 drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
                 {activePreview.name}
               </h2>
 
@@ -703,19 +770,19 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     {parseFloat(activePreview.rating).toFixed(1)}
                   </span>
                 )}
-                {activePreview.year && <span className="font-mono-meta text-ink/85">{activePreview.year}</span>}
-                <span className="text-ink/75">{activePreview.genre || activePreview.categoryName}</span>
+                {activePreview.year && <span className="font-mono-meta text-ink/90">{activePreview.year}</span>}
+                <span className="text-ink/85">{activePreview.genre || activePreview.categoryName}</span>
               </div>
 
               {!previewLocked && activePreview.cast && (
-                <p className="text-xs text-muted truncate">
-                  <span className="text-ink/75 font-semibold">Elenco: </span>
+                <p className="text-xs text-muted/95 truncate">
+                  <span className="text-ink/80 font-semibold">Elenco: </span>
                   {activePreview.cast}
                 </p>
               )}
 
               {!previewLocked && activePreview.plot && (
-                <p className="text-[13.5px] leading-[1.48] text-ink/80 line-clamp-3 max-w-xl">
+                <p className="text-[13.5px] leading-[1.48] text-ink/85 line-clamp-2 max-w-xl drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
                   {activePreview.plot}
                 </p>
               )}
@@ -729,24 +796,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           onFocusCapture={() => {
             if (categoriesOpen) setCategoriesOpen(false);
           }}
-          className="flex-1 overflow-y-auto px-4 md:px-7 lg:px-9 py-4 md:py-5"
+          className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-8 py-4"
         >
-          <div className="flex items-center justify-between gap-3 mb-3.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {!categoriesOpen && (
-                <button
-                  type="button"
-                  data-tv-skip="true"
-                  onClick={reopenCategories}
-                  className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-accent cursor-pointer shrink-0 transition-colors"
-                  title="Voltar para categorias (← ou Voltar)"
-                >
-                  <CaretLeft size={13} weight="bold" />
-                  <span>Categorias</span>
-                </button>
-              )}
-              <h1 className="font-display text-base md:text-lg font-bold text-ink truncate">{activeCategoryLabel}</h1>
-            </div>
+          <div className="md:hidden flex items-center justify-between gap-3 mb-3">
+            <h1 className="font-display text-base font-bold text-ink truncate">{activeCategoryLabel}</h1>
             <span className="text-xs text-muted font-mono-meta shrink-0">{filteredSeries.length} títulos</span>
           </div>
 
@@ -756,7 +809,15 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               <p className="text-sm font-semibold text-ink">Nenhuma série disponível nesta seleção</p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4 pb-10">
+            <div
+              className={`grid pb-10 ${
+                prefs.density === 'large'
+                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+                  : prefs.density === 'comfortable'
+                    ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5'
+                    : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-3'
+              }`}
+            >
               {filteredSeries.slice(0, visibleLimit).map((item, idx) => {
                 const locked =
                   parentalConfig.enabled &&

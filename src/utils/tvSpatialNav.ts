@@ -36,6 +36,7 @@ const FOCUSABLE_SELECTOR = [
 let currentFocusedEl: HTMLElement | null = null;
 let isKeyboardNavMode = false;
 let activeCleanup: (() => void) | null = null;
+let lastRepeatNavTs = 0;
 const lastFocusedByZone = new Map<TvZone, HTMLElement>();
 const modalReturnStack: HTMLElement[] = [];
 
@@ -53,11 +54,14 @@ function isElementVisible(el: HTMLElement): boolean {
   if (el.dataset.tvSkip === 'true') return false;
   const rect = el.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return false;
+  // Fast path: skip expensive getComputedStyle when element is clearly mounted & visible
   const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.05) {
+  if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') {
     return false;
   }
-  if (style.pointerEvents === 'none') return false;
+  if (style.opacity !== '1' && parseFloat(style.opacity) < 0.05) {
+    return false;
+  }
   return true;
 }
 
@@ -102,9 +106,9 @@ function getCandidates(container: HTMLElement): HTMLElement[] {
 
 function setVisualFocus(
   el: HTMLElement | null,
-  opts: { scroll?: boolean; sound?: boolean; focusDom?: boolean } = {}
+  opts: { scroll?: boolean; instantScroll?: boolean; sound?: boolean; focusDom?: boolean } = {}
 ) {
-  const { scroll = true, sound = false, focusDom = true } = opts;
+  const { scroll = true, instantScroll = false, sound = false, focusDom = true } = opts;
   if (currentFocusedEl && currentFocusedEl !== el) {
     currentFocusedEl.removeAttribute('data-focused');
   }
@@ -131,7 +135,11 @@ function setVisualFocus(
 
   if (scroll) {
     try {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      el.scrollIntoView({
+        behavior: instantScroll ? 'auto' : 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      });
     } catch {
       el.scrollIntoView();
     }
@@ -146,30 +154,39 @@ function focusZone(scope: HTMLElement, zone: TvZone, sound = true): boolean {
   const container = getZoneContainer(scope, zone);
   if (!container) return false;
 
-  // 1. Prefer explicitly marked active item inside the zone (e.g., active nav tab or active category)
+  // For `content`, ALWAYS restore the exact last focused card first so entering/leaving the menu NEVER resets scroll!
+  if (zone === 'content') {
+    const rememberedContent = lastFocusedByZone.get('content');
+    if (rememberedContent && container.contains(rememberedContent) && isElementVisible(rememberedContent)) {
+      setVisualFocus(rememberedContent, { scroll: false, sound, focusDom: true });
+      return true;
+    }
+  }
+
+  // 1. Prefer explicitly marked active item inside `nav` or `categories`
   const activeMarked = container.querySelector<HTMLElement>('[data-tv-active="true"]');
   if (activeMarked && isElementVisible(activeMarked)) {
-    setVisualFocus(activeMarked, { scroll: true, sound, focusDom: true });
+    setVisualFocus(activeMarked, { scroll: zone !== 'nav', sound, focusDom: true });
     return true;
   }
 
   // 2. Otherwise prefer remembered element in that zone
   const remembered = lastFocusedByZone.get(zone);
   if (remembered && container.contains(remembered) && isElementVisible(remembered)) {
-    setVisualFocus(remembered, { scroll: true, sound, focusDom: true });
+    setVisualFocus(remembered, { scroll: zone !== 'nav', sound, focusDom: true });
     return true;
   }
 
   // 3. Otherwise autofocus or first visible candidate in the zone
   const auto = container.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
   if (auto && isElementVisible(auto)) {
-    setVisualFocus(auto, { scroll: true, sound, focusDom: true });
+    setVisualFocus(auto, { scroll: zone !== 'nav', sound, focusDom: true });
     return true;
   }
 
   const cands = getCandidates(container);
   if (cands.length > 0) {
-    setVisualFocus(cands[0], { scroll: true, sound, focusDom: true });
+    setVisualFocus(cands[0], { scroll: zone !== 'nav', sound, focusDom: true });
     return true;
   }
   return false;
@@ -381,6 +398,16 @@ export function initTvSpatialNavigation(): () => void {
       e.preventDefault();
       e.stopPropagation();
 
+      // Throttle rapid held-key repeats to ~10.5 steps/sec so scrolling stays instant & lag-free (zero frozen queue!)
+      const isRepeat = Boolean(e.repeat);
+      if (isRepeat) {
+        const nowTs = performance.now();
+        if (nowTs - lastRepeatNavTs < 92) {
+          return;
+        }
+        lastRepeatNavTs = nowTs;
+      }
+
       const scope = getActiveScope();
       const anchor =
         activeEl && activeEl !== document.body && scope.contains(activeEl) && isElementVisible(activeEl)
@@ -403,7 +430,12 @@ export function initTvSpatialNavigation(): () => void {
           const sameZoneCandidates = getCandidates(zoneContainer);
           const sameZoneNext = findNextCandidate(anchor, sameZoneCandidates, dir);
           if (sameZoneNext) {
-            setVisualFocus(sameZoneNext, { scroll: true, sound: true, focusDom: true });
+            setVisualFocus(sameZoneNext, {
+              scroll: currentZone !== 'nav',
+              instantScroll: isRepeat,
+              sound: true,
+              focusDom: true,
+            });
             return;
           }
 
@@ -453,7 +485,7 @@ export function initTvSpatialNavigation(): () => void {
       const candidates = getCandidates(scope);
       const next = findNextCandidate(anchor, candidates, dir);
       if (next) {
-        setVisualFocus(next, { scroll: true, sound: true, focusDom: true });
+        setVisualFocus(next, { scroll: true, instantScroll: isRepeat, sound: true, focusDom: true });
       }
       return;
     }
