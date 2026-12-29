@@ -1,22 +1,24 @@
 import { playSfx } from './sfxEngine';
 
 /**
- * VISTUNO 10-Foot Smart TV Spatial Navigation Engine (Android TV / Google TV D-Pad)
+ * VISTUNO 10-Foot Smart TV Zone-Aware Spatial Navigation Engine (v2)
  *
- * Implements Google Android TV Leanback directional focus rules inside Web / Capacitor WebView:
- * - Every visible interactive control (button, input, textarea, select, a[href], [role="switch"],
- *   [role="checkbox"], [data-focusable="true"]) is automatically D-Pad navigable.
- * - Automatic modal Focus Trap via [data-tv-scope="modal"] (or [role="dialog"]).
- * - Automatic initial focus on [data-tv-autofocus="true"] (or first visible control) whenever
- *   a new screen or modal mounts — prevents dead-focus screens on Android TV boot!
- * - Smart <input> handling: ArrowUp/ArrowDown escape inputs seamlessly; ArrowLeft/ArrowRight
- *   escape when the text caret reaches the start/end; Enter/DPAD_CENTER triggers virtual keyboard
- *   or advances/submits; Backspace deletes text inside inputs and triggers TV Back outside inputs.
- * - Hardware Back button (Escape / BrowserBack / GoBack / keyCode 4 / 10009) dispatches
- *   `vistuno:tv-back` so modals, player, and views step back predictably.
+ * Inspired by Google Android TV Leanback & TiviMate's effortless remote flow:
+ * - Explicit structural zones (`data-tv-zone="nav" | "categories" | "content"`) so pressing
+ *   Left/Right at zone edges ALWAYS jumps cleanly between:
+ *     [Side Nav Rail]  <--->  [Categories Column]  <--->  [Content Grid / Rails]
+ * - Remembers last focused element per zone and restores focus to the exact trigger card
+ *   when closing a fullscreen detail screen or modal!
+ * - Predictable TV Back hierarchy:
+ *     1) Close active modal/detail/player -> restore previous card focus
+ *     2) From `content` -> jump to `categories` (if present) or `nav`
+ *     3) From `categories` -> jump to `nav` (expands side rail cleanly!)
+ *     4) From `nav` -> let App navigate back to Home
+ * - Seamless <input> editing on Android TV (Up/Down escape input, Left/Right escape at text boundaries).
  */
 
 type Direction = 'up' | 'down' | 'left' | 'right';
+type TvZone = 'nav' | 'categories' | 'content';
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
@@ -33,6 +35,8 @@ const FOCUSABLE_SELECTOR = [
 
 let currentFocusedEl: HTMLElement | null = null;
 let isKeyboardNavMode = false;
+const lastFocusedByZone = new Map<TvZone, HTMLElement>();
+const modalReturnStack: HTMLElement[] = [];
 
 function isTextInput(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
   if (!el) return false;
@@ -56,9 +60,26 @@ function isElementVisible(el: HTMLElement): boolean {
   return true;
 }
 
-/**
- * Returns the highest-priority active focus scope (topmost open modal/dialog or document.body).
- */
+function getZoneOf(el: HTMLElement | null): TvZone | null {
+  if (!el) return null;
+  const zoneNode = el.closest<HTMLElement>('[data-tv-zone]');
+  const z = zoneNode?.dataset.tvZone;
+  if (z === 'nav' || z === 'categories' || z === 'content') return z;
+  return null;
+}
+
+function getZoneContainer(scope: HTMLElement, zone: TvZone): HTMLElement | null {
+  const nodes = Array.from(scope.querySelectorAll<HTMLElement>(`[data-tv-zone="${zone}"]`));
+  for (const n of nodes) {
+    const r = n.getBoundingClientRect();
+    const s = window.getComputedStyle(n);
+    if (r.width > 10 && r.height > 10 && s.display !== 'none' && s.visibility !== 'hidden') {
+      return n;
+    }
+  }
+  return null;
+}
+
 function getActiveScope(): HTMLElement {
   const scopes = Array.from(
     document.querySelectorAll<HTMLElement>('[data-tv-scope="modal"], [role="dialog"][aria-modal="true"]')
@@ -74,12 +95,14 @@ function getActiveScope(): HTMLElement {
   return document.body;
 }
 
-function getCandidates(scope: HTMLElement): HTMLElement[] {
-  const raw = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-  return raw.filter((el) => isElementVisible(el));
+function getCandidates(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(isElementVisible);
 }
 
-function setVisualFocus(el: HTMLElement | null, opts: { scroll?: boolean; sound?: boolean; focusDom?: boolean } = {}) {
+function setVisualFocus(
+  el: HTMLElement | null,
+  opts: { scroll?: boolean; sound?: boolean; focusDom?: boolean } = {}
+) {
   const { scroll = true, sound = false, focusDom = true } = opts;
   if (currentFocusedEl && currentFocusedEl !== el) {
     currentFocusedEl.removeAttribute('data-focused');
@@ -87,6 +110,11 @@ function setVisualFocus(el: HTMLElement | null, opts: { scroll?: boolean; sound?
   currentFocusedEl = el;
 
   if (!el) return;
+
+  const zone = getZoneOf(el);
+  if (zone) {
+    lastFocusedByZone.set(zone, el);
+  }
 
   if (isKeyboardNavMode) {
     el.setAttribute('data-focused', 'true');
@@ -111,6 +139,39 @@ function setVisualFocus(el: HTMLElement | null, opts: { scroll?: boolean; sound?
   if (sound) {
     playSfx('focus');
   }
+}
+
+function focusZone(scope: HTMLElement, zone: TvZone, sound = true): boolean {
+  const container = getZoneContainer(scope, zone);
+  if (!container) return false;
+
+  // 1. Prefer explicitly marked active item inside the zone (e.g., active nav tab or active category)
+  const activeMarked = container.querySelector<HTMLElement>('[data-tv-active="true"]');
+  if (activeMarked && isElementVisible(activeMarked)) {
+    setVisualFocus(activeMarked, { scroll: true, sound, focusDom: true });
+    return true;
+  }
+
+  // 2. Otherwise prefer remembered element in that zone
+  const remembered = lastFocusedByZone.get(zone);
+  if (remembered && container.contains(remembered) && isElementVisible(remembered)) {
+    setVisualFocus(remembered, { scroll: true, sound, focusDom: true });
+    return true;
+  }
+
+  // 3. Otherwise autofocus or first visible candidate in the zone
+  const auto = container.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
+  if (auto && isElementVisible(auto)) {
+    setVisualFocus(auto, { scroll: true, sound, focusDom: true });
+    return true;
+  }
+
+  const cands = getCandidates(container);
+  if (cands.length > 0) {
+    setVisualFocus(cands[0], { scroll: true, sound, focusDom: true });
+    return true;
+  }
+  return false;
 }
 
 function findNextCandidate(
@@ -139,7 +200,6 @@ function findNextCandidate(
     let hasOverlap = false;
 
     if (dir === 'right') {
-      // Must be strictly to the right (center ahead, and not mostly behind)
       if (dx <= 6 || r.left < cr.left + 2) continue;
       primary = Math.max(0, r.left - cr.right) + dx * 0.35;
       secondary = Math.abs(dy);
@@ -161,8 +221,7 @@ function findNextCandidate(
       hasOverlap = Math.min(cr.right, r.right) - Math.max(cr.left, r.left) > 6;
     }
 
-    // Strongly prefer aligned elements in the same row/column (Leanback 10-foot rule)
-    const secondaryWeight = hasOverlap ? 0.55 : 2.6;
+    const secondaryWeight = hasOverlap ? 0.5 : 2.8;
     const score = primary + secondary * secondaryWeight;
 
     if (score < bestScore) {
@@ -189,6 +248,13 @@ export function focusInitialInScope(force = false): void {
   if (autoTarget && isElementVisible(autoTarget)) {
     setVisualFocus(autoTarget, { scroll: false, sound: false, focusDom: true });
     return;
+  }
+
+  // On main screen (no modal), prefer focusing main content first over the side rail
+  if (scope === document.body) {
+    if (focusZone(scope, 'content', false)) return;
+    if (focusZone(scope, 'categories', false)) return;
+    if (focusZone(scope, 'nav', false)) return;
   }
 
   const candidates = getCandidates(scope);
@@ -233,7 +299,7 @@ export function initTvSpatialNavigation(): () => void {
     const key = e.key;
     const code = e.keyCode || e.which;
 
-    // 1. TV Back button handling (Hardware Back / Escape / Backspace outside text fields)
+    // 1. Hardware Back / Escape / Backspace (outside text fields)
     const isHardwareBack =
       key === 'Escape' ||
       key === 'BrowserBack' ||
@@ -247,16 +313,37 @@ export function initTvSpatialNavigation(): () => void {
 
     if (isHardwareBack || (key === 'Backspace' && !inTextInput)) {
       if (inTextInput && key === 'Escape') {
-        // On Android TV, Escape inside an input exits text editing first, keeping focus visible
         activeEl.blur();
         setVisualFocus(activeEl, { scroll: false, sound: false, focusDom: false });
       }
       e.preventDefault();
-      window.dispatchEvent(new CustomEvent('vistuno:tv-back', { cancelable: true }));
+
+      // First give open modals/player/views a chance to close cleanly
+      const backEv = new CustomEvent('vistuno:tv-back', { cancelable: true });
+      window.dispatchEvent(backEv);
+      if (backEv.defaultPrevented) return;
+
+      // If no modal handled Back, step backward across TV zones (TiviMate flow: content -> categories -> nav!)
+      const scope = getActiveScope();
+      if (scope === document.body) {
+        enableTvMode();
+        const zone = getZoneOf(activeEl || currentFocusedEl);
+        if (zone === 'content') {
+          if (focusZone(scope, 'categories', true) || focusZone(scope, 'nav', true)) {
+            playSfx('back');
+            return;
+          }
+        } else if (zone === 'categories') {
+          if (focusZone(scope, 'nav', true)) {
+            playSfx('back');
+            return;
+          }
+        }
+      }
       return;
     }
 
-    // 2. Directional D-Pad navigation
+    // 2. Directional D-Pad Navigation
     let dir: Direction | null = null;
     if (key === 'ArrowUp' || code === 19 || code === 38) dir = 'up';
     else if (key === 'ArrowDown' || code === 20 || code === 40) dir = 'down';
@@ -264,14 +351,12 @@ export function initTvSpatialNavigation(): () => void {
     else if (key === 'ArrowRight' || code === 22 || code === 39) dir = 'right';
 
     if (dir) {
-      // Allow fullscreen player to intercept Up/Down/Left/Right when player chrome is hidden
       const playerNode = document.querySelector<HTMLElement>('[data-tv-player-capture="true"]');
       if (playerNode) {
         enableTvMode();
         return;
       }
 
-      // Inside a text input: let Left/Right move text cursor unless already at start/end boundary
       if (inTextInput && (dir === 'left' || dir === 'right')) {
         const valLen = activeEl.value?.length || 0;
         const pos = activeEl.selectionStart ?? 0;
@@ -283,21 +368,56 @@ export function initTvSpatialNavigation(): () => void {
       e.preventDefault();
 
       const scope = getActiveScope();
-      const candidates = getCandidates(scope);
-      if (candidates.length === 0) return;
-
       const anchor =
-        (activeEl && activeEl !== document.body && scope.contains(activeEl) && isElementVisible(activeEl)
+        activeEl && activeEl !== document.body && scope.contains(activeEl) && isElementVisible(activeEl)
           ? activeEl
           : currentFocusedEl && scope.contains(currentFocusedEl) && isElementVisible(currentFocusedEl)
             ? currentFocusedEl
-            : null);
+            : null;
 
       if (!anchor) {
         focusInitialInScope(true);
         return;
       }
 
+      const currentZone = scope === document.body ? getZoneOf(anchor) : null;
+
+      // Zone-aware navigation on main screens (guarantees effortless Left/Right jumping between Nav <-> Categories <-> Content!)
+      if (currentZone) {
+        const zoneContainer = getZoneContainer(scope, currentZone);
+        if (zoneContainer) {
+          const sameZoneCandidates = getCandidates(zoneContainer);
+          const sameZoneNext = findNextCandidate(anchor, sameZoneCandidates, dir);
+          if (sameZoneNext) {
+            setVisualFocus(sameZoneNext, { scroll: true, sound: true, focusDom: true });
+            return;
+          }
+
+          // Reached boundary of current zone -> jump deterministically to adjacent zone!
+          if (dir === 'left') {
+            if (currentZone === 'content') {
+              if (focusZone(scope, 'categories', true)) return;
+              if (focusZone(scope, 'nav', true)) return;
+            } else if (currentZone === 'categories') {
+              if (focusZone(scope, 'nav', true)) return;
+            }
+          } else if (dir === 'right') {
+            if (currentZone === 'nav') {
+              if (focusZone(scope, 'categories', true)) return;
+              if (focusZone(scope, 'content', true)) return;
+            } else if (currentZone === 'categories') {
+              if (focusZone(scope, 'content', true)) return;
+            }
+          }
+          // Vertical edge inside a zone: stay cleanly inside the zone instead of jumping erratically
+          if (dir === 'up' || dir === 'down') {
+            return;
+          }
+        }
+      }
+
+      // Fallback full-scope geometric navigation (used inside modals and flat screens)
+      const candidates = getCandidates(scope);
       const next = findNextCandidate(anchor, candidates, dir);
       if (next) {
         setVisualFocus(next, { scroll: true, sound: true, focusDom: true });
@@ -311,7 +431,7 @@ export function initTvSpatialNavigation(): () => void {
       enableTvMode();
       const scope = getActiveScope();
       const target =
-        (activeEl && activeEl !== document.body && scope.contains(activeEl) ? activeEl : currentFocusedEl);
+        activeEl && activeEl !== document.body && scope.contains(activeEl) ? activeEl : currentFocusedEl;
 
       if (!target || !isElementVisible(target)) {
         e.preventDefault();
@@ -319,17 +439,14 @@ export function initTvSpatialNavigation(): () => void {
         return;
       }
 
-      // Inside text input: let Enter advance to next field or submit form naturally
       if (isTextInput(target)) {
         if (code === 23) {
-          // Android TV DPAD_CENTER on an input focuses & triggers soft keyboard
           target.focus();
           target.click();
         }
         return;
       }
 
-      // Non-native clickable elements (or Android keyCode 23 which browsers don't always map to click)
       if (code === 23 || (target.tagName !== 'BUTTON' && target.tagName !== 'A' && target.tagName !== 'SELECT')) {
         e.preventDefault();
         target.click();
@@ -337,26 +454,44 @@ export function initTvSpatialNavigation(): () => void {
     }
   };
 
-  // Auto-focus whenever a new modal opens or the currently focused node disappears
+  // Track modal open/close transitions so closing a modal restores focus to the exact trigger card!
   let rafId = 0;
-  let lastScope: HTMLElement | null = null;
+  let lastScope: HTMLElement = document.body;
   const observer = new MutationObserver(() => {
     if (rafId) return;
     rafId = window.requestAnimationFrame(() => {
       rafId = 0;
       const scope = getActiveScope();
       const scopeChanged = scope !== lastScope;
-      lastScope = scope;
+
+      if (scopeChanged) {
+        const enteredModal = scope !== document.body && lastScope === document.body;
+        const exitedModal = scope === document.body && lastScope !== document.body;
+
+        if (enteredModal && currentFocusedEl && currentFocusedEl.isConnected) {
+          modalReturnStack.push(currentFocusedEl);
+        }
+
+        lastScope = scope;
+
+        if (exitedModal) {
+          const prevEl = modalReturnStack.pop();
+          if (prevEl && prevEl.isConnected && isElementVisible(prevEl)) {
+            setVisualFocus(prevEl, { scroll: true, sound: false, focusDom: true });
+            return;
+          }
+        }
+
+        focusInitialInScope(true);
+        return;
+      }
 
       const active = document.activeElement as HTMLElement | null;
       const lostFocus =
-        !active ||
-        active === document.body ||
-        !scope.contains(active) ||
-        !isElementVisible(active);
+        !active || active === document.body || !scope.contains(active) || !isElementVisible(active);
 
-      if (scopeChanged || (isKeyboardNavMode && lostFocus)) {
-        focusInitialInScope(scopeChanged);
+      if (isKeyboardNavMode && lostFocus) {
+        focusInitialInScope(true);
       }
     });
   });
@@ -367,7 +502,6 @@ export function initTvSpatialNavigation(): () => void {
   window.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('focusin', onFocusIn);
 
-  // Initial focus right after boot (critical for Android TV first-launch screen!)
   const bootTimer = window.setTimeout(() => {
     enableTvMode();
     focusInitialInScope(true);

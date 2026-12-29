@@ -42,7 +42,7 @@ export const MultiviewScreen: React.FC<MultiviewScreenProps> = ({
   const gridCols = slots.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-canvas">
+    <div data-tv-zone="content" className="flex-1 flex flex-col min-h-0 bg-canvas">
       <div className="shrink-0 px-5 sm:px-8 py-3.5 border-b border-white/10 bg-surface flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Columns size={20} weight="regular" className="text-accent shrink-0" />

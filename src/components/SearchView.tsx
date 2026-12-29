@@ -95,7 +95,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   }, [query, movies, series, channels, epgByChannel, groupDuplicates]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas px-5 sm:px-10 lg:px-14 py-6">
+    <div data-tv-zone="content" className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas px-5 sm:px-10 lg:px-14 py-6">
       {/* Search Bar */}
       <div className="max-w-2xl mb-6">
         <div className="relative flex items-center">

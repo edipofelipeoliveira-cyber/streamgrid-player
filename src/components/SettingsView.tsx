@@ -312,7 +312,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const activeNavMeta = navItems.find((i) => i.id === tab) || navItems[0];
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas text-ink">
+    <div data-tv-zone="content" className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas text-ink">
       {/* MOBILE FLOATING CATEGORY STRIP (< md — on Desktop/TV the sub-menu unfolds directly from inside the main floating dock) */}
       <div className="md:hidden shrink-0 px-3 pt-2.5 pb-1">
         <div className="rounded-[14px] bg-surface border border-white/10 p-1 flex items-center gap-1 overflow-x-auto no-scrollbar">

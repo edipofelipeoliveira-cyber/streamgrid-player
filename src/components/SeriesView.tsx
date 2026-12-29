@@ -1,21 +1,28 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  BookmarkSimple,
   CircleNotch,
+  ClockCounterClockwise,
   Heart,
-  ListBullets,
   LockSimple,
-  MagnifyingGlass,
   MonitorPlay,
   Play,
-  SquaresFour,
   Star,
-  X,
 } from '@phosphor-icons/react';
-import type { CategoryItem, ParentalConfig, SeriesEpisode, SeriesItem, SeriesPreferences } from '../types/media';
-import { smartMatch } from '../utils/dedupe';
+import type {
+  CategoryItem,
+  ParentalConfig,
+  SeriesEpisode,
+  SeriesItem,
+  SeriesPreferences,
+  WatchHistoryEntry,
+} from '../types/media';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
+import { upgradeKnownImageUrl } from '../services/metadataEnricher';
 
 interface SeriesViewProps {
+  history?: WatchHistoryEntry[];
   categories: CategoryItem[];
   series: SeriesItem[];
   prefs: SeriesPreferences;
@@ -31,11 +38,17 @@ interface SeriesViewProps {
   onConsumedInitialSeries?: () => void;
 }
 
+/**
+ * 10-Foot Smart TV Cinema Showcase — Series
+ * Left zone (`categories`): Clean category sidebar with solid active highlight.
+ * Right zone (`content`): Live Cinema Preview Stage on top + clean poster grid below.
+ * Clicking/OK opens a Fullscreen Cinema Series Detail & Episode Picker.
+ */
 export const SeriesView: React.FC<SeriesViewProps> = ({
+  history = [],
   categories,
   series,
   prefs,
-  onUpdatePrefs,
   parentalConfig,
   parentalUnlocked,
   onRequestParentalUnlock,
@@ -47,15 +60,23 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   onConsumedInitialSeries,
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
-  const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(60);
+  const [previewItem, setPreviewItem] = useState<SeriesItem | null>(null);
 
   const [activeSeries, setActiveSeries] = useState<SeriesItem | null>(null);
   const [seasonsMap, setSeasonsMap] = useState<Record<number, SeriesEpisode[]>>({});
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
-  const [expandSeriesPlot, setExpandSeriesPlot] = useState(false);
-  const [expandedEpisodeIds, setExpandedEpisodeIds] = useState<Record<string, boolean>>({});
+
+  const seriesHistoryNames = useMemo(
+    () =>
+      new Set(
+        history
+          .filter((h) => h.mediaType === 'series')
+          .map((h) => h.title.split('•')[0]?.trim().toLowerCase() || '')
+      ),
+    [history]
+  );
 
   const formatCleanEpisodeTitle = (seriesName: string, rawTitle: string, epNum: number): string => {
     let clean = rawTitle.trim();
@@ -86,11 +107,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     let list = series;
     if (selectedCat === '__fav__') {
       list = list.filter((s) => favorites.has(s.id));
+    } else if (selectedCat === '__hist__') {
+      list = list.filter((s) => seriesHistoryNames.has(s.name.trim().toLowerCase()));
     } else if (selectedCat !== '__all__') {
       list = list.filter((s) => s.categoryId === selectedCat);
-    }
-    if (query.trim()) {
-      list = list.filter((s) => smartMatch(`${s.name} ${s.categoryName} ${s.genre || ''}`, query));
     }
     if (prefs.defaultSort === 'az') {
       list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -100,14 +120,23 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       list = [...list].sort((a, b) => parseInt(b.year || '0', 10) - parseInt(a.year || '0', 10));
     }
     return list;
-  }, [series, selectedCat, favorites, query, prefs.defaultSort]);
+  }, [series, selectedCat, favorites, seriesHistoryNames, prefs.defaultSort]);
+
+  const activePreview = useMemo(() => {
+    if (previewItem && filteredSeries.some((s) => s.id === previewItem.id)) {
+      return previewItem;
+    }
+    return filteredSeries[0] || null;
+  }, [previewItem, filteredSeries]);
 
   const favCount = useMemo(() => series.filter((s) => favorites.has(s.id)).length, [series, favorites]);
+  const histCount = useMemo(
+    () => series.filter((s) => seriesHistoryNames.has(s.name.trim().toLowerCase())).length,
+    [series, seriesHistoryNames]
+  );
 
   const doOpenSeries = async (item: SeriesItem) => {
     setActiveSeries(item);
-    setExpandSeriesPlot(false);
-    setExpandedEpisodeIds({});
     if (item.seasons && Object.keys(item.seasons).length > 0) {
       setSeasonsMap(item.seasons);
       const firstSeason = Math.min(...Object.keys(item.seasons).map(Number));
@@ -166,88 +195,135 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     .map(Number)
     .sort((a, b) => a - b);
 
-  // Automatic responsive grid: always compact 3-col on mobile (< md), standard comfortable on 16:9 desktop/TV
-  const gridColsClass =
-    'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
+  const activeCategoryLabel =
+    selectedCat === '__all__'
+      ? 'Todas as séries'
+      : selectedCat === '__fav__'
+        ? 'Minha lista'
+        : selectedCat === '__hist__'
+          ? 'Histórico'
+          : categories.find((c) => c.id === selectedCat)?.name || 'Séries';
+
+  const previewBackdrop = upgradeKnownImageUrl(activePreview?.backdrop || activePreview?.poster, 'w1280');
+  const previewLocked =
+    activePreview &&
+    parentalConfig.enabled &&
+    !parentalUnlocked &&
+    isItemRestricted(activePreview.name, activePreview.categoryId, activePreview.categoryName, parentalConfig);
+
+  const activeSeriesBackdrop = upgradeKnownImageUrl(activeSeries?.backdrop || activeSeries?.poster, 'w1280');
+  const currentEpisodes = seasonsMap[selectedSeason] || [];
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/[0.07] flex-col min-h-0">
-        <div className="px-4 py-4 border-b border-white/[0.07]">
-          <h1 className="font-display text-[16px] font-bold text-ink">Séries</h1>
-          <p className="text-[11px] text-muted font-mono-meta mt-0.5">{series.length} títulos</p>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+      {/* LEFT 10-FOOT CATEGORIES ZONE */}
+      <aside
+        data-tv-zone="categories"
+        className="hidden md:flex w-60 lg:w-64 shrink-0 bg-canvas border-r border-white/[0.06] flex-col min-h-0 py-4 px-3"
+      >
+        <div className="flex-1 overflow-y-auto no-scrollbar space-y-1 pr-1">
           <button
             type="button"
+            data-focusable="true"
+            data-tv-active={selectedCat === '__fav__' ? 'true' : undefined}
+            onClick={() => setSelectedCat('__fav__')}
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+              selectedCat === '__fav__'
+                ? 'bg-accent text-accent-fg font-bold'
+                : 'text-ink/80 hover:text-ink hover:bg-surface'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <Heart size={15} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
+              <span>Minha lista</span>
+            </span>
+            <span className="text-xs font-mono-meta opacity-80">{favCount}</span>
+          </button>
+
+          {histCount > 0 && (
+            <button
+              type="button"
+              data-focusable="true"
+              data-tv-active={selectedCat === '__hist__' ? 'true' : undefined}
+              onClick={() => setSelectedCat('__hist__')}
+              className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+                selectedCat === '__hist__'
+                  ? 'bg-accent text-accent-fg font-bold'
+                  : 'text-ink/80 hover:text-ink hover:bg-surface'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 truncate">
+                <ClockCounterClockwise size={15} weight="regular" />
+                <span>Histórico</span>
+              </span>
+              <span className="text-xs font-mono-meta opacity-80">{histCount}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            data-focusable="true"
+            data-tv-active={selectedCat === '__all__' ? 'true' : undefined}
             onClick={() => {
               setSelectedCat('__all__');
               setVisibleLimit(60);
             }}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
               selectedCat === '__all__'
-                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                : 'text-muted hover:text-ink hover:bg-white/5'
+                ? 'bg-accent text-accent-fg font-bold'
+                : 'text-ink/80 hover:text-ink hover:bg-surface'
             }`}
           >
-            <span>Todas as séries</span>
-            <span className="text-[11px] tabular-nums opacity-70">{series.length}</span>
+            <span className="truncate">Todas as séries</span>
+            <span className="text-xs font-mono-meta opacity-80">{series.length}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__fav__')}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
-              selectedCat === '__fav__'
-                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                : 'text-muted hover:text-ink hover:bg-white/5'
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className="text-live" />
-              Favoritos
-            </span>
-            <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
-          </button>
-
-          <div className="my-2 h-px bg-white/10" />
+          <div className="my-2 h-px bg-white/[0.06]" />
 
           {categories.map((cat) => {
             const locked =
               parentalConfig.enabled &&
               !parentalUnlocked &&
               isCategoryRestricted(cat.id, cat.name, parentalConfig);
+            const active = selectedCat === cat.id;
             return (
               <button
                 key={cat.id}
                 type="button"
+                data-focusable="true"
+                data-tv-active={active ? 'true' : undefined}
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] cursor-pointer transition-colors ${
-                  selectedCat === cat.id
-                    ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                    : 'text-muted hover:text-ink hover:bg-white/5'
+                className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-accent text-accent-fg font-bold'
+                    : 'text-ink/75 hover:text-ink hover:bg-surface'
                 }`}
               >
-                <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className="text-live shrink-0" />}
+                <span className="truncate text-left flex items-center gap-2 min-w-0">
+                  {locked && (
+                    <LockSimple
+                      size={13}
+                      weight="fill"
+                      className={active ? 'text-accent-fg shrink-0' : 'text-live shrink-0'}
+                    />
+                  )}
                   <span className="truncate">{cat.name}</span>
                 </span>
-                <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
+                <span className="text-xs font-mono-meta opacity-75 ml-2 shrink-0">{cat.count}</span>
               </button>
             );
           })}
         </div>
       </aside>
 
-      {/* MAIN SERIES WORKSPACE */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* MOBILE CATEGORIES (< md) — Clean single row, zero toolbar clutter */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Grid */}
+      <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* MOBILE CATEGORY PILLS (< md) */}
+        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
@@ -256,19 +332,19 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             <Heart size={11} weight="fill" className="text-live" />
-            Favoritos
+            Minha lista
           </button>
           {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
+              className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-medium cursor-pointer ${
                 selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
               }`}
             >
@@ -277,109 +353,77 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           ))}
         </div>
 
-        {/* DESKTOP / TV TOOLBAR (>= md only) */}
-        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-canvas items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-            <div className="relative flex-1 max-w-xs">
-              <MagnifyingGlass size={16} weight="regular" className="text-muted absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar série..."
-                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink placeholder-muted"
+        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md) */}
+        {activePreview && (
+          <section className="hidden md:flex shrink-0 relative h-[220px] lg:h-[248px] overflow-hidden border-b border-white/[0.06]">
+            {previewBackdrop && !previewLocked && (
+              <img
+                key={activePreview.id}
+                src={previewBackdrop}
+                alt=""
+                aria-hidden="true"
+                className="absolute right-0 top-0 h-full w-[62%] object-cover object-center opacity-70 transition-opacity duration-300"
               />
-            </div>
+            )}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 36%, rgb(var(--bg-canvas-rgb) / 0.72) 60%, rgb(var(--bg-canvas-rgb) / 0.16) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: 'linear-gradient(0deg, var(--bg-canvas) 0%, transparent 45%)' }}
+            />
 
-            <select
-              value={prefs.defaultSort}
-              onChange={(e) => onUpdatePrefs({ defaultSort: e.target.value as SeriesPreferences['defaultSort'] })}
-              className="px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink cursor-pointer shrink-0"
-              aria-label="Ordenar séries"
-            >
-              <option value="default">Ordem da lista</option>
-              <option value="az">A → Z</option>
-              <option value="rating">Melhor nota</option>
-              <option value="year">Ano</option>
-            </select>
+            <div className="relative z-10 flex flex-col justify-center px-7 lg:px-9 max-w-2xl space-y-2">
+              <h2 className="font-display text-2xl lg:text-[30px] font-bold text-ink leading-tight tracking-[-0.025em] line-clamp-1">
+                {activePreview.name}
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-2.5 text-[13px] font-medium text-muted">
+                {activePreview.rating && parseFloat(activePreview.rating) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-elevated border border-white/10 text-ink text-xs font-bold font-mono-meta">
+                    <Star size={11} weight="fill" className="text-amber-400" />
+                    {parseFloat(activePreview.rating).toFixed(1)}
+                  </span>
+                )}
+                {activePreview.year && <span className="font-mono-meta text-ink/85">{activePreview.year}</span>}
+                <span className="text-ink/75">{activePreview.genre || activePreview.categoryName}</span>
+              </div>
+
+              {!previewLocked && activePreview.cast && (
+                <p className="text-xs text-muted truncate">
+                  <span className="text-ink/75 font-semibold">Elenco: </span>
+                  {activePreview.cast}
+                </p>
+              )}
+
+              {!previewLocked && activePreview.plot && (
+                <p className="text-[13.5px] leading-[1.48] text-ink/80 line-clamp-3 max-w-xl">
+                  {activePreview.plot}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* SCROLLABLE 10-FOOT SERIES GRID */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-7 lg:px-9 py-4 md:py-5">
+          <div className="flex items-center justify-between gap-3 mb-3.5">
+            <h1 className="font-display text-base md:text-lg font-bold text-ink">{activeCategoryLabel}</h1>
+            <span className="text-xs text-muted font-mono-meta">{filteredSeries.length} títulos</span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
-              <button
-                type="button"
-                onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
-                aria-label="Grade"
-                className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
-                }`}
-              >
-                <SquaresFour size={16} weight="regular" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdatePrefs({ viewMode: 'list' })}
-                aria-label="Lista"
-                className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'list' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
-                }`}
-              >
-                <ListBullets size={16} weight="regular" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-3 md:px-7 py-3.5 md:py-5">
           {filteredSeries.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
-              <MonitorPlay size={36} weight="regular" className="mb-3 opacity-40" />
-              <p className="text-sm font-medium text-ink">Nenhuma série encontrada</p>
-            </div>
-          ) : prefs.viewMode === 'list' ? (
-            <div className="space-y-2 max-w-4xl">
-              {filteredSeries.slice(0, visibleLimit).map((item) => {
-                const locked =
-                  parentalConfig.enabled &&
-                  !parentalUnlocked &&
-                  isItemRestricted(item.name, item.categoryId, item.categoryName, parentalConfig);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => openSeries(item)}
-                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-left cursor-pointer"
-                  >
-                    <div className="w-12 h-16 rounded-[6px] bg-elevated overflow-hidden shrink-0">
-                      {item.poster && !locked ? (
-                        <img src={item.poster} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted">
-                          {locked ? <LockSimple size={18} weight="fill" /> : <MonitorPlay size={18} weight="regular" />}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-ink truncate">{item.name}</p>
-                      <p className="text-[12px] text-muted mt-0.5 tabular-nums truncate">
-                        {item.year ? `${item.year} • ` : ''}
-                        {item.genre || item.categoryName}
-                      </p>
-                    </div>
-                    {item.rating && parseFloat(item.rating) > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums shrink-0">
-                        <Star size={12} weight="fill" className="text-amber-400" />
-                        {parseFloat(item.rating).toFixed(1)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <MonitorPlay size={38} weight="regular" className="mb-3 opacity-40" />
+              <p className="text-sm font-semibold text-ink">Nenhuma série disponível nesta seleção</p>
             </div>
           ) : (
-            <div className={`grid ${gridColsClass}`}>
-              {filteredSeries.slice(0, visibleLimit).map((item) => {
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4 pb-10">
+              {filteredSeries.slice(0, visibleLimit).map((item, idx) => {
                 const locked =
                   parentalConfig.enabled &&
                   !parentalUnlocked &&
@@ -389,6 +433,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                     key={item.id}
                     type="button"
                     data-focusable="true"
+                    data-tv-autofocus={idx === 0 ? 'true' : undefined}
+                    onFocus={() => setPreviewItem(item)}
+                    onMouseEnter={() => setPreviewItem(item)}
                     onClick={() => openSeries(item)}
                     className="group text-left rounded-[12px] cursor-pointer flex flex-col"
                   >
@@ -407,24 +454,20 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                         </div>
                       )}
                       {locked && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-ink">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-ink">
                           <LockSimple size={24} weight="fill" className="text-live" />
-                          <span className="text-[11px] font-semibold">PIN</span>
+                          <span className="text-[11px] font-bold">PIN</span>
                         </div>
                       )}
                       {!locked && item.rating && parseFloat(item.rating) > 0 && (
-                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
-                          <Star size={9} weight="fill" className="text-amber-400" />
+                        <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/12 text-ink text-[10px] font-bold font-mono-meta">
                           {parseFloat(item.rating).toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <div className="pt-1.5 sm:pt-2.5 px-0.5">
-                      <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug">{item.name}</p>
-                      <p className="text-[10px] sm:text-[12px] text-muted mt-0.5 truncate tabular-nums">
-                        {item.year || item.categoryName}
-                      </p>
-                    </div>
+                    <p className="pt-2 px-0.5 text-[12px] md:text-[13px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">
+                      {item.name}
+                    </p>
                   </button>
                 );
               })}
@@ -432,11 +475,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           )}
 
           {filteredSeries.length > visibleLimit && (
-            <div className="mt-6 text-center">
+            <div className="mt-2 pb-10 text-center">
               <button
                 type="button"
+                data-focusable="true"
                 onClick={() => setVisibleLimit((n) => n + 60)}
-                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
+                className="px-6 py-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-sm font-semibold text-ink cursor-pointer"
               >
                 Carregar mais séries ({filteredSeries.length - visibleLimit} restantes)
               </button>
@@ -445,209 +489,165 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         </div>
       </div>
 
-      {/* EPISODES PANEL (DESIGN.md #080D16 surface with tabular-nums) */}
+      {/* 10-FOOT FULLSCREEN CINEMA SERIES DETAIL & EPISODES SCREEN */}
       {activeSeries && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
-          onClick={() => setActiveSeries(null)}
+          data-tv-scope="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeSeries.name}
+          className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col overflow-hidden vistuno-trans-fade"
         >
-          <div
-            data-tv-scope="modal"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-3xl max-h-[88vh] bg-canvas border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] overflow-hidden flex flex-col pb-safe sm:pb-0"
-          >
-            <div className="p-5 border-b border-white/10 bg-surface flex items-start justify-between gap-3">
-              <div className="flex items-start gap-4 min-w-0">
-                {activeSeries.poster && (
-                  <img
-                    src={activeSeries.poster}
-                    alt={activeSeries.name}
-                    className="w-14 h-20 sm:w-16 sm:h-24 rounded-[8px] object-cover shrink-0 border border-white/10"
-                  />
-                )}
-                <div className="min-w-0">
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-ink truncate">
+          {/* Top Cinema Backdrop Header */}
+          <div className="relative shrink-0 overflow-hidden border-b border-white/[0.08]">
+            {activeSeriesBackdrop && (
+              <img
+                src={activeSeriesBackdrop}
+                alt=""
+                aria-hidden="true"
+                className="absolute right-0 top-0 h-full w-[65%] object-cover object-center opacity-55 pointer-events-none"
+              />
+            )}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 34%, rgb(var(--bg-canvas-rgb) / 0.62) 64%, rgb(var(--bg-canvas-rgb) / 0.18) 100%)',
+              }}
+            />
+
+            <div className="relative z-10 px-6 sm:px-12 lg:px-16 py-6 sm:py-8 pt-safe space-y-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="max-w-2xl space-y-2">
+                  <h1
+                    className="font-display font-bold text-ink tracking-[-0.03em] leading-tight"
+                    style={{ fontSize: 'clamp(1.6rem, 3.4vw, 2.75rem)' }}
+                  >
                     {activeSeries.name}
-                  </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted tabular-nums">
-                    {activeSeries.year && <span>{activeSeries.year}</span>}
-                    {activeSeries.year && <span>•</span>}
-                    <span>{activeSeries.genre || activeSeries.categoryName}</span>
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-muted">
                     {activeSeries.rating && parseFloat(activeSeries.rating) > 0 && (
-                      <>
-                        <span>•</span>
-                        <span className="inline-flex items-center gap-1 text-ink font-semibold">
-                          <Star size={12} weight="fill" className="text-amber-400" />
-                          {parseFloat(activeSeries.rating).toFixed(1)}
-                        </span>
-                      </>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-elevated border border-white/12 text-ink text-xs font-bold font-mono-meta">
+                        <Star size={11} weight="fill" className="text-amber-400" />
+                        {parseFloat(activeSeries.rating).toFixed(1)}
+                      </span>
                     )}
+                    {activeSeries.year && <span className="font-mono-meta text-ink/90">{activeSeries.year}</span>}
+                    <span className="text-ink/80">{activeSeries.genre || activeSeries.categoryName}</span>
                   </div>
                   {activeSeries.plot && (
-                    <div className="mt-2.5">
-                      <p
-                        className={`text-[13px] text-ink/85 leading-relaxed ${
-                          expandSeriesPlot ? '' : 'line-clamp-3'
-                        }`}
-                      >
-                        {activeSeries.plot}
-                      </p>
-                      {activeSeries.plot.length > 180 && (
-                        <button
-                          type="button"
-                          onClick={() => setExpandSeriesPlot((v) => !v)}
-                          className="mt-1 text-[12px] font-semibold text-accent hover:underline cursor-pointer"
-                        >
-                          {expandSeriesPlot ? 'Ver menos' : 'Ler sinopse completa'}
-                        </button>
-                      )}
-                    </div>
+                    <p className="text-sm text-ink/80 leading-relaxed line-clamp-3 max-w-2xl">
+                      {activeSeries.plot}
+                    </p>
                   )}
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => onToggleFavorite(activeSeries.id)}
+                    aria-label={favorites.has(activeSeries.id) ? 'Remover da Minha lista' : 'Adicionar à Minha lista'}
+                    className={`w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                      favorites.has(activeSeries.id)
+                        ? 'bg-accent/20 border-accent text-accent'
+                        : 'bg-surface/85 border-white/12 text-ink hover:bg-elevated'
+                    }`}
+                  >
+                    <BookmarkSimple size={19} weight={favorites.has(activeSeries.id) ? 'fill' : 'regular'} />
+                  </button>
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => setActiveSeries(null)}
+                    aria-label="Voltar"
+                    className="w-11 h-11 rounded-full bg-surface/85 hover:bg-elevated border border-white/12 text-ink flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft size={19} weight="bold" />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onToggleFavorite(activeSeries.id)}
-                  className="p-2 rounded-[8px] bg-elevated border border-white/10 text-ink cursor-pointer"
-                >
-                  <Heart
-                    size={16}
-                    weight={favorites.has(activeSeries.id) ? 'fill' : 'regular'}
-                    className={favorites.has(activeSeries.id) ? 'text-live' : ''}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveSeries(null)}
-                  className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
-                >
-                  <X size={18} weight="bold" />
-                </button>
-              </div>
+              {/* Season Selector Pills */}
+              {seasonNumbers.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+                  {seasonNumbers.map((sn) => (
+                    <button
+                      key={sn}
+                      type="button"
+                      data-focusable="true"
+                      onClick={() => setSelectedSeason(sn)}
+                      className={`tv-compact-focus shrink-0 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
+                        selectedSeason === sn
+                          ? 'bg-accent text-accent-fg font-bold'
+                          : 'bg-surface/85 hover:bg-elevated border border-white/10 text-ink/80'
+                      }`}
+                    >
+                      Temporada {sn}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+          </div>
 
-            {seasonNumbers.length > 0 && (
-              <div className="px-5 py-3 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar bg-surface/60">
-                {seasonNumbers.map((sn) => (
+          {/* Episodes List (100% D-Pad navigable) */}
+          <div className="flex-1 overflow-y-auto px-6 sm:px-12 lg:px-16 py-6 pb-safe">
+            {loadingEpisodes ? (
+              <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted">
+                <CircleNotch size={30} weight="bold" className="animate-spin text-accent" />
+                <span className="text-sm font-medium text-ink">Carregando episódios...</span>
+              </div>
+            ) : currentEpisodes.length === 0 ? (
+              <p className="py-16 text-center text-sm text-muted">
+                Nenhum episódio disponível para esta temporada.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-w-6xl">
+                {currentEpisodes.map((ep, idx) => (
                   <button
-                    key={sn}
+                    key={ep.id}
                     type="button"
-                    onClick={() => setSelectedSeason(sn)}
-                    className={`px-3.5 py-1.5 rounded-[8px] text-xs font-semibold whitespace-nowrap cursor-pointer tabular-nums transition ${
-                      selectedSeason === sn
-                        ? 'bg-accent text-accent-fg font-bold'
-                        : 'bg-elevated text-muted hover:text-ink'
-                    }`}
+                    data-focusable="true"
+                    data-tv-autofocus={idx === 0 ? 'true' : undefined}
+                    onClick={() => onPlayEpisode(activeSeries, ep)}
+                    className="vistuno-card-surface group flex items-center gap-4 p-3.5 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.08] text-left cursor-pointer"
                   >
-                    Temporada {sn}
+                    <div className="w-32 sm:w-36 aspect-video rounded-[10px] bg-canvas overflow-hidden shrink-0 relative flex items-center justify-center">
+                      {ep.thumbnail || activeSeries.poster ? (
+                        <img
+                          src={ep.thumbnail || activeSeries.poster}
+                          alt={ep.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <Play size={22} weight="fill" className="text-accent" />
+                      )}
+                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/80 text-white text-[10px] font-bold font-mono-meta">
+                        E{String(ep.episodeNum).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm sm:text-[15px] font-semibold text-ink truncate group-hover:text-accent transition-colors">
+                        {formatCleanEpisodeTitle(activeSeries.name, ep.title, ep.episodeNum)}
+                      </p>
+                      {ep.plot && (
+                        <p className="text-xs text-muted line-clamp-2 leading-relaxed">{ep.plot}</p>
+                      )}
+                      {ep.duration && (
+                        <p className="text-[11px] text-muted font-mono-meta">{ep.duration}</p>
+                      )}
+                    </div>
+
+                    <span className="w-10 h-10 rounded-full bg-accent/15 text-accent group-hover:bg-accent group-hover:text-accent-fg flex items-center justify-center shrink-0 transition-colors">
+                      <Play size={16} weight="fill" className="ml-0.5" />
+                    </span>
                   </button>
                 ))}
               </div>
             )}
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-2">
-              {loadingEpisodes ? (
-                <div className="py-12 flex flex-col items-center justify-center text-muted text-xs gap-2">
-                  <CircleNotch size={24} weight="bold" className="animate-spin text-accent" />
-                  <span>Carregando episódios...</span>
-                </div>
-              ) : (seasonsMap[selectedSeason] || []).length === 0 ? (
-                <div className="py-10 text-center text-xs text-muted">
-                  Nenhum episódio disponível para esta temporada.
-                </div>
-              ) : (
-                (seasonsMap[selectedSeason] || []).map((ep) => {
-                  const cleanEpTitle = formatCleanEpisodeTitle(activeSeries.name, ep.title, ep.episodeNum);
-                  const isExpanded = Boolean(expandedEpisodeIds[ep.id]);
-                  const hasLongPlot = Boolean(ep.plot && ep.plot.length > 165);
-                  return (
-                    <div
-                      key={ep.id}
-                      className="w-full rounded-[10px] bg-surface hover:bg-elevated border border-white/10 hover:border-accent/70 transition overflow-hidden"
-                    >
-                      <div className="flex items-start gap-3.5 p-3.5 sm:p-4">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onPlayEpisode(activeSeries, ep);
-                            setActiveSeries(null);
-                          }}
-                          className="relative w-24 sm:w-32 aspect-video rounded-[8px] bg-elevated border border-white/10 overflow-hidden shrink-0 flex items-center justify-center group cursor-pointer"
-                          aria-label={`Assistir T${ep.season}:E${ep.episodeNum}`}
-                        >
-                          {ep.thumbnail ? (
-                            <img
-                              src={ep.thumbnail}
-                              alt={cleanEpTitle}
-                              loading="lazy"
-                              className="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition"
-                            />
-                          ) : null}
-                          <span className="absolute w-9 h-9 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg">
-                            <Play size={15} weight="fill" className="ml-0.5" />
-                          </span>
-                        </button>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onPlayEpisode(activeSeries, ep);
-                                setActiveSeries(null);
-                              }}
-                              className="text-left min-w-0 flex-1 cursor-pointer group"
-                            >
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-1.5 py-0.5 rounded-[5px] bg-elevated border border-white/10 text-[11px] font-semibold text-accent tabular-nums">
-                                  T{ep.season}:E{String(ep.episodeNum).padStart(2, '0')}
-                                </span>
-                                <span className="text-[14px] sm:text-[15px] font-semibold text-ink group-hover:text-accent transition">
-                                  {cleanEpTitle}
-                                </span>
-                              </div>
-                            </button>
-                            {ep.duration && (
-                              <span className="text-xs font-mono tabular-nums text-muted shrink-0 pt-0.5">
-                                {ep.duration}
-                              </span>
-                            )}
-                          </div>
-
-                          {ep.plot && (
-                            <div className="mt-1.5">
-                              <p
-                                className={`text-[13px] text-muted leading-relaxed ${
-                                  isExpanded ? '' : 'line-clamp-3'
-                                }`}
-                              >
-                                {ep.plot}
-                              </p>
-                              {hasLongPlot && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setExpandedEpisodeIds((prev) => ({ ...prev, [ep.id]: !prev[ep.id] }));
-                                  }}
-                                  className="mt-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer"
-                                >
-                                  {isExpanded ? 'Recolher resumo' : 'Ver resumo completo'}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
           </div>
         </div>
       )}

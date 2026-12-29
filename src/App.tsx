@@ -1155,8 +1155,8 @@ export default function App() {
     });
   };
 
-  const handlePlayMovie = (movie: VodItem, variantLabel?: string) => {
-    const saved = history.find((h) => h.id === movie.id);
+  const handlePlayMovie = (movie: VodItem, variantLabel?: string, restart = false) => {
+    const saved = restart ? undefined : history.find((h) => h.id === movie.id);
     recordHistory({
       id: movie.id,
       mediaType: 'movie',
@@ -1165,7 +1165,7 @@ export default function App() {
       subtitle: variantLabel || movie.categoryName,
       poster: movie.poster,
       streamUrl: movie.streamUrl,
-      progressSec: saved?.progressSec,
+      progressSec: restart ? 0 : saved?.progressSec,
       durationSec: saved?.durationSec,
     });
     setFullscreenTarget({
@@ -1176,7 +1176,7 @@ export default function App() {
       subtitle: variantLabel ? `${movie.categoryName} · ${variantLabel}` : movie.categoryName,
       poster: movie.poster,
       streamUrl: movie.streamUrl,
-      initialTimeSec: saved?.progressSec || 0,
+      initialTimeSec: restart ? 0 : saved?.progressSec || 0,
     });
   };
 
@@ -1594,7 +1594,7 @@ export default function App() {
 
       {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Sub-menu smoothly unfolds FROM INSIDE the main bar (Top OR Side) */}
       {isTopNav ? (
-        <div className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
+        <div data-tv-zone="nav" className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
           <header className="vistuno-dock-surface w-full max-w-6xl rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden select-none">
             {/* Primary Top Row */}
             <div className="h-14 px-3.5 flex items-center justify-between gap-3">
@@ -1762,7 +1762,10 @@ export default function App() {
           </header>
         </div>
       ) : (
-        <aside className="vistuno-dock-surface hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden z-20 select-none">
+        <aside
+          data-tv-zone="nav"
+          className="vistuno-dock-surface hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden z-20 select-none"
+        >
           {/* Primary Google TV Expanding Side Navigation Rail (auto-expands smoothly on TV remote focus!) */}
           <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2.5">
             <button
@@ -1787,6 +1790,7 @@ export default function App() {
                     key={item.id}
                     type="button"
                     data-focusable="true"
+                    data-tv-active={active ? 'true' : undefined}
                     onClick={() => navigateTo(item.id)}
                     title={item.label}
                     aria-label={item.label}
@@ -1876,6 +1880,7 @@ export default function App() {
               <button
                 type="button"
                 data-focusable="true"
+                data-tv-active={nav === 'settings' ? 'true' : undefined}
                 onClick={() => navigateTo('settings')}
                 title="Configurações"
                 aria-label="Configurações"
@@ -2065,6 +2070,9 @@ export default function App() {
           />
         ) : nav === 'movies' && filteredCatalog ? (
           <MoviesView
+            activePlaylist={activePlaylist}
+            metadataSettings={metadataSettings}
+            history={history}
             categories={filteredCatalog.vodCategories}
             movies={filteredCatalog.vodItems}
             groupDuplicates={groupDuplicates}
@@ -2089,6 +2097,7 @@ export default function App() {
           />
         ) : nav === 'series' && filteredCatalog ? (
           <SeriesView
+            history={history}
             categories={filteredCatalog.seriesCategories}
             series={filteredCatalog.seriesItems}
             prefs={userPrefs.series}

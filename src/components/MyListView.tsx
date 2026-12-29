@@ -45,7 +45,7 @@ export const MyListView: React.FC<MyListViewProps> = ({
   const totalFavs = favChannels.length + favMovies.length + favSeries.length;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas px-5 sm:px-10 lg:px-14 py-6">
+    <div data-tv-zone="content" className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas px-5 sm:px-10 lg:px-14 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-white/10 pb-3">
         <div className="flex items-center gap-6">
           <button

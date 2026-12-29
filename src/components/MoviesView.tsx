@@ -1,21 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ClockCounterClockwise,
   FilmSlate,
   Heart,
-  ListBullets,
   LockSimple,
-  MagnifyingGlass,
-  Play,
-  SquaresFour,
-  Stack,
   Star,
-  X,
 } from '@phosphor-icons/react';
-import type { CategoryItem, GroupedVod, MoviesPreferences, ParentalConfig, VodItem } from '../types/media';
-import { groupVodItems, smartMatch } from '../utils/dedupe';
+import type {
+  CategoryItem,
+  EnrichedMetadataRecord,
+  GroupedVod,
+  MetadataSettings,
+  MoviesPreferences,
+  ParentalConfig,
+  PlaylistSource,
+  VodItem,
+  WatchHistoryEntry,
+} from '../types/media';
+import { groupVodItems } from '../utils/dedupe';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
+import {
+  getCachedMetadata,
+  resolveEnrichedMetadata,
+  upgradeKnownImageUrl,
+} from '../services/metadataEnricher';
+import { MovieDetailScreen } from './MovieDetailScreen';
 
 interface MoviesViewProps {
+  activePlaylist?: PlaylistSource | null;
+  metadataSettings?: MetadataSettings;
+  history?: WatchHistoryEntry[];
   categories: CategoryItem[];
   movies: VodItem[];
   groupDuplicates: boolean;
@@ -27,18 +41,27 @@ interface MoviesViewProps {
   onRequestParentalUnlock: (reason: string, onUnlocked: () => void) => void;
   favorites: Set<string>;
   onToggleFavorite: (id: string) => void;
-  onPlayMovie: (movie: VodItem, variantLabel?: string) => void;
+  onPlayMovie: (movie: VodItem, variantLabel?: string, restart?: boolean) => void;
   initialMovie?: GroupedVod | null;
   onConsumedInitialMovie?: () => void;
 }
 
+/**
+ * 10-Foot Smart TV Cinema Showcase — Movies
+ * Left zone (`categories`): Clean TiviMate-inspired category column with solid active pill & counts.
+ * Right zone (`content`):
+ *   - Top Stage: Live Cinema Preview that updates in real time as the TV remote moves across posters
+ *     (backdrop, title, rating, year, duration, cast, director & synopsis — no need to open a modal just to read!).
+ *   - Bottom Stage: Clean poster grid (5 columns on TV) opening the Fullscreen Cinema Detail Screen on OK.
+ */
 export const MoviesView: React.FC<MoviesViewProps> = ({
+  activePlaylist = null,
+  metadataSettings,
+  history = [],
   categories,
   movies,
   groupDuplicates,
-  onToggleGroupDuplicates,
   prefs,
-  onUpdatePrefs,
   parentalConfig,
   parentalUnlocked,
   onRequestParentalUnlock,
@@ -49,10 +72,15 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
   onConsumedInitialMovie,
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
-  const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(60);
   const [detailItem, setDetailItem] = useState<GroupedVod | null>(null);
-  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [previewItem, setPreviewItem] = useState<GroupedVod | null>(null);
+  const [previewMeta, setPreviewMeta] = useState<EnrichedMetadataRecord | null>(null);
+
+  const movieHistoryIds = useMemo(
+    () => new Set(history.filter((h) => h.mediaType === 'movie').map((h) => h.id)),
+    [history]
+  );
 
   const handleSelectCategory = (catId: string, catName: string) => {
     const restricted =
@@ -74,15 +102,13 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     let base = movies;
     if (selectedCat === '__fav__') {
       base = base.filter((m) => favorites.has(m.id));
+    } else if (selectedCat === '__hist__') {
+      base = base.filter((m) => movieHistoryIds.has(m.id));
     } else if (selectedCat !== '__all__') {
       base = base.filter((m) => m.categoryId === selectedCat);
     }
 
     let grouped = groupVodItems(base, groupDuplicates);
-
-    if (query.trim()) {
-      grouped = grouped.filter((g) => smartMatch(`${g.cleanTitle} ${g.categoryName} ${g.year || ''}`, query));
-    }
 
     if (prefs.defaultSort === 'az') {
       grouped = [...grouped].sort((a, b) => a.cleanTitle.localeCompare(b.cleanTitle, 'pt-BR'));
@@ -100,20 +126,55 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     }
 
     return grouped;
-  }, [movies, selectedCat, favorites, groupDuplicates, query, prefs.defaultSort]);
+  }, [movies, selectedCat, favorites, movieHistoryIds, groupDuplicates, prefs.defaultSort]);
 
-  const savedCardsCount = useMemo(() => {
-    if (!groupDuplicates) return 0;
-    const rawCount =
-      selectedCat === '__all__'
-        ? movies.length
-        : selectedCat === '__fav__'
-          ? movies.filter((m) => favorites.has(m.id)).length
-          : movies.filter((m) => m.categoryId === selectedCat).length;
-    return Math.max(0, rawCount - groupedMovies.length);
-  }, [groupDuplicates, movies, selectedCat, favorites, groupedMovies.length]);
+  const activePreview = useMemo(() => {
+    if (previewItem && groupedMovies.some((g) => g.groupKey === previewItem.groupKey)) {
+      return previewItem;
+    }
+    return groupedMovies[0] || null;
+  }, [previewItem, groupedMovies]);
+
+  // Debounced live metadata fetch for the currently focused movie on TV (cast, director, duration, synopsis)
+  useEffect(() => {
+    if (!activePreview) {
+      setPreviewMeta(null);
+      return;
+    }
+    const cached = getCachedMetadata(activePreview.groupKey);
+    setPreviewMeta(cached);
+
+    if (!activePlaylist || !metadataSettings || cached?.plot) return;
+    let cancelled = false;
+    const primary = activePreview.variants[0]?.item;
+    if (!primary) return;
+
+    const timer = window.setTimeout(() => {
+      resolveEnrichedMetadata({
+        itemKey: activePreview.groupKey,
+        itemId: primary.id,
+        kind: 'movie',
+        rawTitle: primary.name,
+        year: activePreview.year,
+        hasBackdrop: Boolean(activePreview.backdrop),
+        hasPlot: Boolean(activePreview.plot),
+        playlist: activePlaylist,
+        settings: metadataSettings,
+      })
+        .then((rec) => {
+          if (!cancelled && rec) setPreviewMeta(rec);
+        })
+        .catch(() => {});
+    }, 280);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activePreview, activePlaylist, metadataSettings]);
 
   const favCount = useMemo(() => movies.filter((m) => favorites.has(m.id)).length, [movies, favorites]);
+  const histCount = useMemo(() => movies.filter((m) => movieHistoryIds.has(m.id)).length, [movies, movieHistoryIds]);
 
   const openDetail = (g: GroupedVod) => {
     const restricted =
@@ -123,12 +184,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     if (restricted) {
       onRequestParentalUnlock(`Desbloquear "${g.cleanTitle}"`, () => {
         setDetailItem(g);
-        setSelectedVariantIdx(0);
       });
       return;
     }
     setDetailItem(g);
-    setSelectedVariantIdx(0);
   };
 
   useEffect(() => {
@@ -139,99 +198,135 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMovie?.groupKey]);
 
-  useEffect(() => {
-    const onTvBack = (ev: Event) => {
-      if (detailItem) {
-        ev.preventDefault();
-        setDetailItem(null);
-      }
-    };
-    window.addEventListener('vistuno:tv-back', onTvBack);
-    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
-  }, [detailItem]);
+  const activeCategoryLabel =
+    selectedCat === '__all__'
+      ? 'Todos os filmes'
+      : selectedCat === '__fav__'
+        ? 'Minha lista'
+        : selectedCat === '__hist__'
+          ? 'Histórico'
+          : categories.find((c) => c.id === selectedCat)?.name || 'Filmes';
 
-  // Automatic responsive grid: always compact 3-col on mobile (< md), standard comfortable on 16:9 desktop/TV
-  const gridColsClass =
-    'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
+  const previewBackdrop = upgradeKnownImageUrl(
+    previewMeta?.backdrop || activePreview?.backdrop || previewMeta?.poster || activePreview?.poster,
+    'w1280'
+  );
+  const previewLocked =
+    activePreview &&
+    parentalConfig.enabled &&
+    !parentalUnlocked &&
+    isItemRestricted(activePreview.cleanTitle, activePreview.categoryId, activePreview.categoryName, parentalConfig);
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* DESKTOP LEFT CATEGORIES (>= md) */}
-      <aside className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/[0.07] flex-col min-h-0">
-        <div className="px-4 py-4 border-b border-white/[0.07]">
-          <h1 className="font-display text-[16px] font-bold text-ink">Filmes</h1>
-          <p className="text-[11px] text-muted font-mono-meta mt-0.5">{movies.length} itens na lista</p>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+      {/* LEFT 10-FOOT CATEGORIES ZONE (TiviMate simplicity + VISTUNO polish) */}
+      <aside
+        data-tv-zone="categories"
+        className="hidden md:flex w-60 lg:w-64 shrink-0 bg-canvas border-r border-white/[0.06] flex-col min-h-0 py-4 px-3"
+      >
+        <div className="flex-1 overflow-y-auto no-scrollbar space-y-1 pr-1">
           <button
             type="button"
+            data-focusable="true"
+            data-tv-active={selectedCat === '__fav__' ? 'true' : undefined}
+            onClick={() => setSelectedCat('__fav__')}
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+              selectedCat === '__fav__'
+                ? 'bg-accent text-accent-fg font-bold'
+                : 'text-ink/80 hover:text-ink hover:bg-surface'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <Heart size={15} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
+              <span>Minha lista</span>
+            </span>
+            <span className="text-xs font-mono-meta opacity-80">{favCount}</span>
+          </button>
+
+          {histCount > 0 && (
+            <button
+              type="button"
+              data-focusable="true"
+              data-tv-active={selectedCat === '__hist__' ? 'true' : undefined}
+              onClick={() => setSelectedCat('__hist__')}
+              className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+                selectedCat === '__hist__'
+                  ? 'bg-accent text-accent-fg font-bold'
+                  : 'text-ink/80 hover:text-ink hover:bg-surface'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 truncate">
+                <ClockCounterClockwise size={15} weight="regular" />
+                <span>Histórico</span>
+              </span>
+              <span className="text-xs font-mono-meta opacity-80">{histCount}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            data-focusable="true"
+            data-tv-active={selectedCat === '__all__' ? 'true' : undefined}
             onClick={() => {
               setSelectedCat('__all__');
               setVisibleLimit(60);
             }}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
               selectedCat === '__all__'
-                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                : 'text-muted hover:text-ink hover:bg-white/5'
+                ? 'bg-accent text-accent-fg font-bold'
+                : 'text-ink/80 hover:text-ink hover:bg-surface'
             }`}
           >
-            <span>Todos os filmes</span>
-            <span className="text-[11px] tabular-nums opacity-70">{movies.length}</span>
+            <span className="truncate">Todos os filmes</span>
+            <span className="text-xs font-mono-meta opacity-80">{movies.length}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__fav__')}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
-              selectedCat === '__fav__'
-                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                : 'text-muted hover:text-ink hover:bg-white/5'
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className="text-live" />
-              Favoritos
-            </span>
-            <span className="text-[11px] tabular-nums opacity-70">{favCount}</span>
-          </button>
-
-          <div className="my-2 h-px bg-white/10" />
+          <div className="my-2 h-px bg-white/[0.06]" />
 
           {categories.map((cat) => {
             const locked =
               parentalConfig.enabled &&
               !parentalUnlocked &&
               isCategoryRestricted(cat.id, cat.name, parentalConfig);
+            const active = selectedCat === cat.id;
             return (
               <button
                 key={cat.id}
                 type="button"
+                data-focusable="true"
+                data-tv-active={active ? 'true' : undefined}
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] cursor-pointer transition-colors ${
-                  selectedCat === cat.id
-                    ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
-                    : 'text-muted hover:text-ink hover:bg-white/5'
+                className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-accent text-accent-fg font-bold'
+                    : 'text-ink/75 hover:text-ink hover:bg-surface'
                 }`}
               >
-                <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className="text-live shrink-0" />}
+                <span className="truncate text-left flex items-center gap-2 min-w-0">
+                  {locked && (
+                    <LockSimple
+                      size={13}
+                      weight="fill"
+                      className={active ? 'text-accent-fg shrink-0' : 'text-live shrink-0'}
+                    />
+                  )}
                   <span className="truncate">{cat.name}</span>
                 </span>
-                <span className="text-[11px] tabular-nums opacity-65 ml-2 shrink-0">{cat.count}</span>
+                <span className="text-xs font-mono-meta opacity-75 ml-2 shrink-0">{cat.count}</span>
               </button>
             );
           })}
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* MOBILE CATEGORY TABS (< md) — Clean single row, zero redundant search/filter clutter */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Poster Grid */}
+      <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
+        {/* MOBILE CATEGORY PILLS (< md) */}
+        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
@@ -240,163 +335,122 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
+            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
               selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
             }`}
           >
             <Heart size={11} weight="fill" className="text-live" />
-            Favoritos
+            Minha lista
           </button>
-          {categories.map((cat) => {
-            const locked =
-              parentalConfig.enabled &&
-              !parentalUnlocked &&
-              isCategoryRestricted(cat.id, cat.name, parentalConfig);
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
-                  selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
-                }`}
-              >
-                {locked && <LockSimple size={11} weight="fill" />}
-                {cat.name}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* DESKTOP / TV TOOLBAR (>= md only — mobile stays ultra-clean!) */}
-        <div className="hidden md:flex shrink-0 px-7 py-3 border-b border-white/10 bg-canvas items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-            <div className="relative flex-1 max-w-xs">
-              <MagnifyingGlass size={16} weight="regular" className="text-muted absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar filme..."
-                className="w-full pl-9 pr-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink placeholder-muted"
-              />
-            </div>
-
-            <select
-              value={prefs.defaultSort}
-              onChange={(e) => onUpdatePrefs({ defaultSort: e.target.value as MoviesPreferences['defaultSort'] })}
-              className="px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-[13px] text-ink cursor-pointer shrink-0"
-              aria-label="Ordenar filmes"
-            >
-              <option value="default">Ordem da lista</option>
-              <option value="recent">Recém adicionados</option>
-              <option value="az">A → Z</option>
-              <option value="rating">Melhor nota</option>
-              <option value="year">Ano (mais novos)</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+          {categories.map((cat) => (
             <button
+              key={cat.id}
               type="button"
-              onClick={onToggleGroupDuplicates}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium border transition cursor-pointer ${
-                groupDuplicates
-                  ? 'bg-elevated border-accent text-ink'
-                  : 'bg-surface border-white/10 text-muted hover:text-ink'
+              onClick={() => handleSelectCategory(cat.id, cat.name)}
+              className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-medium cursor-pointer ${
+                selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
               }`}
-              title="Agrupa versões [4K], [FHD] e [L] do mesmo filme"
             >
-              <Stack size={15} weight="regular" />
-              <span>Agrupar versões</span>
-              {groupDuplicates && savedCardsCount > 0 && (
-                <span className="text-[11px] text-accent tabular-nums">-{savedCardsCount}</span>
-              )}
+              {cat.name}
             </button>
-
-            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
-              <button
-                type="button"
-                onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
-                aria-label="Visualização em grade"
-                className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
-                }`}
-              >
-                <SquaresFour size={16} weight="regular" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdatePrefs({ viewMode: 'list' })}
-                aria-label="Visualização em lista"
-                className={`p-1.5 rounded-[6px] cursor-pointer transition ${
-                  prefs.viewMode === 'list' ? 'bg-elevated text-accent' : 'text-muted hover:text-ink'
-                }`}
-              >
-                <ListBullets size={16} weight="regular" />
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* SCROLLABLE CATALOG */}
-        <div className="flex-1 overflow-y-auto px-3 md:px-7 py-3.5 md:py-5">
+        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — updates live on D-Pad focus!) */}
+        {activePreview && (
+          <section className="hidden md:flex shrink-0 relative h-[220px] lg:h-[248px] overflow-hidden border-b border-white/[0.06]">
+            {previewBackdrop && !previewLocked && (
+              <img
+                key={activePreview.groupKey}
+                src={previewBackdrop}
+                alt=""
+                aria-hidden="true"
+                className="absolute right-0 top-0 h-full w-[62%] object-cover object-center opacity-70 transition-opacity duration-300"
+              />
+            )}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 36%, rgb(var(--bg-canvas-rgb) / 0.72) 60%, rgb(var(--bg-canvas-rgb) / 0.16) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(0deg, var(--bg-canvas) 0%, transparent 45%)',
+              }}
+            />
+
+            <div className="relative z-10 flex flex-col justify-center px-7 lg:px-9 max-w-2xl space-y-2">
+              <h2 className="font-display text-2xl lg:text-[30px] font-bold text-ink leading-tight tracking-[-0.025em] line-clamp-1">
+                {activePreview.cleanTitle}
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-2.5 text-[13px] font-medium text-muted">
+                {(previewMeta?.rating || activePreview.rating) &&
+                  parseFloat(previewMeta?.rating || activePreview.rating || '0') > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-elevated border border-white/10 text-ink text-xs font-bold font-mono-meta">
+                      <Star size={11} weight="fill" className="text-amber-400" />
+                      {parseFloat(previewMeta?.rating || activePreview.rating || '0').toFixed(1)}
+                    </span>
+                  )}
+                {(previewMeta?.year || activePreview.year) && (
+                  <span className="font-mono-meta text-ink/85">{previewMeta?.year || activePreview.year}</span>
+                )}
+                {previewMeta?.duration && (
+                  <span className="font-mono-meta text-ink/80">{previewMeta.duration}</span>
+                )}
+                <span className="text-ink/75">{previewMeta?.genre || activePreview.categoryName}</span>
+                {activePreview.variants.length > 1 && (
+                  <span className="px-2 py-0.5 rounded-[5px] bg-accent/15 text-accent text-[11px] font-bold font-mono-meta">
+                    {activePreview.variants.length} versões
+                  </span>
+                )}
+              </div>
+
+              {!previewLocked && (previewMeta?.cast || previewMeta?.director) && (
+                <div className="text-xs text-muted space-y-0.5">
+                  {previewMeta?.cast && (
+                    <p className="truncate">
+                      <span className="text-ink/75 font-semibold">Elenco: </span>
+                      {previewMeta.cast}
+                    </p>
+                  )}
+                  {previewMeta?.director && (
+                    <p className="truncate">
+                      <span className="text-ink/75 font-semibold">Direção: </span>
+                      {previewMeta.director}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!previewLocked && (previewMeta?.plot || activePreview.plot) && (
+                <p className="text-[13.5px] leading-[1.48] text-ink/80 line-clamp-3 max-w-xl">
+                  {previewMeta?.plot || activePreview.plot}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* SCROLLABLE 10-FOOT POSTER GRID */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-7 lg:px-9 py-4 md:py-5">
+          <div className="flex items-center justify-between gap-3 mb-3.5">
+            <h1 className="font-display text-base md:text-lg font-bold text-ink">{activeCategoryLabel}</h1>
+            <span className="text-xs text-muted font-mono-meta">{groupedMovies.length} títulos</span>
+          </div>
+
           {groupedMovies.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
-              <FilmSlate size={36} weight="regular" className="mb-3 opacity-40" />
-              <p className="text-sm font-medium text-ink">Nenhum filme disponível nesta seleção</p>
-              <p className="text-xs mt-1">Tente outra categoria ou limpe o campo de busca.</p>
-            </div>
-          ) : prefs.viewMode === 'list' ? (
-            /* DETAILED LIST MODE */
-            <div className="space-y-2 max-w-4xl">
-              {groupedMovies.slice(0, visibleLimit).map((g) => {
-                const locked =
-                  parentalConfig.enabled &&
-                  !parentalUnlocked &&
-                  isItemRestricted(g.cleanTitle, g.categoryId, g.categoryName, parentalConfig);
-                return (
-                  <button
-                    key={g.groupKey}
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => openDetail(g)}
-                    className="w-full flex items-center gap-4 p-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-left cursor-pointer"
-                  >
-                    <div className="w-12 h-16 rounded-[6px] bg-elevated overflow-hidden shrink-0">
-                      {g.poster && !locked ? (
-                        <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted">
-                          {locked ? <LockSimple size={18} weight="fill" /> : <FilmSlate size={18} weight="regular" />}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold text-ink truncate">{g.cleanTitle}</p>
-                      <p className="text-[12px] text-muted mt-0.5 tabular-nums truncate">
-                        {g.year ? `${g.year} • ` : ''}
-                        {g.categoryName}
-                        {g.variants.length > 1 ? ` • ${g.variants.length} versões` : ''}
-                      </p>
-                    </div>
-                    {g.rating && parseFloat(g.rating) > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums shrink-0">
-                        <Star size={12} weight="fill" className="text-amber-400" />
-                        {parseFloat(g.rating).toFixed(1)}
-                      </span>
-                    )}
-                    <span className="w-9 h-9 rounded-[8px] bg-elevated text-accent flex items-center justify-center shrink-0">
-                      {locked ? <LockSimple size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-                    </span>
-                  </button>
-                );
-              })}
+              <FilmSlate size={38} weight="regular" className="mb-3 opacity-40" />
+              <p className="text-sm font-semibold text-ink">Nenhum filme disponível nesta seleção</p>
             </div>
           ) : (
-            /* CLEAN DESIGN.md POSTER GRID (Title & meta cleanly BELOW artwork) */
-            <div className={`grid ${gridColsClass}`}>
-              {groupedMovies.slice(0, visibleLimit).map((g) => {
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 md:gap-4 pb-10">
+              {groupedMovies.slice(0, visibleLimit).map((g, idx) => {
                 const locked =
                   parentalConfig.enabled &&
                   !parentalUnlocked &&
@@ -406,6 +460,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                     key={g.groupKey}
                     type="button"
                     data-focusable="true"
+                    data-tv-autofocus={idx === 0 ? 'true' : undefined}
+                    onFocus={() => setPreviewItem(g)}
+                    onMouseEnter={() => setPreviewItem(g)}
                     onClick={() => openDetail(g)}
                     className="group text-left rounded-[12px] cursor-pointer flex flex-col"
                   >
@@ -428,35 +485,27 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                       )}
 
                       {locked && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-ink">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-ink">
                           <LockSimple size={24} weight="fill" className="text-live" />
-                          <span className="text-[11px] font-semibold">PIN</span>
+                          <span className="text-[11px] font-bold">PIN</span>
                         </div>
                       )}
 
                       {!locked && g.variants.length > 1 && (
-                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-[10px] font-semibold text-accent tabular-nums">
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/12 text-[10px] font-bold text-accent font-mono-meta">
                           {g.variants.length}x
                         </span>
                       )}
 
                       {!locked && g.rating && parseFloat(g.rating) > 0 && (
-                        <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/15 text-ink text-[10px] font-semibold tabular-nums">
-                          <Star size={9} weight="fill" className="text-amber-400" />
+                        <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/12 text-ink text-[10px] font-bold font-mono-meta">
                           {parseFloat(g.rating).toFixed(1)}
                         </span>
                       )}
                     </div>
-
-                    <div className="pt-1.5 sm:pt-2.5 px-0.5">
-                      <p className="text-[12px] sm:text-[14px] font-semibold text-ink truncate leading-snug">
-                        {g.cleanTitle}
-                      </p>
-                      <p className="text-[10px] sm:text-[12px] text-muted truncate mt-0.5 tabular-nums">
-                        {g.year ? `${g.year}` : g.categoryName}
-                        {g.variants.length > 1 ? ` • ${g.variants.length}v` : ''}
-                      </p>
-                    </div>
+                    <p className="pt-2 px-0.5 text-[12px] md:text-[13px] font-semibold text-ink truncate leading-snug group-hover:text-accent transition-colors">
+                      {g.cleanTitle}
+                    </p>
                   </button>
                 );
               })}
@@ -464,11 +513,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
           )}
 
           {groupedMovies.length > visibleLimit && (
-            <div className="pt-6 pb-4 text-center">
+            <div className="mt-2 pb-10 text-center">
               <button
                 type="button"
+                data-focusable="true"
                 onClick={() => setVisibleLimit((n) => n + 60)}
-                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
+                className="px-6 py-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-sm font-semibold text-ink cursor-pointer"
               >
                 Carregar mais filmes ({groupedMovies.length - visibleLimit} restantes)
               </button>
@@ -477,151 +527,21 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
         </div>
       </div>
 
-      {/* DETAIL MODAL */}
+      {/* 10-FOOT FULLSCREEN CINEMA DETAIL SCREEN */}
       {detailItem && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
-          onClick={() => setDetailItem(null)}
-        >
-          <div
-            data-tv-scope="modal"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
-          >
-            <div className="sm:w-56 bg-canvas shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
-              {detailItem.poster ? (
-                <>
-                  {/* Blurred atmospheric backdrop on mobile so full 2:3 poster fits 100% uncropped */}
-                  <img
-                    src={detailItem.poster}
-                    alt=""
-                    aria-hidden="true"
-                    className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-110 pointer-events-none"
-                  />
-                  <div className="sm:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-surface pointer-events-none" />
-                  <img
-                    src={detailItem.poster}
-                    alt={detailItem.cleanTitle}
-                    className="relative z-10 max-h-60 sm:max-h-none w-auto sm:w-full h-auto sm:h-full object-contain sm:object-cover rounded-[8px] sm:rounded-none shadow-2xl sm:shadow-none border border-white/10 sm:border-0"
-                  />
-                </>
-              ) : (
-                <div className="w-full h-44 sm:h-full flex items-center justify-center text-muted">
-                  <FilmSlate size={42} weight="regular" />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setDetailItem(null)}
-                className="sm:hidden absolute top-3 right-3 z-20 p-2 rounded-full bg-black/75 text-white cursor-pointer"
-              >
-                <X size={16} weight="bold" />
-              </button>
-            </div>
-
-            <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between min-w-0">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-ink leading-tight">
-                      {detailItem.cleanTitle}
-                    </h2>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted tabular-nums">
-                      {detailItem.year && <span>{detailItem.year}</span>}
-                      {detailItem.year && <span>•</span>}
-                      <span>{detailItem.categoryName}</span>
-                      {detailItem.rating && parseFloat(detailItem.rating) > 0 && (
-                        <>
-                          <span>•</span>
-                          <span className="inline-flex items-center gap-1 text-ink font-semibold">
-                            <Star size={13} weight="fill" className="text-amber-400" />
-                            {parseFloat(detailItem.rating).toFixed(1)}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDetailItem(null)}
-                    className="hidden sm:block p-1.5 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
-                  >
-                    <X size={18} weight="bold" />
-                  </button>
-                </div>
-
-                {detailItem.plot && (
-                  <p className="mt-3.5 text-[14px] text-ink/85 leading-relaxed">{detailItem.plot}</p>
-                )}
-
-                <div className="mt-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted mb-2">
-                    {detailItem.variants.length > 1
-                      ? `Escolha a versão (${detailItem.variants.length} disponíveis)`
-                      : 'Versão disponível'}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {detailItem.variants.map((v, idx) => (
-                      <button
-                        key={v.item.id}
-                        type="button"
-                        onClick={() => setSelectedVariantIdx(idx)}
-                        className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
-                          selectedVariantIdx === idx
-                            ? 'bg-accent text-accent-fg border-transparent font-bold'
-                            : 'bg-elevated border-white/10 text-ink'
-                        }`}
-                      >
-                        {v.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = detailItem.variants[selectedVariantIdx] || detailItem.variants[0];
-                    onPlayMovie(chosen.item, chosen.label);
-                    setDetailItem(null);
-                  }}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
-                >
-                  <Play size={16} weight="fill" />
-                  Assistir
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = detailItem.variants[selectedVariantIdx] || detailItem.variants[0];
-                    onToggleFavorite(chosen.item.id);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
-                >
-                  <Heart
-                    size={16}
-                    weight={
-                      favorites.has((detailItem.variants[selectedVariantIdx] || detailItem.variants[0]).item.id)
-                        ? 'fill'
-                        : 'regular'
-                    }
-                    className={
-                      favorites.has((detailItem.variants[selectedVariantIdx] || detailItem.variants[0]).item.id)
-                        ? 'text-live'
-                        : ''
-                    }
-                  />
-                  Minha Lista
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MovieDetailScreen
+          movieGroup={detailItem}
+          activePlaylist={activePlaylist}
+          metadataSettings={metadataSettings}
+          historyEntry={history.find((h) => detailItem.variants.some((v) => v.item.id === h.id)) || null}
+          isFavorite={detailItem.variants.some((v) => favorites.has(v.item.id))}
+          onToggleFavorite={onToggleFavorite}
+          onPlay={(movie, label, restart) => {
+            onPlayMovie(movie, label, restart);
+            setDetailItem(null);
+          }}
+          onClose={() => setDetailItem(null)}
+        />
       )}
     </div>
   );

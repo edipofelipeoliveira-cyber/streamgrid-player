@@ -18,7 +18,6 @@ import {
   SquaresFour,
   Star,
   Television,
-  Trash,
   X,
 } from '@phosphor-icons/react';
 import type {
@@ -41,13 +40,13 @@ import { groupLiveChannels, groupVodItems } from '../utils/dedupe';
 import { isItemRestricted } from '../utils/parental';
 import {
   getCachedMetadata,
-  removeCachedMetadata,
   resolveEnrichedMetadata,
   upgradeKnownImageUrl,
 } from '../services/metadataEnricher';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
 import { VistunoKidsLogo } from './VistunoKidsLogo';
+import { MovieDetailScreen } from './MovieDetailScreen';
 
 interface HomeViewProps {
   activePlaylist: PlaylistSource | null;
@@ -66,7 +65,7 @@ interface HomeViewProps {
   onUpdateHomePrefs: (patch: Partial<HomePreferences>) => void;
   onNavigate: (section: NavSection) => void;
   onPlayChannel: (ch: LiveChannel) => void;
-  onPlayMovie: (movie: VodItem, variantLabel?: string) => void;
+  onPlayMovie: (movie: VodItem, variantLabel?: string, restart?: boolean) => void;
   onOpenSeries: (seriesItem: SeriesItem) => void;
   onPlayHistoryEntry: (entry: WatchHistoryEntry) => void;
   onToggleFavorite: (id: string) => void;
@@ -203,7 +202,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [activeTab, setActiveTab] = useState<string>('__for_you__');
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailMovie, setDetailMovie] = useState<GroupedVod | null>(null);
-  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [enrichedMap, setEnrichedMap] = useState<Record<string, EnrichedMetadataRecord>>({});
 
   // TV hardware Back closes Home overlays (movie details or sections drawer) before navigating back
@@ -247,21 +245,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     () => safeChannels.filter((g) => g.variants.some((v) => favorites.has(v.channel.id))),
     [safeChannels, favorites]
   );
-
-  const topTabs = useMemo(() => {
-    const base: { id: string; label: string }[] = [{ id: '__for_you__', label: 'Para você' }];
-    if (safeMovies.some((g) => g.variants.some((v) => v.tags.includes('4K')))) {
-      base.push({ id: '__4k__', label: '4K UHD' });
-    }
-    base.push({ id: '__recent__', label: 'Recentes' });
-    for (const c of vodCategories.slice(0, 6)) {
-      if (parentalConfig.enabled && !parentalUnlocked && parentalConfig.blockedCategoryIds.includes(c.id)) {
-        continue;
-      }
-      base.push({ id: c.id, label: c.name });
-    }
-    return base;
-  }, [vodCategories, safeMovies, parentalConfig, parentalUnlocked]);
 
   const tabMovies = useMemo(() => {
     if (activeTab === '__for_you__') return safeMovies;
@@ -666,7 +649,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 data-focusable="true"
                 onClick={() => {
                   setDetailMovie(g);
-                  setSelectedVariantIdx(0);
                 }}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
@@ -768,7 +750,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 data-focusable="true"
                 onClick={() => {
                   setDetailMovie(g);
-                  setSelectedVariantIdx(0);
                 }}
                 className="group snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[12px] pr-1"
               >
@@ -819,7 +800,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 data-focusable="true"
                 onClick={() => {
                   setDetailMovie(g);
-                  setSelectedVariantIdx(0);
                 }}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
@@ -967,49 +947,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
   };
 
-  const detailEnriched = detailMovie ? enrichedMap[detailMovie.groupKey] : undefined;
-
   return (
-    <div className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">
-      {/* TOP FILTER TABS + REFINED FLOATING "SEÇÕES" PILL */}
-      <div className="px-5 sm:px-10 lg:px-14 pt-4 pb-2 flex items-center justify-between gap-3 relative z-20">
-        <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar pr-8 tabs-fade-right min-w-0 flex-1">
-          {topTabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative shrink-0 pb-1.5 text-[13.5px] font-semibold transition-colors cursor-pointer ${
-                  active ? 'text-ink' : 'text-muted hover:text-ink'
-                }`}
-              >
-                {tab.label}
-                {active && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-accent rounded-full" />}
-              </button>
-            );
-          })}
-        </div>
-
+    <div data-tv-zone="content" className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">
+      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE (No top recommendation bar — pure TV Cinema stage!) */}
+      <section
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+        className="relative w-full min-h-[300px] sm:min-h-[470px] lg:min-h-[540px] flex items-end overflow-hidden group/hero"
+      >
+        {/* Subtle floating "Seções" customizer button in top-right of Hero */}
         <button
           type="button"
           data-focusable="true"
           onClick={() => setCustomizeOpen(true)}
-          className="shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/95 hover:bg-elevated border border-white/10 text-xs font-semibold text-ink transition cursor-pointer shadow-sm"
+          className="tv-compact-focus absolute top-4 right-5 sm:right-10 lg:right-14 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/75 hover:bg-elevated backdrop-blur-md border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
           title="Escolher e reordenar seções da página inicial"
         >
           <SlidersHorizontal size={14} weight="bold" className="text-accent" />
           <span className="hidden sm:inline">Seções</span>
         </button>
-      </div>
-
-      {/* PERMANENT FULL-BLEED CINEMATIC HERO (compact on mobile, grand on 16:9 TV/Desktop) */}
-      <section
-        onMouseEnter={() => setHeroPaused(true)}
-        onMouseLeave={() => setHeroPaused(false)}
-        className="relative w-full min-h-[280px] sm:min-h-[440px] lg:min-h-[510px] flex items-end overflow-hidden group/hero"
-      >
         {heroArtUrl && !heroImgFailed ? (
           <>
             <img
@@ -1168,7 +1124,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       data-focusable="true"
                       onClick={() => {
                         setDetailMovie(activeHero.movieGroup!);
-                        setSelectedVariantIdx(0);
                       }}
                       className="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-[10px] text-[14px] font-medium text-muted hover:text-ink hover:bg-white/[0.06] transition cursor-pointer"
                     >
@@ -1377,172 +1332,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
       })()}
 
-      {/* MOVIE DETAIL MODAL WITH REAL ENRICHED DETAILS & PROVENANCE */}
+      {/* 10-FOOT FULLSCREEN CINEMA MOVIE DETAIL SCREEN */}
       {detailMovie && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
-          onClick={() => setDetailMovie(null)}
-        >
-          <div
-            data-tv-scope="modal"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
-          >
-            <div className="sm:w-56 bg-canvas shrink-0 relative overflow-hidden flex items-center justify-center sm:block py-4 sm:py-0">
-              {detailMovie.poster || detailEnriched?.poster ? (
-                <>
-                  <img
-                    src={detailMovie.poster || detailEnriched?.poster}
-                    alt=""
-                    aria-hidden="true"
-                    className="sm:hidden absolute inset-0 w-full h-full object-cover opacity-30 blur-2xl scale-110 pointer-events-none"
-                  />
-                  <div className="sm:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-surface pointer-events-none" />
-                  <img
-                    src={detailMovie.poster || detailEnriched?.poster}
-                    alt={detailMovie.cleanTitle}
-                    className="relative z-10 max-h-60 sm:max-h-none w-auto sm:w-full h-auto sm:h-full object-contain sm:object-cover rounded-[8px] sm:rounded-none shadow-2xl sm:shadow-none border border-white/10 sm:border-0"
-                  />
-                </>
-              ) : (
-                <div className="w-full h-44 sm:h-full flex items-center justify-center text-muted">
-                  <FilmSlate size={42} weight="regular" />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setDetailMovie(null)}
-                className="sm:hidden absolute top-3 right-3 z-20 p-2 rounded-full bg-black/75 text-white cursor-pointer"
-              >
-                <X size={18} weight="bold" />
-              </button>
-            </div>
-
-            <div className="flex-1 p-5 sm:p-6 flex flex-col justify-between min-w-0">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-ink">
-                      {detailMovie.cleanTitle}
-                    </h2>
-                    <p className="text-[13px] text-muted mt-1 tabular-nums">
-                      {(detailMovie.year || detailEnriched?.year) ? `${detailMovie.year || detailEnriched?.year} • ` : ''}
-                      {detailEnriched?.genre || detailMovie.categoryName}
-                      {detailEnriched?.duration ? ` • ${detailEnriched.duration}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDetailMovie(null)}
-                    className="hidden sm:block p-1.5 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
-                  >
-                    <X size={18} weight="bold" />
-                  </button>
-                </div>
-
-                {(detailMovie.plot || detailEnriched?.plot) && (
-                  <p className="mt-3 text-[14px] text-ink/85 leading-relaxed">
-                    {detailMovie.plot || detailEnriched?.plot}
-                  </p>
-                )}
-
-                {detailEnriched?.cast && (
-                  <p className="mt-2 text-[12px] text-muted line-clamp-2">
-                    <strong className="text-ink font-medium">Elenco:</strong> {detailEnriched.cast}
-                  </p>
-                )}
-
-                <div className="mt-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted mb-2">
-                    Versões disponíveis na sua fonte ({detailMovie.variants.length})
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {detailMovie.variants.map((v, idx) => (
-                      <button
-                        key={v.item.id}
-                        type="button"
-                        onClick={() => setSelectedVariantIdx(idx)}
-                        className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
-                          selectedVariantIdx === idx
-                            ? 'bg-accent text-accent-fg border-transparent font-bold'
-                            : 'bg-elevated border-white/10 text-ink'
-                        }`}
-                      >
-                        {v.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {detailEnriched && (
-                  <div className="mt-4 pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2 text-[11px] text-muted">
-                    <span className="truncate">
-                      Origem dos detalhes: {detailEnriched.attribution} ({Math.round(detailEnriched.confidence * 100)}%)
-                    </span>
-                    {detailEnriched.provider === 'tmdb_user_key' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removeCachedMetadata(detailMovie.groupKey);
-                          setEnrichedMap((prev) => {
-                            const next = { ...prev };
-                            delete next[detailMovie.groupKey];
-                            return next;
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 text-live hover:underline shrink-0 cursor-pointer"
-                        title="Desassociar metadado externo incorreto"
-                      >
-                        <Trash size={12} weight="regular" />
-                        Desassociar
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = detailMovie.variants[selectedVariantIdx] || detailMovie.variants[0];
-                    onPlayMovie(chosen.item, chosen.label);
-                    setDetailMovie(null);
-                  }}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
-                >
-                  <Play size={16} weight="fill" />
-                  Assistir
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = detailMovie.variants[selectedVariantIdx] || detailMovie.variants[0];
-                    onToggleFavorite(chosen.item.id);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
-                >
-                  <Heart
-                    size={16}
-                    weight={
-                      favorites.has((detailMovie.variants[selectedVariantIdx] || detailMovie.variants[0]).item.id)
-                        ? 'fill'
-                        : 'regular'
-                    }
-                    className={
-                      favorites.has((detailMovie.variants[selectedVariantIdx] || detailMovie.variants[0]).item.id)
-                        ? 'text-live'
-                        : ''
-                    }
-                  />
-                  Minha Lista
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MovieDetailScreen
+          movieGroup={detailMovie}
+          activePlaylist={activePlaylist}
+          metadataSettings={metadataSettings}
+          historyEntry={history.find((h) => detailMovie.variants.some((v) => v.item.id === h.id)) || null}
+          isFavorite={detailMovie.variants.some((v) => favorites.has(v.item.id))}
+          onToggleFavorite={onToggleFavorite}
+          onPlay={(movie, label, restart) => {
+            onPlayMovie(movie, label, restart);
+            setDetailMovie(null);
+          }}
+          onClose={() => setDetailMovie(null)}
+        />
       )}
     </div>
   );
