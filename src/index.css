@@ -386,15 +386,40 @@ p {
   transform: scale(0.985);
 }
 
-/* Google TV Expanding Side Navigation Rail (auto-expands cleanly when TV remote or cursor enters the rail) */
+/* Google TV / TiviMate Dissolving Floating Side Rail — borderless floating icons when idle, elevated glass drawer when focused/hovered */
+.tv-side-shell {
+  background-color: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 300ms ease;
+}
+
+.tv-side-shell:focus-within,
+.tv-side-shell:hover,
+.tv-side-shell[data-expanded="true"] {
+  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.94);
+  border-color: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.68);
+}
+
 .tv-side-rail {
-  width: 72px;
+  width: 64px;
   transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tv-side-rail:focus-within,
-.tv-side-rail:hover,
-.tv-side-rail[data-expanded="true"] {
+.tv-side-shell:focus-within .tv-side-rail,
+.tv-side-shell:hover .tv-side-rail,
+.tv-side-shell[data-expanded="true"] .tv-side-rail {
   width: 224px;
 }
 
@@ -410,40 +435,58 @@ p {
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tv-side-rail:focus-within .tv-rail-label,
-.tv-side-rail:hover .tv-rail-label,
-.tv-side-rail[data-expanded="true"] .tv-rail-label {
+.tv-side-shell:focus-within .tv-rail-label,
+.tv-side-shell:hover .tv-rail-label,
+.tv-side-shell[data-expanded="true"] .tv-rail-label {
   opacity: 1;
   max-width: 140px;
   transform: translateX(0);
 }
 
-/* Dynamic Auto-Shrinking Floating Top Dock (collapses to compact icons-only pill when inactive, expands smoothly on focus/hover) */
+/* Dynamic Auto-Shrinking Floating Top Dock — dissolves into borderless floating icons when idle, materializes into rounded glass pill on focus/hover */
 .tv-top-dock {
+  background-color: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition:
+    background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
     padding 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 280ms ease,
-    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1);
+    backdrop-filter 300ms ease;
+}
+
+.tv-top-dock:focus-within,
+.tv-top-dock:hover,
+.tv-top-dock[data-expanded="true"] {
+  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.94);
+  border-color: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 52px rgba(0, 0, 0, 0.56);
 }
 
 .tv-top-dock .tv-top-row {
-  gap: 0.35rem;
+  gap: 0.45rem;
   transition: gap 340ms cubic-bezier(0.22, 1, 0.36, 1), padding 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-top-dock:focus-within .tv-top-row,
 .tv-top-dock:hover .tv-top-row,
 .tv-top-dock[data-expanded="true"] .tv-top-row {
-  gap: 1.15rem;
-  padding-left: 1rem;
-  padding-right: 1rem;
+  gap: 1.1rem;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
 }
 
 .tv-top-dock .tv-top-item {
   gap: 0;
-  padding-left: 0.6rem;
-  padding-right: 0.6rem;
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
   transition:
     gap 320ms cubic-bezier(0.22, 1, 0.36, 1),
     padding 320ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -486,6 +529,23 @@ p {
 .tv-compact-focus:focus-visible {
   transform: scale(1.02) !important;
   outline-offset: 2px !important;
+}
+
+/* Category Sidebar Focus Contract: Inset crisp TV highlight so focus NEVER gets clipped by overflow-y scroll containers */
+[data-tv-zone="categories"] button[data-focused="true"],
+[data-tv-zone="categories"] button:focus-visible {
+  transform: none !important;
+  outline: none !important;
+  box-shadow: inset 0 0 0 2px var(--accent-primary), 0 6px 18px rgba(0, 0, 0, 0.36) !important;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+[data-tv-zone="categories"] button[data-tv-active="true"][data-focused="true"],
+[data-tv-zone="categories"] button[data-tv-active="true"]:focus-visible {
+  background-color: var(--accent-primary) !important;
+  color: var(--accent-contrast) !important;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
 }
 
 /* Avatar-only TV focus contract (prevents double border around avatar + label) */

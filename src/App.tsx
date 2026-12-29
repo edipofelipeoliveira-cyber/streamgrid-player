@@ -1532,10 +1532,10 @@ export default function App() {
         <div data-tv-zone="nav" className="hidden md:flex shrink-0 px-4 pt-3 pb-1 z-20 justify-center">
           <header
             data-expanded={nav === 'settings' ? 'true' : undefined}
-            className="tv-top-dock vistuno-dock-surface w-fit max-w-[calc(100vw-2rem)] rounded-[22px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden select-none"
+            className="tv-top-dock w-fit max-w-[calc(100vw-2rem)] rounded-[22px] overflow-hidden select-none"
           >
             {/* Primary Top Row */}
-            <div className="tv-top-row h-13 px-2.5 flex items-center justify-between">
+            <div className="tv-top-row h-12 px-2 flex items-center justify-center">
               <button
                 type="button"
                 data-focusable="true"
@@ -1565,10 +1565,10 @@ export default function App() {
                       onClick={() => navigateTo(item.id)}
                       title={item.label}
                       aria-label={item.label}
-                      className={`tv-compact-focus tv-top-item relative h-9 rounded-[12px] inline-flex items-center text-xs font-semibold cursor-pointer shrink-0 ${
+                      className={`tv-compact-focus tv-top-item relative h-9 rounded-[11px] inline-flex items-center text-xs font-semibold cursor-pointer shrink-0 ${
                         active
-                          ? 'bg-elevated text-ink ring-1 ring-accent/35'
-                          : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                          ? 'text-ink bg-white/[0.07]'
+                          : 'text-muted/85 hover:text-ink hover:bg-white/[0.05]'
                       }`}
                     >
                       <Icon size={18} weight={active ? 'fill' : 'regular'} className={`shrink-0 ${active ? 'text-accent' : ''}`} />
@@ -1702,10 +1702,11 @@ export default function App() {
       ) : (
         <aside
           data-tv-zone="nav"
-          className="vistuno-dock-surface hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden z-20 select-none"
+          data-expanded={nav === 'settings' ? 'true' : undefined}
+          className="tv-side-shell hidden md:flex shrink-0 my-3 ml-2 rounded-[20px] overflow-hidden z-20 select-none"
         >
-          {/* Primary Google TV Expanding Side Navigation Rail (auto-expands smoothly on TV remote focus!) */}
-          <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2.5">
+          {/* Primary Google TV Expanding Side Navigation Rail (borderless icons when idle, elevated floating drawer on focus/hover!) */}
+          <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2">
             <button
               type="button"
               data-focusable="true"
@@ -1734,8 +1735,8 @@ export default function App() {
                     aria-label={item.label}
                     className={`tv-compact-focus w-full h-11 px-3 rounded-[12px] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
                       active
-                        ? 'bg-elevated text-ink ring-1 ring-accent/45'
-                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                        ? 'text-ink bg-white/[0.07]'
+                        : 'text-muted/85 hover:text-ink hover:bg-white/[0.05]'
                     }`}
                   >
                     <Icon
