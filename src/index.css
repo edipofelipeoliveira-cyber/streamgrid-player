@@ -1106,6 +1106,34 @@ p {
   }
 }
 
+@keyframes vistunoKidsPortalCharPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.72);
+  }
+  26% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.04);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.94);
+  }
+}
+
+.vistuno-kids-portal-char {
+  animation: vistunoKidsPortalCharPop 2650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
 .vistuno-kids-portal-in {
   animation: vistunoKidsPortalIn 2800ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

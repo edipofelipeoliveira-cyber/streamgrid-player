@@ -100,6 +100,12 @@ import { initTvSpatialNavigation } from './utils/tvSpatialNav';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { VistunoKidsLogo } from './components/VistunoKidsLogo';
+import {
+  KIDS_BACKDROPS,
+  KIDS_CUSTOM_ASSETS,
+  loadKidsBackdropId,
+  resolveKidsAssetUrl,
+} from './config/kidsThemeAssets';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { ProfileSelectorOverlay } from './components/ProfileSelectorOverlay';
 import { PlaylistModal } from './components/PlaylistModal';
@@ -1462,27 +1468,131 @@ export default function App() {
     );
   }
 
+  const activeKidsPortalBg = (() => {
+    const id = loadKidsBackdropId();
+    return KIDS_BACKDROPS.find((b) => b.id === id) || KIDS_BACKDROPS[0];
+  })();
+
   const kidsPortalOverlay = kidsPortal ? (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 pointer-events-none ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 pointer-events-none overflow-hidden ${
         kidsPortal === 'entering' ? 'vistuno-kids-portal-in' : 'vistuno-kids-portal-out'
       }`}
       style={{
-        backgroundColor: kidsPortal === 'entering' ? '#0e1535' : 'var(--bg-canvas)',
+        backgroundColor: kidsPortal === 'entering' ? '#0b1230' : 'var(--bg-canvas)',
+        backgroundImage: kidsPortal === 'entering' ? activeKidsPortalBg.fallbackGradient : undefined,
       }}
     >
       {kidsPortal === 'entering' ? (
-        <div className="flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in">
-          <div className="vistuno-kids-bob">
-            <VistunoKidsLogo size="lg" />
+        <>
+          {/* Illustrated Kids World softly glowing behind the portal */}
+          <img
+            src={resolveKidsAssetUrl(activeKidsPortalBg.imagePath)}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-45"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 62% at 50% 50%, rgba(11,18,48,0.42) 0%, rgba(11,18,48,0.82) 72%, rgba(8,13,36,0.96) 100%)',
+            }}
+          />
+
+          {/* TV / Desktop Joyful Character Constellation around the VISTUNO KIDS 3D Logo */}
+          <div className="hidden sm:block absolute inset-0 max-w-6xl mx-auto pointer-events-none" aria-hidden="true">
+            <div className="absolute top-[11%] left-[10%] lg:left-[14%] -rotate-6">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.owl)}
+                alt=""
+                style={{ animationDelay: '90ms' }}
+                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
+              />
+            </div>
+            <div className="absolute top-1/2 -translate-y-1/2 left-[4%] lg:left-[7%] -rotate-3">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
+                alt=""
+                style={{ animationDelay: '160ms' }}
+                className="vistuno-kids-portal-char w-28 md:w-36 lg:w-44 h-auto drop-shadow-[0_18px_32px_rgba(0,0,0,0.6)]"
+              />
+            </div>
+            <div className="absolute bottom-[9%] left-[13%] lg:left-[17%] rotate-3">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.bunny)}
+                alt=""
+                style={{ animationDelay: '240ms' }}
+                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
+              />
+            </div>
+
+            <div className="absolute top-[11%] right-[10%] lg:right-[14%] rotate-6">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.astroBear)}
+                alt=""
+                style={{ animationDelay: '130ms' }}
+                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
+              />
+            </div>
+            <div className="absolute top-1/2 -translate-y-1/2 right-[4%] lg:right-[7%] rotate-3">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
+                alt=""
+                style={{ animationDelay: '200ms' }}
+                className="vistuno-kids-portal-char w-28 md:w-36 lg:w-44 h-auto drop-shadow-[0_18px_32px_rgba(0,0,0,0.6)]"
+              />
+            </div>
+            <div className="absolute bottom-[9%] right-[12%] lg:right-[16%] -rotate-3">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
+                alt=""
+                style={{ animationDelay: '280ms' }}
+                className="vistuno-kids-portal-char w-28 md:w-32 lg:w-36 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
+              />
+            </div>
           </div>
-          <p className="font-display text-sm sm:text-base font-semibold tracking-wide text-white/80">
-            Abrindo ambiente infantil seguro...
-          </p>
-          <div className="w-44 h-1 rounded-full bg-white/15 overflow-hidden">
-            <div className="w-full h-full rounded-full bg-[#25DCC3] vistuno-kids-portal-bar-in" />
+
+          {/* Center Logo + Loading Bar */}
+          <div className="relative z-10 flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in">
+            {/* Compact character line-up for mobile screens */}
+            <div className="flex sm:hidden items-end justify-center gap-3 mb-1" aria-hidden="true">
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
+                alt=""
+                style={{ animationDelay: '100ms' }}
+                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
+              />
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
+                alt=""
+                style={{ animationDelay: '180ms' }}
+                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
+              />
+              <img
+                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
+                alt=""
+                style={{ animationDelay: '260ms' }}
+                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
+              />
+            </div>
+
+            <div className="vistuno-kids-bob">
+              <VistunoKidsLogo size="lg" />
+            </div>
+            <p className="font-display text-sm sm:text-base font-semibold tracking-wide text-white/90 drop-shadow">
+              Abrindo ambiente infantil seguro...
+            </p>
+            <div className="w-48 h-1.5 rounded-full bg-white/15 overflow-hidden shadow-inner">
+              <div
+                className="w-full h-full rounded-full vistuno-kids-portal-bar-in"
+                style={{
+                  background: 'linear-gradient(90deg, #25DCC3 0%, #38BDF8 50%, #FFE14D 100%)',
+                }}
+              />
+            </div>
           </div>
-        </div>
+        </>
       ) : (
         <div className="flex flex-col items-center gap-4 text-center vistuno-kids-portal-logo-out">
           <VistunoLogo size="lg" />
