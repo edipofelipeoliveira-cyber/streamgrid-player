@@ -17,6 +17,11 @@ import {
 import { VistunoLogo } from './VistunoLogo';
 import type { M3uConfig, PlaylistSource, PlaylistType, XtreamConfig } from '../types/media';
 import { DEFAULT_CLOUDFLARE_PROXY, isNativeAndroidApp } from '../config/proxy';
+import {
+  loadTermsAcceptance,
+  saveTermsAcceptance,
+  VISTUNO_SITE_URL,
+} from '../services/vistunoAccount';
 
 interface PlaylistModalProps {
   isWelcome?: boolean;
@@ -49,6 +54,19 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [termsAlreadyAccepted] = useState(() => loadTermsAcceptance().accepted);
+  const [termsChecked, setTermsChecked] = useState(() => loadTermsAcceptance().accepted);
+  const requireTermsCheckbox = !isEditing && !termsAlreadyAccepted;
+
+  const ensureTermsAccepted = (): boolean => {
+    if (!requireTermsCheckbox) return true;
+    if (!termsChecked) {
+      setError('Marque a caixa de confirmação dos Termos de Uso e Privacidade para continuar.');
+      return false;
+    }
+    saveTermsAcceptance();
+    return true;
+  };
 
   const [xtName, setXtName] = useState(() =>
     editingPlaylist?.type === 'xtream' ? editingPlaylist.name : 'Minha Lista'
@@ -113,6 +131,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const handleSubmitXtream = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!ensureTermsAccepted()) return;
     if (!xtUrl.trim() || !xtUser.trim() || !xtPass.trim()) {
       setError('Preencha a URL do servidor, usuário e senha.');
       return;
@@ -142,6 +161,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const handleSubmitM3u = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!ensureTermsAccepted()) return;
     if (!m3uUrl.trim() && !m3uRaw && !editingPlaylist?.m3u?.fileName) {
       setError('Informe uma URL M3U/M3U8 ou selecione um arquivo local.');
       return;
@@ -171,6 +191,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   const handleDemo = async () => {
     setError(null);
+    if (!ensureTermsAccepted()) return;
     setBusy(true);
     try {
       if (editingPlaylist && onUpdatePlaylist) {
@@ -488,6 +509,41 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 </div>
               )}
 
+              {requireTermsCheckbox && (
+                <label className="flex items-start gap-2.5 p-3 rounded-[10px] bg-canvas/70 border border-white/[0.08] text-xs text-muted cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-focusable="true"
+                    checked={termsChecked}
+                    onChange={(e) => setTermsChecked(e.target.checked)}
+                    className="mt-0.5 accent-accent shrink-0 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    Aceito os{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/termos`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Termos de Uso
+                    </a>{' '}
+                    e a{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/privacidade`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Política de Privacidade
+                    </a>
+                    .
+                  </span>
+                </label>
+              )}
+
               <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
                 {!isEditing && (
                   <button
@@ -619,6 +675,41 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 </div>
               </div>
 
+              {requireTermsCheckbox && (
+                <label className="flex items-start gap-2.5 p-3 rounded-[10px] bg-canvas/70 border border-white/[0.08] text-xs text-muted cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-focusable="true"
+                    checked={termsChecked}
+                    onChange={(e) => setTermsChecked(e.target.checked)}
+                    className="mt-0.5 accent-accent shrink-0 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    Aceito os{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/termos`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Termos de Uso
+                    </a>{' '}
+                    e a{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/privacidade`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Política de Privacidade
+                    </a>
+                    .
+                  </span>
+                </label>
+              )}
+
               <div className="pt-2 flex justify-end">
                 <button
                   type="submit"
@@ -655,6 +746,41 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                     Teste toda a navegação na TV com canais abertos brasileiros (via iptv-com/iptv) e filmes/séries de demonstração livres sem precisar digitar nenhuma credencial agora.
                   </p>
                 </div>
+              )}
+
+              {requireTermsCheckbox && (
+                <label className="flex items-start gap-2.5 p-3 rounded-[10px] bg-canvas/70 border border-white/[0.08] text-xs text-muted cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-focusable="true"
+                    checked={termsChecked}
+                    onChange={(e) => setTermsChecked(e.target.checked)}
+                    className="mt-0.5 accent-accent shrink-0 cursor-pointer"
+                  />
+                  <span className="leading-relaxed">
+                    Aceito os{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/termos`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Termos de Uso
+                    </a>{' '}
+                    e a{' '}
+                    <a
+                      href={`${VISTUNO_SITE_URL}/privacidade`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-ink underline underline-offset-2 hover:text-accent"
+                    >
+                      Política de Privacidade
+                    </a>
+                    .
+                  </span>
+                </label>
               )}
 
               <div className="flex justify-end">

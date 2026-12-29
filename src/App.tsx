@@ -134,7 +134,6 @@ import {
 import {
   fetchServerAccountSnapshot,
   getGuestSnapshot,
-  loadTermsAcceptance,
   type VistunoAccountSnapshot,
 } from './services/vistunoAccount';
 import { resolveEntitlements } from './utils/entitlements';
@@ -269,10 +268,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [appLocale, setAppLocaleState] = useState<AppLocale>(() => detectInitialAppLocale());
   const [accountSnapshot, setAccountSnapshot] = useState<VistunoAccountSnapshot>(() => getGuestSnapshot());
-  const [onboardingModal, setOnboardingModal] = useState<'terms' | 'auth' | null>(() =>
-    loadTermsAcceptance().accepted ? null : 'terms'
-  );
-  const [onboardingDismissable, setOnboardingDismissable] = useState(false);
+  const [onboardingModal, setOnboardingModal] = useState<'auth' | null>(null);
+  const [onboardingDismissable, setOnboardingDismissable] = useState(true);
 
   const entitlements = useMemo(() => resolveEntitlements(accountSnapshot.tier), [accountSnapshot.tier]);
   const navStrings = APP_STRINGS[appLocale].nav;

@@ -1,23 +1,10 @@
 import React, { useState } from 'react';
+import { X } from '@phosphor-icons/react';
+import { APP_STRINGS, type AppLocale } from '../i18n/translations';
 import {
-  ArrowRight,
-  CheckCircle,
-  Globe,
-  ShieldCheck,
-  UserCircle,
-  X,
-} from '@phosphor-icons/react';
-import {
-  APP_LOCALES,
-  APP_STRINGS,
-  type AppLocale,
-} from '../i18n/translations';
-import {
-  saveTermsAcceptance,
   signInVistunoAccount,
   signUpVistunoAccount,
   verifyTotpCode,
-  VISTUNO_SITE_URL,
   type VistunoAccountSnapshot,
 } from '../services/vistunoAccount';
 import { VistunoLogo } from './VistunoLogo';
@@ -31,16 +18,17 @@ interface ComplianceOnboardingModalProps {
   onDismiss?: () => void;
 }
 
+/**
+ * Clean, restrained optional account modal (ONLY opened when the user chooses to sign in/register
+ * inside the app — NEVER shown upfront on startup!).
+ */
 export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps> = ({
   locale,
-  onChangeLocale,
-  initialStep,
-  canDismiss = false,
   onComplete,
   onDismiss,
 }) => {
-  const [step, setStep] = useState<'terms' | 'auth' | 'mfa'>(initialStep);
-  const [authTab, setAuthTab] = useState<'signup' | 'signin'>('signup');
+  const [step, setStep] = useState<'auth' | 'mfa'>('auth');
+  const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -51,11 +39,6 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
 
   const t = APP_STRINGS[locale].onboarding;
 
-  const handleAcceptTerms = () => {
-    saveTermsAcceptance();
-    setStep('auth');
-  };
-
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -64,7 +47,7 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
       if (authTab === 'signin') {
         const res = await signInVistunoAccount(email, password);
         if (!res.ok || !res.snapshot) {
-          setFeedback({ ok: false, text: res.error || 'Falha no login.' });
+          setFeedback({ ok: false, text: res.error || 'E-mail ou senha inválidos.' });
           return;
         }
         if (res.snapshot.needsMfaChallenge && res.snapshot.mfaFactorId) {
@@ -82,7 +65,7 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
         if (res.needsEmailConfirmation) {
           setFeedback({
             ok: true,
-            text: 'Conta criada! Confirme o link enviado ao seu e-mail e depois faça login.',
+            text: 'Conta criada. Confirme o link enviado no seu e-mail e faça login.',
           });
           setAuthTab('signin');
           return;
@@ -114,120 +97,29 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
   return (
     <div
       data-tv-scope="modal"
-      className="fixed inset-0 z-[120] bg-canvas/95 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto"
+      onClick={() => onDismiss?.()}
+      className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-xl rounded-[20px] bg-surface border border-white/12 shadow-[0_32px_90px_rgba(0,0,0,0.8)] overflow-hidden">
-        {/* Top bar: Brand + Language Selector */}
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-[16px] bg-surface border border-white/10 shadow-2xl overflow-hidden"
+      >
+        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
           <VistunoLogo size="sm" />
-          <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-[10px] bg-canvas border border-white/10 px-2.5 py-1.5 text-xs text-ink">
-              <Globe size={14} className="text-accent" />
-              <select
-                aria-label="Idioma"
-                value={locale}
-                onChange={(e) => onChangeLocale(e.target.value as AppLocale)}
-                className="bg-transparent text-xs font-semibold text-ink focus:outline-none cursor-pointer"
-              >
-                {APP_LOCALES.map((loc) => (
-                  <option key={loc.code} value={loc.code} className="bg-surface text-ink">
-                    {loc.short} — {loc.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {canDismiss && onDismiss && (
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={onDismiss}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-ink flex items-center justify-center cursor-pointer"
-                aria-label="Fechar"
-              >
-                <X size={15} weight="bold" />
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            data-focusable="true"
+            onClick={() => onDismiss?.()}
+            className="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-ink flex items-center justify-center cursor-pointer"
+            aria-label="Fechar"
+          >
+            <X size={15} weight="bold" />
+          </button>
         </div>
 
-        {/* STEP 1: MANDATORY TERMS & PRIVACY ACCEPTANCE */}
-        {step === 'terms' && (
-          <div className="p-6 sm:p-7 space-y-5">
-            <div className="flex items-start gap-3">
-              <span className="w-10 h-10 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
-                <ShieldCheck size={22} weight="fill" />
-              </span>
-              <div>
-                <h2 className="font-display text-xl font-bold text-ink">{t.termsTitle}</h2>
-                <p className="text-xs text-muted mt-0.5">{t.termsSubtitle}</p>
-              </div>
-            </div>
-
-            <div className="rounded-[14px] bg-canvas border border-white/10 p-4 space-y-3 text-xs leading-relaxed text-muted">
-              <p className="text-ink font-medium">{t.termsBody}</p>
-              <ul className="space-y-2">
-                {[t.termsBullet1, t.termsBullet2, t.termsBullet3].map((b) => (
-                  <li key={b} className="flex items-start gap-2">
-                    <CheckCircle size={15} weight="fill" className="text-accent shrink-0 mt-0.5" />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-2 border-t border-white/10 flex flex-wrap gap-4 text-[11px]">
-                <a
-                  href={`${VISTUNO_SITE_URL}/termos`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent underline underline-offset-4"
-                >
-                  Ler Termos de Uso completos
-                </a>
-                <a
-                  href={`${VISTUNO_SITE_URL}/privacidade`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent underline underline-offset-4"
-                >
-                  Ler Política de Privacidade
-                </a>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              data-focusable="true"
-              data-tv-autofocus="true"
-              onClick={handleAcceptTerms}
-              className="w-full py-3.5 px-5 rounded-[12px] bg-accent text-accent-fg font-display text-sm font-bold flex items-center justify-center gap-2 hover:brightness-105 cursor-pointer"
-            >
-              <span>{t.acceptBtn}</span>
-              <ArrowRight size={16} weight="bold" />
-            </button>
-          </div>
-        )}
-
-        {/* STEP 2: OPTIONAL ACCOUNT (5-DAY FULL TRIAL) OR GUEST MODE */}
-        {step === 'auth' && (
-          <div className="p-6 sm:p-7 space-y-5">
-            <div className="space-y-1">
-              <h2 className="font-display text-xl font-bold text-ink">{t.choiceTitle}</h2>
-              <p className="text-xs text-muted leading-relaxed">{t.choiceSubtitle}</p>
-            </div>
-
-            <div className="grid grid-cols-2 rounded-[12px] bg-canvas border border-white/10 p-1 text-xs font-semibold">
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => {
-                  setAuthTab('signup');
-                  setFeedback(null);
-                }}
-                className={`py-2 rounded-[9px] cursor-pointer transition ${
-                  authTab === 'signup' ? 'bg-elevated text-ink' : 'text-muted'
-                }`}
-              >
-                {t.signUpTab}
-              </button>
+        {step === 'auth' ? (
+          <div className="p-6 space-y-5">
+            <div className="grid grid-cols-2 rounded-[10px] bg-canvas p-1 text-xs font-semibold">
               <button
                 type="button"
                 data-focusable="true"
@@ -235,18 +127,31 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
                   setAuthTab('signin');
                   setFeedback(null);
                 }}
-                className={`py-2 rounded-[9px] cursor-pointer transition ${
+                className={`py-2 rounded-[8px] cursor-pointer transition ${
                   authTab === 'signin' ? 'bg-elevated text-ink' : 'text-muted'
                 }`}
               >
                 {t.signInTab}
               </button>
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => {
+                  setAuthTab('signup');
+                  setFeedback(null);
+                }}
+                className={`py-2 rounded-[8px] cursor-pointer transition ${
+                  authTab === 'signup' ? 'bg-elevated text-ink' : 'text-muted'
+                }`}
+              >
+                {t.signUpTab}
+              </button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-3">
+            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               {authTab === 'signup' && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1">
+                  <label className="block text-[11px] font-medium text-muted mb-1">
                     {t.usernameLabel}
                   </label>
                   <input
@@ -260,12 +165,13 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-muted mb-1">
+                <label className="block text-[11px] font-medium text-muted mb-1">
                   {t.emailLabel}
                 </label>
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="voce@email.com"
@@ -274,13 +180,14 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-muted mb-1">
+                <label className="block text-[11px] font-medium text-muted mb-1">
                   {t.passwordLabel}
                 </label>
                 <input
                   type="password"
                   required
                   minLength={8}
+                  autoComplete={authTab === 'signin' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -289,22 +196,17 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
               </div>
 
               {feedback && (
-                <div
-                  className={`rounded-[10px] border px-3.5 py-2.5 text-xs ${
-                    feedback.ok
-                      ? 'border-accent/40 bg-accent/10 text-accent'
-                      : 'border-live/40 bg-live/10 text-rose-300'
-                  }`}
-                >
+                <p className={`text-xs ${feedback.ok ? 'text-accent' : 'text-rose-300'}`}>
                   {feedback.text}
-                </div>
+                </p>
               )}
 
               <button
                 type="submit"
                 data-focusable="true"
+                data-tv-autofocus="true"
                 disabled={busy}
-                className="w-full py-3 rounded-[12px] bg-accent text-accent-fg font-display text-sm font-bold hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                className="w-full py-3 rounded-[10px] bg-accent text-accent-fg font-display text-sm font-bold hover:brightness-105 disabled:opacity-50 cursor-pointer"
               >
                 {busy
                   ? 'Validando...'
@@ -313,34 +215,11 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
                     : t.submitSignUp}
               </button>
             </form>
-
-            {!canDismiss && (
-              <div className="pt-3 border-t border-white/10 space-y-2 text-center">
-                <button
-                  type="button"
-                  data-focusable="true"
-                  data-tv-autofocus="true"
-                  onClick={() => onComplete()}
-                  className="w-full py-2.5 px-4 rounded-[12px] bg-white/[0.06] hover:bg-white/12 border border-white/10 text-xs font-semibold text-ink inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <UserCircle size={16} className="text-muted" />
-                  <span>{t.guestBtn}</span>
-                </button>
-                <p className="text-[11px] text-muted">{t.guestHint}</p>
-              </div>
-            )}
           </div>
-        )}
-
-        {/* STEP 3: 2FA TOTP CHALLENGE */}
-        {step === 'mfa' && (
-          <form onSubmit={handleVerifyMfa} className="p-6 sm:p-7 space-y-4">
-            <h2 className="font-display text-lg font-bold text-ink">
-              Verificação em Dois Fatores (2FA)
-            </h2>
-            <p className="text-xs text-muted">
-              Digite o código de 6 dígitos do seu aplicativo autenticador.
-            </p>
+        ) : (
+          <form onSubmit={handleVerifyMfa} className="p-6 space-y-4">
+            <h2 className="font-display text-base font-bold text-ink">Código 2FA</h2>
+            <p className="text-xs text-muted">Digite os 6 dígitos do seu app autenticador.</p>
             <input
               type="text"
               inputMode="numeric"
@@ -349,16 +228,16 @@ export const ComplianceOnboardingModal: React.FC<ComplianceOnboardingModalProps>
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
-              className="w-full py-3 rounded-[12px] bg-canvas border border-white/15 text-center font-mono text-2xl tracking-[0.4em] text-ink focus:border-accent focus:outline-none"
+              className="w-full py-3 rounded-[10px] bg-canvas border border-white/15 text-center font-mono text-2xl tracking-[0.4em] text-ink focus:border-accent focus:outline-none"
             />
             {feedback && <p className="text-xs text-rose-300">{feedback.text}</p>}
             <button
               type="submit"
               data-focusable="true"
               disabled={busy}
-              className="w-full py-3 rounded-[12px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
+              className="w-full py-3 rounded-[10px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
             >
-              {busy ? 'Confirmando...' : 'Confirmar 2FA'}
+              {busy ? 'Confirmando...' : 'Confirmar'}
             </button>
           </form>
         )}
