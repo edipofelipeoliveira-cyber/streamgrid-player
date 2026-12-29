@@ -4,15 +4,53 @@ import path from 'node:path';
 /**
  * Configures the generated Capacitor Android project for 10-foot Android TV / Google TV:
  * 1. Allows cleartext HTTP & custom network security config for user IPTV lists/streams.
- * 2. Registers Android TV LEANBACK_LAUNCHER, banner, and optional touchscreen features.
- * 3. Patches MainActivity.java so WebView grabs D-Pad focus immediately on boot,
- *    allows video playback without touch gesture, and routes hardware Back to JS cleanly.
+ * 2. Installs the official VISTUNO app icon and 16:9 Android TV Leanback banner.
+ * 3. Registers Android TV LEANBACK_LAUNCHER, banner, and optional touchscreen features.
+ * 4. Patches MainActivity.java so WebView grabs D-Pad focus immediately on boot,
+ *    allows video playback without touch gesture, and routes hardware Back cleanly.
  */
 
+const resDir = 'android/app/src/main/res';
 const manifestPath = 'android/app/src/main/AndroidManifest.xml';
-const xmlDir = 'android/app/src/main/res/xml';
+const xmlDir = path.join(resDir, 'xml');
+const drawableDir = path.join(resDir, 'drawable');
 fs.mkdirSync(xmlDir, { recursive: true });
+fs.mkdirSync(drawableDir, { recursive: true });
 
+// 1. Copy official VISTUNO TV Banner & App Icons into Android resources
+const appIconSrc = 'public/vistuno-app-icon.png';
+const tvBannerSrc = 'public/vistuno-tv-banner.png';
+
+if (fs.existsSync(tvBannerSrc)) {
+  fs.copyFileSync(tvBannerSrc, path.join(drawableDir, 'tv_banner.png'));
+  console.log('Installed Android TV Leanback banner -> res/drawable/tv_banner.png');
+}
+
+if (fs.existsSync(appIconSrc)) {
+  const mipmapDirs = [
+    'mipmap-mdpi',
+    'mipmap-hdpi',
+    'mipmap-xhdpi',
+    'mipmap-xxhdpi',
+    'mipmap-xxxhdpi',
+  ];
+  for (const d of mipmapDirs) {
+    const fullDir = path.join(resDir, d);
+    fs.mkdirSync(fullDir, { recursive: true });
+    fs.copyFileSync(appIconSrc, path.join(fullDir, 'ic_launcher.png'));
+    fs.copyFileSync(appIconSrc, path.join(fullDir, 'ic_launcher_round.png'));
+    fs.copyFileSync(appIconSrc, path.join(fullDir, 'ic_launcher_foreground.png'));
+  }
+
+  // Remove default Capacitor adaptive icon XMLs so our crisp full-bleed PNG icon is used directly
+  const anydpiDir = path.join(resDir, 'mipmap-anydpi-v26');
+  if (fs.existsSync(anydpiDir)) {
+    fs.rmSync(anydpiDir, { recursive: true, force: true });
+  }
+  console.log('Installed official VISTUNO launcher icons across all mipmap densities.');
+}
+
+// 2. Network security config (allows user-provided HTTP IPTV streams/servers)
 fs.writeFileSync(
   path.join(xmlDir, 'network_security_config.xml'),
   `<?xml version="1.0" encoding="utf-8"?>
@@ -27,12 +65,16 @@ fs.writeFileSync(
   'utf8'
 );
 
+// 3. Patch AndroidManifest.xml
 let xml = fs.readFileSync(manifestPath, 'utf8');
+const bannerAttr = fs.existsSync(tvBannerSrc)
+  ? 'android:banner="@drawable/tv_banner"'
+  : 'android:banner="@mipmap/ic_launcher"';
 
 if (!xml.includes('android:usesCleartextTraffic')) {
   xml = xml.replace(
     '<application',
-    '<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true" android:banner="@mipmap/ic_launcher"'
+    `<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true" ${bannerAttr}`
   );
 }
 
@@ -60,6 +102,7 @@ if (!xml.includes('LEANBACK_LAUNCHER')) {
 fs.writeFileSync(manifestPath, xml, 'utf8');
 console.log('AndroidManifest.xml & network_security_config.xml patched successfully.');
 
+// 4. Patch MainActivity.java for native Android TV D-Pad & stepped Back routing
 const mainActivityPath = 'android/app/src/main/java/com/vistuno/play/MainActivity.java';
 if (fs.existsSync(mainActivityPath)) {
   const tvMainActivity = `package com.vistuno.play;
@@ -99,7 +142,7 @@ public class MainActivity extends BridgeActivity {
         }
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (wv != null) {
-                wv.evaluateJavascript("window.dispatchEvent(new CustomEvent('vistuno:tv-back', { cancelable: true }));", null);
+                wv.evaluateJavascript("if (window.__vistunoHandleTvBack) { window.__vistunoHandleTvBack(); } else { window.dispatchEvent(new CustomEvent('vistuno:tv-back', { cancelable: true })); }", null);
                 return true;
             }
         }
@@ -108,5 +151,5 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActivityPath, tvMainActivity, 'utf8');
-  console.log('MainActivity.java patched for native Android TV D-Pad & Back routing.');
+  console.log('MainActivity.java patched for native Android TV D-Pad & stepped Back routing.');
 }

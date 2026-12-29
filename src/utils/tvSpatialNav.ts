@@ -35,6 +35,7 @@ const FOCUSABLE_SELECTOR = [
 
 let currentFocusedEl: HTMLElement | null = null;
 let isKeyboardNavMode = false;
+let activeCleanup: (() => void) | null = null;
 const lastFocusedByZone = new Map<TvZone, HTMLElement>();
 const modalReturnStack: HTMLElement[] = [];
 
@@ -265,6 +266,11 @@ export function focusInitialInScope(force = false): void {
 
 export function initTvSpatialNavigation(): () => void {
   if (typeof window === 'undefined') return () => {};
+  // Singleton guard: prevent duplicate listeners under StrictMode or HMR
+  if (activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
 
   const enableTvMode = () => {
     if (!isKeyboardNavMode) {
@@ -295,6 +301,34 @@ export function initTvSpatialNavigation(): () => void {
     }
   };
 
+  const handleTvBackAction = () => {
+    // First give open modals/player/views a chance to close cleanly
+    const backEv = new CustomEvent('vistuno:tv-back', { cancelable: true });
+    window.dispatchEvent(backEv);
+    if (backEv.defaultPrevented) return;
+
+    // If no modal handled Back, step backward across TV zones (content -> categories -> nav)
+    const scope = getActiveScope();
+    if (scope === document.body) {
+      enableTvMode();
+      const activeEl = document.activeElement as HTMLElement | null;
+      const zone = getZoneOf(activeEl || currentFocusedEl);
+      if (zone === 'content') {
+        if (focusZone(scope, 'categories', true) || focusZone(scope, 'nav', true)) {
+          playSfx('back');
+          return;
+        }
+      } else if (zone === 'categories') {
+        if (focusZone(scope, 'nav', true)) {
+          playSfx('back');
+          return;
+        }
+      }
+    }
+  };
+
+  (window as unknown as { __vistunoHandleTvBack?: () => void }).__vistunoHandleTvBack = handleTvBackAction;
+
   const onKeyDown = (e: KeyboardEvent) => {
     const key = e.key;
     const code = e.keyCode || e.which;
@@ -317,29 +351,8 @@ export function initTvSpatialNavigation(): () => void {
         setVisualFocus(activeEl, { scroll: false, sound: false, focusDom: false });
       }
       e.preventDefault();
-
-      // First give open modals/player/views a chance to close cleanly
-      const backEv = new CustomEvent('vistuno:tv-back', { cancelable: true });
-      window.dispatchEvent(backEv);
-      if (backEv.defaultPrevented) return;
-
-      // If no modal handled Back, step backward across TV zones (TiviMate flow: content -> categories -> nav!)
-      const scope = getActiveScope();
-      if (scope === document.body) {
-        enableTvMode();
-        const zone = getZoneOf(activeEl || currentFocusedEl);
-        if (zone === 'content') {
-          if (focusZone(scope, 'categories', true) || focusZone(scope, 'nav', true)) {
-            playSfx('back');
-            return;
-          }
-        } else if (zone === 'categories') {
-          if (focusZone(scope, 'nav', true)) {
-            playSfx('back');
-            return;
-          }
-        }
-      }
+      e.stopPropagation();
+      handleTvBackAction();
       return;
     }
 
@@ -366,6 +379,7 @@ export function initTvSpatialNavigation(): () => void {
 
       enableTvMode();
       e.preventDefault();
+      e.stopPropagation();
 
       const scope = getActiveScope();
       const anchor =
@@ -507,12 +521,18 @@ export function initTvSpatialNavigation(): () => void {
     focusInitialInScope(true);
   }, 140);
 
-  return () => {
+  const cleanup = () => {
     window.clearTimeout(bootTimer);
     if (rafId) window.cancelAnimationFrame(rafId);
     observer.disconnect();
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('focusin', onFocusIn);
+    delete (window as unknown as { __vistunoHandleTvBack?: () => void }).__vistunoHandleTvBack;
+    if (activeCleanup === cleanup) {
+      activeCleanup = null;
+    }
   };
+  activeCleanup = cleanup;
+  return cleanup;
 }

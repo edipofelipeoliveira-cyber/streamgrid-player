@@ -5,35 +5,35 @@ interface VistunoKidsLogoProps {
 }
 
 /**
- * Dedicated colorful VISTUNO KIDS emblem.
- * Automatically displays `public/vistuno-kids-logo.png` once generated in Nano Banana,
- * with a vibrant bubbly playful fallback logo until then.
+ * Official VISTUNO KIDS emblem using the brand's new vibrant colorful V mark
+ * (`public/vistuno-kids-mark.png`) paired with clean playful typography.
  */
 export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' }) => {
-  const [customFailed, setCustomFailed] = useState(false);
+  const [markFailed, setMarkFailed] = useState(false);
   const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
-  const customLogoUrl = `${envBase.replace(/\/+$/, '')}/vistuno-kids-logo.png`;
+  const kidsMarkUrl = `${envBase.replace(/\/+$/, '')}/vistuno-kids-mark.png`;
   const uid = React.useId();
 
-  const imgHeight = size === 'sm' ? 'h-8 sm:h-9' : size === 'lg' ? 'h-16 sm:h-24' : 'h-10 sm:h-12';
-  const iconDim = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-16 h-16' : 'w-10 h-10';
+  const imgHeight = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-16 sm:h-20' : 'h-9 sm:h-10';
+  const iconDim = size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-16 h-16' : 'w-9 h-9';
   const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-3xl sm:text-4xl' : 'text-xl';
 
-  if (!customFailed) {
-    return (
-      <img
-        src={customLogoUrl}
-        alt="VISTUNO KIDS"
-        onError={() => setCustomFailed(true)}
-        className={`${imgHeight} w-auto object-contain select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]`}
-      />
-    );
-  }
-
   return (
-    <div className="inline-flex items-center gap-2.5 select-none">
-      <div className="relative">
-        <svg viewBox="0 0 120 110" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${iconDim} shrink-0 drop-shadow-[0_6px_14px_rgba(255,107,181,0.35)]`}>
+    <div className="inline-flex items-center gap-2.5 sm:gap-3 select-none">
+      {!markFailed ? (
+        <img
+          src={kidsMarkUrl}
+          alt="VISTUNO KIDS"
+          onError={() => setMarkFailed(true)}
+          className={`${imgHeight} w-auto object-contain shrink-0 drop-shadow-[0_6px_16px_rgba(0,0,0,0.42)]`}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 120 110"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className={`${iconDim} shrink-0 drop-shadow-[0_6px_14px_rgba(255,107,181,0.35)]`}
+        >
           <defs>
             <linearGradient id={`${uid}-kl`} x1="10" y1="10" x2="62" y2="80" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#FF6BB5" />
@@ -54,16 +54,11 @@ export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' })
             d="M108 16C108 14.9 107.1 14 106 14H85C80.5 14 76.4 16.5 74.2 20.4L55.5 54C49.5 64 40 66.5 34 63.5L49.5 91.5C54 99.5 65.5 99.5 70 91.5L108 16Z"
             fill={`url(#${uid}-kr)`}
           />
-          {/* Playful sunny sparkle star */}
-          <path
-            d="M60 6L62.8 14.2L71 17L62.8 19.8L60 28L57.2 19.8L49 17L57.2 14.2L60 6Z"
-            fill="#FFE14D"
-          />
         </svg>
-      </div>
+      )}
 
       <div className="flex items-center gap-2 leading-none">
-        <span className={`font-display ${titleSize} font-extrabold tracking-[0.04em] text-white`}>
+        <span className={`font-display ${titleSize} font-extrabold tracking-[0.06em] text-white`}>
           VISTUNO
         </span>
         <span

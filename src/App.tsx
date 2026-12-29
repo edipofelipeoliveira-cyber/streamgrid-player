@@ -637,20 +637,6 @@ export default function App() {
 
   // Single active [data-focused="true"] contract + Keyboard / D-Pad navigation per DESIGN.md
   useEffect(() => {
-    const clearFocused = () => {
-      document.querySelectorAll('[data-focused="true"]').forEach((el) => {
-        el.removeAttribute('data-focused');
-      });
-    };
-
-    const onFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement | null;
-      clearFocused();
-      if (target && target.hasAttribute('data-focusable')) {
-        target.setAttribute('data-focused', 'true');
-      }
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
@@ -664,62 +650,11 @@ export default function App() {
       } else if ((e.key === 'r' || e.key === 'R') && previousChannel) {
         e.preventDefault();
         handleSelectChannel(previousChannel);
-      } else if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
-        const focusables = Array.from(document.querySelectorAll<HTMLElement>('[data-focusable="true"]')).filter(
-          (el) => el.offsetParent !== null
-        );
-        if (focusables.length === 0) return;
-        const activeEl = document.activeElement as HTMLElement | null;
-        const idx = activeEl ? focusables.indexOf(activeEl) : -1;
-        if (idx === -1) {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            focusables[0].focus();
-            focusables[0].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-          }
-          return;
-        }
-        e.preventDefault();
-        const currRect = activeEl!.getBoundingClientRect();
-        const cx = currRect.left + currRect.width / 2;
-        const cy = currRect.top + currRect.height / 2;
-
-        let best: HTMLElement | null = null;
-        let bestScore = Infinity;
-
-        for (const cand of focusables) {
-          if (cand === activeEl) continue;
-          const r = cand.getBoundingClientRect();
-          const tx = r.left + r.width / 2;
-          const ty = r.top + r.height / 2;
-          const dx = tx - cx;
-          const dy = ty - cy;
-
-          if (e.key === 'ArrowRight' && dx <= 10) continue;
-          if (e.key === 'ArrowLeft' && dx >= -10) continue;
-          if (e.key === 'ArrowDown' && dy <= 10) continue;
-          if (e.key === 'ArrowUp' && dy >= -10) continue;
-
-          const primary = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? Math.abs(dx) : Math.abs(dy);
-          const secondary = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
-          const score = primary + secondary * 2.4;
-          if (score < bestScore) {
-            bestScore = score;
-            best = cand;
-          }
-        }
-
-        if (best) {
-          best.focus();
-          best.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-        }
       }
     };
 
-    document.addEventListener('focusin', onFocusIn);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('focusin', onFocusIn);
       window.removeEventListener('keydown', onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
