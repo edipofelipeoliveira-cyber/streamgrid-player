@@ -318,6 +318,95 @@ export type PageTransitionStyle = 'slide' | 'zoom' | 'fade';
 export type PageTransitionDurationMs = 550 | 750 | 1000;
 export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
 export type SfxProfileId = 'vistuno' | 'cinema' | 'crystal' | 'retro';
+export type PlayerBufferMode = 'minimal' | 'small' | 'normal' | 'large' | 'xlarge';
+
+export interface PlayerBufferPreset {
+  id: PlayerBufferMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+  hlsMaxBufferLength: number;
+  hlsMaxMaxBufferLength: number;
+  hlsBackBufferLength: number;
+  hlsLiveSyncCount: number;
+  hlsLowLatency: boolean;
+  tsEnableStash: boolean;
+  tsStashInitialSize: number;
+  tsLazyLoadMaxDuration: number;
+}
+
+export const PLAYER_BUFFER_PRESETS: Record<PlayerBufferMode, PlayerBufferPreset> = {
+  minimal: {
+    id: 'minimal',
+    label: 'Mínimo (Sem atraso)',
+    shortLabel: 'Mínimo',
+    description: 'Menor latência possível na TV ao vivo e troca instantânea de canal.',
+    hlsMaxBufferLength: 6,
+    hlsMaxMaxBufferLength: 12,
+    hlsBackBufferLength: 10,
+    hlsLiveSyncCount: 2,
+    hlsLowLatency: true,
+    tsEnableStash: false,
+    tsStashInitialSize: 128 * 1024,
+    tsLazyLoadMaxDuration: 30,
+  },
+  small: {
+    id: 'small',
+    label: 'Pequeno (15s)',
+    shortLabel: 'Pequeno',
+    description: 'Abertura rápida com reserva leve contra pequenas oscilações.',
+    hlsMaxBufferLength: 15,
+    hlsMaxMaxBufferLength: 30,
+    hlsBackBufferLength: 20,
+    hlsLiveSyncCount: 3,
+    hlsLowLatency: true,
+    tsEnableStash: true,
+    tsStashInitialSize: 256 * 1024,
+    tsLazyLoadMaxDuration: 60,
+  },
+  normal: {
+    id: 'normal',
+    label: 'Normal (30s • Padrão)',
+    shortLabel: 'Normal',
+    description: 'Equilíbrio ideal entre abertura rápida e proteção antitravamento.',
+    hlsMaxBufferLength: 30,
+    hlsMaxMaxBufferLength: 60,
+    hlsBackBufferLength: 30,
+    hlsLiveSyncCount: 3,
+    hlsLowLatency: false,
+    tsEnableStash: true,
+    tsStashInitialSize: 384 * 1024,
+    tsLazyLoadMaxDuration: 180,
+  },
+  large: {
+    id: 'large',
+    label: 'Grande (60s)',
+    shortLabel: 'Grande',
+    description: 'Antitravamento reforçado para Wi-Fi instável ou redes congestionadas.',
+    hlsMaxBufferLength: 60,
+    hlsMaxMaxBufferLength: 120,
+    hlsBackBufferLength: 45,
+    hlsLiveSyncCount: 5,
+    hlsLowLatency: false,
+    tsEnableStash: true,
+    tsStashInitialSize: 768 * 1024,
+    tsLazyLoadMaxDuration: 300,
+  },
+  xlarge: {
+    id: 'xlarge',
+    label: 'Máximo (120s)',
+    shortLabel: 'Máximo',
+    description: 'Pré-carregamento máximo para filmes 4K/Full HD em conexões oscilantes.',
+    hlsMaxBufferLength: 120,
+    hlsMaxMaxBufferLength: 240,
+    hlsBackBufferLength: 60,
+    hlsLiveSyncCount: 6,
+    hlsLowLatency: false,
+    tsEnableStash: true,
+    tsStashInitialSize: 1536 * 1024,
+    tsLazyLoadMaxDuration: 600,
+  },
+};
 
 export interface UserPreferences {
   navLayout: 'side' | 'top';
@@ -326,6 +415,7 @@ export interface UserPreferences {
   sfxEnabled: boolean;
   sfxVolume: SfxVolumeLevel;
   sfxProfile: SfxProfileId;
+  playerBufferMode: PlayerBufferMode;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -339,6 +429,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   sfxEnabled: true,
   sfxVolume: 'medium',
   sfxProfile: 'vistuno',
+  playerBufferMode: 'normal',
   home: {
     carouselIntervalSec: 15,
     heroSource: 'all',

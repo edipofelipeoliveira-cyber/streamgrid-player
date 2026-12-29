@@ -2604,6 +2604,10 @@ export default function App() {
           liveChannels={filteredCatalog?.liveChannels}
           channelVariants={fullscreenTarget.mediaType === 'live' ? fullscreenVariants : []}
           previousChannel={previousChannel}
+          bufferMode={userPrefs.playerBufferMode}
+          onChangeBufferMode={(playerBufferMode) =>
+            updateUserPrefs({ ...userPrefs, playerBufferMode })
+          }
           isFavorite={favoritesSet.has(fullscreenTarget.id)}
           onToggleFavorite={() => toggleFavorite(fullscreenTarget.id)}
           onSwitchChannel={(ch) => handleOpenLiveFullscreen(ch)}

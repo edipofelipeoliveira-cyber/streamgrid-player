@@ -20,6 +20,7 @@ import {
   Sparkle,
   SpeakerHigh,
   SpeakerSlash,
+  Stack,
   Television,
   Trash,
   User,
@@ -28,12 +29,14 @@ import {
 import {
   DEFAULT_USER_PREFERENCES,
   MAX_PROFILES,
+  PLAYER_BUFFER_PRESETS,
   SKELETON_THEMES,
   type AccentId,
   type CategoryItem,
   type CustomThemePalette,
   type MetadataSettings,
   type ParentalConfig,
+  type PlayerBufferMode,
   type PlaylistSource,
   type UserPreferences,
   type UserProfile,
@@ -1510,6 +1513,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* ============================================================== */}
           {tab === 'catalogs' && (
             <div className="space-y-4">
+              {/* Player & Buffer (Anti-stutter) */}
+              <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
+                <h3 className="font-display text-[13px] font-semibold text-ink flex items-center gap-2">
+                  <Stack size={15} weight="fill" className="text-accent" />
+                  Player Interno &amp; Buffer (Antitravamento)
+                </h3>
+
+                <TvPillGroup
+                  label="Tamanho do buffer"
+                  hint={PLAYER_BUFFER_PRESETS[userPrefs.playerBufferMode].description}
+                  value={userPrefs.playerBufferMode}
+                  options={(Object.keys(PLAYER_BUFFER_PRESETS) as PlayerBufferMode[]).map((id) => ({
+                    value: id,
+                    label: PLAYER_BUFFER_PRESETS[id].shortLabel,
+                  }))}
+                  onChange={(playerBufferMode) =>
+                    onUpdateUserPrefs({ ...userPrefs, playerBufferMode })
+                  }
+                />
+              </section>
+
               {/* Live TV */}
               <section className="rounded-[12px] bg-surface border border-white/10 p-4 space-y-3">
                 <h3 className="font-display text-[13px] font-semibold text-ink flex items-center gap-2">

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  ArrowSquareOut,
   ArrowsOutSimple,
   CaretDown,
   CaretLeft,
@@ -19,9 +20,17 @@ import {
   PictureInPicture,
   Play,
   SpeakerHigh,
+  Stack,
   X,
 } from '@phosphor-icons/react';
-import type { GroupedLiveVariant, LiveChannel, PlaybackTarget } from '../types/media';
+import {
+  PLAYER_BUFFER_PRESETS,
+  type GroupedLiveVariant,
+  type LiveChannel,
+  type PlaybackTarget,
+  type PlayerBufferMode,
+} from '../types/media';
+import { unwrapProxiedUrl } from '../config/proxy';
 import { VideoSurface, type AspectMode, type MediaTrackOption } from './VideoSurface';
 
 interface FullscreenPlayerModalProps {
@@ -29,6 +38,8 @@ interface FullscreenPlayerModalProps {
   liveChannels?: LiveChannel[];
   channelVariants?: GroupedLiveVariant[];
   previousChannel?: LiveChannel | null;
+  bufferMode?: PlayerBufferMode;
+  onChangeBufferMode?: (mode: PlayerBufferMode) => void;
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onSwitchChannel?: (ch: LiveChannel) => void;
@@ -42,7 +53,7 @@ interface AudioOutputDeviceOption {
   label: string;
 }
 
-type ExtraPanelTab = 'quality' | 'audio' | 'subtitles' | 'video' | null;
+type ExtraPanelTab = 'quality' | 'audio' | 'subtitles' | 'buffer' | 'video' | null;
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '00:00';
@@ -66,6 +77,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   liveChannels = [],
   channelVariants = [],
   previousChannel,
+  bufferMode = 'normal',
+  onChangeBufferMode,
   isFavorite,
   onToggleFavorite,
   onSwitchChannel,
@@ -444,6 +457,18 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             ? `${videoRes.height}p`
             : null;
 
+  const openExternalPlayer = () => {
+    const rawUrl = unwrapProxiedUrl(target.streamUrl || target.fallbackUrl || '');
+    if (!rawUrl) return;
+    try {
+      videoRef.current?.pause();
+    } catch {
+      // ignore
+    }
+    window.open(rawUrl, '_blank', 'noopener,noreferrer');
+    flashSeek('Abrindo no player externo...');
+  };
+
   const toggleSubPanel = (panel: Exclude<ExtraPanelTab, null>) => {
     setActiveSubPanel((prev) => (prev === panel ? null : panel));
   };
@@ -484,6 +509,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           selectedAudioTrack={selectedAudio}
           selectedSubtitleTrack={selectedSubtitle}
           selectedQualityLevel={selectedQuality}
+          bufferMode={bufferMode}
           controls={false}
           hideBuiltInMuteButton={true}
           muted={false}
@@ -898,6 +924,49 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 </div>
               )}
 
+              {activeSubPanel === 'buffer' && (
+                <div className="rounded-[14px] bg-white/[0.06] border border-white/10 p-3 space-y-2.5 max-w-3xl mx-auto">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Stack size={14} className="text-accent" />
+                      Buffer do Player (Antitravamento)
+                    </p>
+                    <span className="text-[11px] font-mono-meta text-white/65 tabular-nums">
+                      {bufferedEnd > currentTime
+                        ? `+${Math.round(bufferedEnd - currentTime)}s pré-carregados`
+                        : PLAYER_BUFFER_PRESETS[bufferMode].label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(PLAYER_BUFFER_PRESETS) as PlayerBufferMode[]).map((modeId) => {
+                      const preset = PLAYER_BUFFER_PRESETS[modeId];
+                      const active = bufferMode === modeId;
+                      return (
+                        <button
+                          key={modeId}
+                          type="button"
+                          data-focusable="true"
+                          onClick={() => {
+                            onChangeBufferMode?.(modeId);
+                            flashSeek(`Buffer: ${preset.shortLabel}`);
+                          }}
+                          className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition ${
+                            active
+                              ? 'bg-accent text-accent-fg font-bold'
+                              : 'bg-white/10 text-white hover:bg-white/15'
+                          }`}
+                        >
+                          {preset.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-white/60 leading-relaxed">
+                    {PLAYER_BUFFER_PRESETS[bufferMode].description}
+                  </p>
+                </div>
+              )}
+
               {activeSubPanel === 'video' && (
                 <div className="rounded-[14px] bg-white/[0.06] border border-white/10 p-3 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -1004,6 +1073,20 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 <button
                   type="button"
                   data-focusable="true"
+                  onClick={() => toggleSubPanel('buffer')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'buffer'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <Stack size={15} weight="duotone" />
+                  <span>Buffer</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-focusable="true"
                   onClick={() => toggleSubPanel('video')}
                   className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
                     activeSubPanel === 'video'
@@ -1055,6 +1138,17 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     className={isFavorite ? 'text-live' : ''}
                   />
                   <span className="hidden sm:inline">{isFavorite ? 'Favorito' : 'Favoritar'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={openExternalPlayer}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
+                  title="Abrir transmissão em player/aba externa"
+                >
+                  <ArrowSquareOut size={15} weight="bold" />
+                  <span>Externo</span>
                 </button>
 
                 <button

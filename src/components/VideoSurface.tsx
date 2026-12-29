@@ -12,6 +12,7 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import { unwrapProxiedUrl } from '../config/proxy';
+import { PLAYER_BUFFER_PRESETS, type PlayerBufferMode } from '../types/media';
 
 export interface MediaTrackOption {
   id: number;
@@ -34,6 +35,7 @@ interface VideoSurfaceProps {
   selectedAudioTrack?: number;
   selectedSubtitleTrack?: number;
   selectedQualityLevel?: number;
+  bufferMode?: PlayerBufferMode;
   hideBuiltInMuteButton?: boolean;
   className?: string;
   compactError?: boolean;
@@ -69,6 +71,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   selectedAudioTrack,
   selectedSubtitleTrack,
   selectedQualityLevel = -1,
+  bufferMode = 'normal',
   hideBuiltInMuteButton = false,
   className = '',
   compactError = false,
@@ -118,6 +121,17 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       videoRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate, isLive, videoRef]);
+
+  // Apply HLS buffer preset dynamically without interrupting active playback
+  useEffect(() => {
+    const h = hlsRef.current;
+    if (!h) return;
+    const preset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
+    h.config.maxBufferLength = preset.hlsMaxBufferLength;
+    h.config.maxMaxBufferLength = preset.hlsMaxMaxBufferLength;
+    h.config.backBufferLength = isLive ? preset.hlsBackBufferLength : Math.max(preset.hlsBackBufferLength, 60);
+    h.config.liveSyncDurationCount = preset.hlsLiveSyncCount;
+  }, [bufferMode, isLive]);
 
   useEffect(() => {
     if (hlsRef.current && typeof selectedAudioTrack === 'number' && selectedAudioTrack >= 0) {
@@ -290,12 +304,19 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       }
     };
 
+    const bufferPreset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
+
     if (isHls && Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: isLive,
-        backBufferLength: isLive ? 30 : 90,
-        maxBufferLength: 30,
+        lowLatencyMode: isLive && bufferPreset.hlsLowLatency,
+        backBufferLength: isLive
+          ? bufferPreset.hlsBackBufferLength
+          : Math.max(bufferPreset.hlsBackBufferLength, 60),
+        maxBufferLength: bufferPreset.hlsMaxBufferLength,
+        maxMaxBufferLength: bufferPreset.hlsMaxMaxBufferLength,
+        liveSyncDurationCount: bufferPreset.hlsLiveSyncCount,
+        maxBufferHole: 0.5,
       });
       hlsRef.current = hls;
       hls.loadSource(activeUrl);
@@ -350,7 +371,13 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     } else if (isTs && mpegts.isSupported()) {
       tsPlayer = mpegts.createPlayer(
         { type: 'mpegts', isLive: true, url: activeUrl },
-        { enableWorker: true, lazyLoadMaxDuration: 3 * 60, seekType: 'range' }
+        {
+          enableWorker: true,
+          enableStashBuffer: bufferPreset.tsEnableStash,
+          stashInitialSize: bufferPreset.tsStashInitialSize,
+          lazyLoadMaxDuration: bufferPreset.tsLazyLoadMaxDuration,
+          seekType: 'range',
+        }
       );
       tsPlayer.attachMediaElement(video);
       tsPlayer.load();

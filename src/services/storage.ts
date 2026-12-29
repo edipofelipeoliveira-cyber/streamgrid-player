@@ -386,6 +386,13 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       parsed.sfxProfile === 'retro'
         ? parsed.sfxProfile
         : 'vistuno';
+    const playerBufferMode =
+      parsed.playerBufferMode === 'minimal' ||
+      parsed.playerBufferMode === 'small' ||
+      parsed.playerBufferMode === 'large' ||
+      parsed.playerBufferMode === 'xlarge'
+        ? parsed.playerBufferMode
+        : 'normal';
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
       pageTransition,
@@ -393,6 +400,7 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       sfxEnabled,
       sfxVolume,
       sfxProfile,
+      playerBufferMode,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),
