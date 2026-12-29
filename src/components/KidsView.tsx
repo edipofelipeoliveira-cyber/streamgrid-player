@@ -1,18 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowCounterClockwise,
   BookOpenText,
+  Check,
   CircleNotch,
+  Eye,
+  EyeSlash,
   FilmSlate,
+  FolderOpen,
   LockKey,
   LockKeyOpen,
   MagnifyingGlass,
   MonitorPlay,
   Palette,
   Play,
-  ShieldCheck,
   ShieldStar,
   SignOut,
-  Smiley,
   Sparkle,
   Star,
   Television,
@@ -26,24 +29,35 @@ import type {
   VodItem,
   WatchHistoryEntry,
 } from '../types/media';
-import { filterKidsCatalog, getKidsCatalogCountsByLevel } from '../utils/kidsFilter';
+import {
+  filterKidsCatalog,
+  getKidsCatalogCountsByLevel,
+  isHardAdultBlocked,
+  isKidsChannel,
+  isKidsMovieByLevel,
+  isKidsSeriesByLevel,
+} from '../utils/kidsFilter';
 import { groupLiveChannels, groupVodItems, smartMatch } from '../utils/dedupe';
 import {
+  buildKidsCategoryKey,
   KIDS_BACKDROPS,
   KIDS_CUSTOM_ASSETS,
   KIDS_FILTER_LEVEL_META,
   loadKidsBackdropId,
+  loadKidsCategoryOverrides,
   loadKidsFilterLevel,
   resolveKidsAssetUrl,
   saveKidsBackdropId,
+  saveKidsCategoryOverrides,
   saveKidsFilterLevel,
   type KidsBackdropId,
+  type KidsCategoryOverrides,
+  type KidsCategoryScope,
   type KidsFilterLevel,
 } from '../config/kidsThemeAssets';
 import { VistunoKidsLogo } from './VistunoKidsLogo';
 import { ScrollRail } from './ScrollRail';
 import { KidsSafetyNoticeModal } from './KidsSafetyNoticeModal';
-import { hasAcceptedKidsNotice } from '../services/storage';
 
 interface KidsViewProps {
   channels: LiveChannel[];
@@ -278,11 +292,19 @@ export const KidsView: React.FC<KidsViewProps> = ({
   const [activeChipId, setActiveChipId] = useState<string | null>(null);
   const [heroIdx, setHeroIdx] = useState(0);
 
-  // 3-Level Kids Filter (chosen on initial entry, adjustable anytime via top bar)
+  // 3-Level Kids Filter + ALWAYS-SHOWN Player Responsibility Disclaimer on entry (no cookie skip)
   const [filterLevel, setFilterLevel] = useState<KidsFilterLevel>(() => loadKidsFilterLevel());
-  const [filterModalMode, setFilterModalMode] = useState<'enter_kids' | 'change_filter' | null>(() =>
-    !hasAcceptedKidsNotice() ? 'enter_kids' : null
+  const [filterModalMode, setFilterModalMode] = useState<'enter_kids' | 'change_filter' | null>(
+    'enter_kids'
   );
+
+  // Parent-managed Kids Folder Overrides (PIN-protected when PIN exists)
+  const [categoryOverrides, setCategoryOverrides] = useState<KidsCategoryOverrides>(() =>
+    loadKidsCategoryOverrides()
+  );
+  const [foldersModalOpen, setFoldersModalOpen] = useState(false);
+  const [foldersScope, setFoldersScope] = useState<KidsCategoryScope>('movies');
+  const [foldersQuery, setFoldersQuery] = useState('');
 
   // Illustrated World Theme (transforms entire Kids design!)
   const [backdropId, setBackdropId] = useState<KidsBackdropId>(() => loadKidsBackdropId());
@@ -302,9 +324,9 @@ export const KidsView: React.FC<KidsViewProps> = ({
   const savedCardKeyRef = useRef<string | null>(null);
 
   // Parental PIN modal state
-  const [pinModal, setPinModal] = useState<'setup_and_lock' | 'unlock_exit' | 'unlock_filter' | null>(
-    null
-  );
+  const [pinModal, setPinModal] = useState<
+    'setup_and_lock' | 'unlock_exit' | 'unlock_filter' | 'unlock_folders' | null
+  >(null);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
 
@@ -325,13 +347,19 @@ export const KidsView: React.FC<KidsViewProps> = ({
     saveKidsBackdropId(next.id);
   };
 
+  const customFoldersCount =
+    categoryOverrides.allowedKeys.length + categoryOverrides.blockedKeys.length;
+
   // Live catalog counts for all 3 levels (computed only when filter modal is open)
   const countsByLevel = useMemo(
-    () => (filterModalMode ? getKidsCatalogCountsByLevel(channels, movies, series) : undefined),
-    [filterModalMode, channels, movies, series]
+    () =>
+      filterModalMode
+        ? getKidsCatalogCountsByLevel(channels, movies, series, categoryOverrides)
+        : undefined,
+    [filterModalMode, channels, movies, series, categoryOverrides]
   );
 
-  // 3-Tier safe Kids catalog filter + dedicated Biblical Cartoons subset
+  // 3-Tier safe Kids catalog filter + parent folder overrides + dedicated Biblical subset
   const {
     kidsChannels,
     kidsMovies,
@@ -340,9 +368,113 @@ export const KidsView: React.FC<KidsViewProps> = ({
     biblicalMovies,
     biblicalSeries,
   } = useMemo(
-    () => filterKidsCatalog(channels, movies, series, filterLevel),
-    [channels, movies, series, filterLevel]
+    () => filterKidsCatalog(channels, movies, series, filterLevel, categoryOverrides),
+    [channels, movies, series, filterLevel, categoryOverrides]
   );
+
+  // Category directory for the "Gerenciar Pastas do Kids" modal (excludes hard +18/porn folders)
+  const folderRows = useMemo(() => {
+    if (!foldersModalOpen) return [];
+    const allowedSet = new Set(categoryOverrides.allowedKeys);
+    const blockedSet = new Set(categoryOverrides.blockedKeys);
+    const map = new Map<
+      string,
+      { key: string; name: string; totalCount: number; autoIncludedCount: number }
+    >();
+
+    if (foldersScope === 'movies') {
+      for (const m of movies) {
+        if (isHardAdultBlocked('', m.categoryName, m.isAdult)) continue;
+        const name = m.categoryName || 'Sem Categoria';
+        const key = buildKidsCategoryKey('movies', name);
+        const cur = map.get(key) || { key, name, totalCount: 0, autoIncludedCount: 0 };
+        cur.totalCount += 1;
+        if (isKidsMovieByLevel(m, filterLevel)) cur.autoIncludedCount += 1;
+        map.set(key, cur);
+      }
+    } else if (foldersScope === 'series') {
+      for (const s of series) {
+        if (isHardAdultBlocked('', s.categoryName)) continue;
+        const name = s.categoryName || 'Sem Categoria';
+        const key = buildKidsCategoryKey('series', name);
+        const cur = map.get(key) || { key, name, totalCount: 0, autoIncludedCount: 0 };
+        cur.totalCount += 1;
+        if (isKidsSeriesByLevel(s, filterLevel)) cur.autoIncludedCount += 1;
+        map.set(key, cur);
+      }
+    } else {
+      for (const c of channels) {
+        if (isHardAdultBlocked('', c.categoryName, c.isAdult)) continue;
+        const name = c.categoryName || 'Sem Categoria';
+        const key = buildKidsCategoryKey('live', name);
+        const cur = map.get(key) || { key, name, totalCount: 0, autoIncludedCount: 0 };
+        cur.totalCount += 1;
+        if (isKidsChannel(c)) cur.autoIncludedCount += 1;
+        map.set(key, cur);
+      }
+    }
+
+    const q = foldersQuery.trim();
+    return Array.from(map.values())
+      .filter((row) => (!q ? true : smartMatch(row.name, q)))
+      .map((row) => {
+        const isManualAllowed = allowedSet.has(row.key);
+        const isManualBlocked = blockedSet.has(row.key);
+        const autoVisible = row.autoIncludedCount > 0;
+        const effectivelyVisible = isManualBlocked
+          ? false
+          : isManualAllowed
+            ? true
+            : autoVisible;
+        return {
+          ...row,
+          isManualAllowed,
+          isManualBlocked,
+          autoVisible,
+          effectivelyVisible,
+        };
+      })
+      .sort((a, b) => {
+        // Show currently visible & customized folders first, then alphabetically
+        if (a.effectivelyVisible !== b.effectivelyVisible) return a.effectivelyVisible ? -1 : 1;
+        if (a.isManualBlocked !== b.isManualBlocked) return a.isManualBlocked ? -1 : 1;
+        return a.name.localeCompare(b.name, 'pt-BR');
+      });
+  }, [foldersModalOpen, foldersScope, foldersQuery, movies, series, channels, filterLevel, categoryOverrides]);
+
+  const toggleFolderVisibility = (
+    key: string,
+    currentlyVisible: boolean,
+    autoVisible: boolean
+  ) => {
+    setCategoryOverrides((prev) => {
+      const allowed = new Set(prev.allowedKeys);
+      const blocked = new Set(prev.blockedKeys);
+      if (currentlyVisible) {
+        // Hide folder
+        allowed.delete(key);
+        if (autoVisible) blocked.add(key);
+        else blocked.delete(key);
+      } else {
+        // Allow folder
+        blocked.delete(key);
+        if (!autoVisible) allowed.add(key);
+        else allowed.delete(key);
+      }
+      const next: KidsCategoryOverrides = {
+        allowedKeys: Array.from(allowed),
+        blockedKeys: Array.from(blocked),
+      };
+      saveKidsCategoryOverrides(next);
+      return next;
+    });
+  };
+
+  const resetFolderOverrides = () => {
+    const empty: KidsCategoryOverrides = { allowedKeys: [], blockedKeys: [] };
+    setCategoryOverrides(empty);
+    saveKidsCategoryOverrides(empty);
+  };
 
   const activeChip = useMemo(
     () => KIDS_QUICK_SEARCH_CHIPS.find((c) => c.id === activeChipId) || null,
@@ -492,7 +624,8 @@ export const KidsView: React.FC<KidsViewProps> = ({
       searchOpen ||
       openSeries ||
       pinModal ||
-      filterModalMode
+      filterModalMode ||
+      foldersModalOpen
     ) {
       return;
     }
@@ -500,7 +633,16 @@ export const KidsView: React.FC<KidsViewProps> = ({
       setHeroIdx((i) => (i + 1) % heroSlides.length);
     }, KIDS_HERO_INTERVAL_MS);
     return () => window.clearInterval(t);
-  }, [heroSlides.length, tab, isFilteringSearch, searchOpen, openSeries, pinModal, filterModalMode]);
+  }, [
+    heroSlides.length,
+    tab,
+    isFilteringSearch,
+    searchOpen,
+    openSeries,
+    pinModal,
+    filterModalMode,
+    foldersModalOpen,
+  ]);
 
   const activeHero = heroSlides[heroIdx % Math.max(1, heroSlides.length)] || null;
 
@@ -544,6 +686,17 @@ export const KidsView: React.FC<KidsViewProps> = ({
     }
   };
 
+  const handleFoldersButtonClick = () => {
+    if (requiresPinToExit) {
+      setPinInput('');
+      setPinError(null);
+      setPinModal('unlock_folders');
+    } else {
+      setFoldersQuery('');
+      setFoldersModalOpen(true);
+    }
+  };
+
   // TV Back button behavior inside Kids
   useEffect(() => {
     const onTvBack = (ev: Event) => {
@@ -552,9 +705,22 @@ export const KidsView: React.FC<KidsViewProps> = ({
         setPinModal(null);
         return;
       }
+      if (foldersModalOpen) {
+        ev.preventDefault();
+        setFoldersModalOpen(false);
+        return;
+      }
       if (filterModalMode === 'change_filter') {
         ev.preventDefault();
         setFilterModalMode(null);
+        return;
+      }
+      if (filterModalMode === 'enter_kids') {
+        ev.preventDefault();
+        if (!isStrictlyLocked) {
+          setFilterModalMode(null);
+          onExitKids();
+        }
         return;
       }
       if (openSeries) {
@@ -582,7 +748,10 @@ export const KidsView: React.FC<KidsViewProps> = ({
     return () => window.removeEventListener('vistuno:tv-back', onTvBack);
   }, [
     pinModal,
+    foldersModalOpen,
     filterModalMode,
+    isStrictlyLocked,
+    onExitKids,
     openSeries,
     searchOpen,
     isFilteringSearch,
@@ -620,6 +789,14 @@ export const KidsView: React.FC<KidsViewProps> = ({
       setPinModal(null);
       setPinInput('');
       setFilterModalMode('change_filter');
+      return;
+    }
+
+    if (pinModal === 'unlock_folders') {
+      setPinModal(null);
+      setPinInput('');
+      setFoldersQuery('');
+      setFoldersModalOpen(true);
       return;
     }
 
@@ -1102,6 +1279,26 @@ export const KidsView: React.FC<KidsViewProps> = ({
               >
                 <ShieldStar size={15} weight="fill" style={{ color: filterMeta.badgeColor }} />
                 <span className="hidden xl:inline text-white/90">{filterMeta.shortLabel}</span>
+              </button>
+
+              {/* Parent-Controlled Kids Folders Manager (PIN-protected when PIN exists) */}
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={handleFoldersButtonClick}
+                title="Gerenciar pastas permitidas ou ocultas no Kids"
+                className="kids-nav-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-[14px] border text-xs font-bold cursor-pointer"
+                style={{
+                  backgroundColor:
+                    customFoldersCount > 0 ? activeWorld.badgeBg : activeWorld.surfaceBg,
+                  borderColor:
+                    customFoldersCount > 0 ? activeWorld.accentHex : activeWorld.borderColor,
+                }}
+              >
+                <FolderOpen size={15} weight="duotone" className="text-amber-300" />
+                <span className="hidden xl:inline text-white/90">
+                  Pastas{customFoldersCount > 0 ? ` (${customFoldersCount})` : ''}
+                </span>
               </button>
 
               {/* Cycle Illustrated Kids World (repaints entire design!) */}
@@ -1877,16 +2074,21 @@ export const KidsView: React.FC<KidsViewProps> = ({
         )}
       </div>
 
-      {/* 3-LEVEL KIDS SAFETY FILTER SELECTOR (Entry + Top Bar Switcher) */}
+      {/* ALWAYS-SHOWN PARENTAL DISCLAIMER + 3-LEVEL KIDS SAFETY FILTER SELECTOR */}
       {filterModalMode && (
         <KidsSafetyNoticeModal
           context={filterModalMode}
           currentLevel={filterLevel}
           countsByLevel={countsByLevel}
+          customFoldersCount={customFoldersCount}
           onConfirm={(chosenLevel) => {
             setFilterLevel(chosenLevel);
             saveKidsFilterLevel(chosenLevel);
             setFilterModalMode(null);
+          }}
+          onOpenFolders={() => {
+            setFilterModalMode(null);
+            handleFoldersButtonClick();
           }}
           onCancel={
             filterModalMode === 'change_filter'
@@ -1899,6 +2101,207 @@ export const KidsView: React.FC<KidsViewProps> = ({
                 : undefined
           }
         />
+      )}
+
+      {/* PIN-PROTECTED KIDS FOLDER MANAGER MODAL ("Gerenciar Pastas do Kids") */}
+      {foldersModalOpen && (
+        <div
+          className="fixed inset-0 z-[72] bg-black/84 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+          onClick={() => setFoldersModalOpen(false)}
+        >
+          <div
+            data-tv-scope="modal"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="vistuno-modal-in w-full sm:max-w-2xl max-h-[88vh] rounded-t-[26px] sm:rounded-[26px] border-2 shadow-2xl overflow-hidden flex flex-col pb-safe sm:pb-0 text-white"
+            style={{
+              backgroundColor: activeWorld.headerBg,
+              borderColor: activeWorld.borderColor,
+            }}
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                  <FolderOpen size={22} weight="duotone" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-display text-base sm:text-lg font-extrabold text-white truncate">
+                    Gerenciar Pastas do VISTUNO KIDS
+                  </h3>
+                  <p className="text-[11.5px] text-white/65 truncate">
+                    Libere ou oculte pastas específicas da sua lista (itens +18 permanecem bloqueados).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => setFoldersModalOpen(false)}
+                className="kids-nav-btn w-9 h-9 rounded-[12px] bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+
+            {/* Scope Tabs + Search + Reset */}
+            <div className="px-5 py-3 border-b border-white/10 space-y-2.5 bg-black/20">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'movies', label: 'Filmes', icon: <FilmSlate size={14} weight="duotone" /> },
+                      { id: 'series', label: 'Séries', icon: <MonitorPlay size={14} weight="duotone" /> },
+                      { id: 'live', label: 'TV Ao Vivo', icon: <Television size={14} weight="duotone" /> },
+                    ] as const
+                  ).map((sc) => {
+                    const active = foldersScope === sc.id;
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        data-focusable="true"
+                        onClick={() => setFoldersScope(sc.id)}
+                        className="kids-nav-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[11px] text-xs font-bold cursor-pointer"
+                        style={{
+                          background: active ? activeWorld.buttonGradient : 'rgba(255,255,255,0.08)',
+                          color: active ? activeWorld.accentFg : 'rgba(255,255,255,0.82)',
+                        }}
+                      >
+                        {sc.icon}
+                        <span>{sc.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {customFoldersCount > 0 && (
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    onClick={resetFolderOverrides}
+                    className="kids-nav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white/85 cursor-pointer"
+                  >
+                    <ArrowCounterClockwise size={13} weight="bold" />
+                    <span>Restaurar padrão ({customFoldersCount})</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <MagnifyingGlass
+                  size={15}
+                  weight="bold"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={foldersQuery}
+                  onChange={(e) => setFoldersQuery(e.target.value)}
+                  placeholder="Filtrar nome da pasta..."
+                  className="w-full pl-9 pr-8 py-2 rounded-[12px] bg-black/35 border border-white/15 text-xs text-white placeholder-white/45 focus:outline-none focus:border-white/40"
+                />
+                {foldersQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFoldersQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-white cursor-pointer"
+                  >
+                    <X size={14} weight="bold" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Folder List */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {folderRows.length === 0 ? (
+                <p className="py-10 text-center text-xs text-white/60">
+                  Nenhuma pasta encontrada nesta categoria.
+                </p>
+              ) : (
+                folderRows.map((row) => (
+                  <button
+                    key={row.key}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() =>
+                      toggleFolderVisibility(row.key, row.effectivelyVisible, row.autoVisible)
+                    }
+                    className="kids-nav-btn w-full flex items-center justify-between gap-3 px-4 py-3 rounded-[15px] border text-left cursor-pointer"
+                    style={{
+                      backgroundColor: row.effectivelyVisible
+                        ? 'rgba(54, 229, 167, 0.11)'
+                        : row.isManualBlocked
+                          ? 'rgba(244, 63, 94, 0.12)'
+                          : 'rgba(0, 0, 0, 0.25)',
+                      borderColor: row.effectivelyVisible
+                        ? 'rgba(54, 229, 167, 0.32)'
+                        : row.isManualBlocked
+                          ? 'rgba(244, 63, 94, 0.32)'
+                          : 'rgba(255, 255, 255, 0.08)',
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-bold text-white truncate">{row.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap text-[11px]">
+                        <span className="text-white/55 font-mono-meta">{row.totalCount} itens</span>
+                        {row.isManualAllowed ? (
+                          <span className="text-emerald-300 font-semibold">• Liberada pelos pais</span>
+                        ) : row.isManualBlocked ? (
+                          <span className="text-rose-300 font-semibold">• Oculta pelos pais</span>
+                        ) : row.autoVisible ? (
+                          <span className="text-sky-300 font-semibold">
+                            • Automática ({filterMeta.shortLabel})
+                          </span>
+                        ) : (
+                          <span className="text-white/45">• Oculta pelo filtro automático</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[11px] font-extrabold ${
+                        row.effectivelyVisible
+                          ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/35'
+                          : 'bg-white/10 text-white/75 border border-white/15'
+                      }`}
+                    >
+                      {row.effectivelyVisible ? (
+                        <>
+                          <Eye size={14} weight="fill" />
+                          <span>Visível</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeSlash size={14} weight="regular" />
+                          <span>Oculta</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-end bg-black/20">
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => setFoldersModalOpen(false)}
+                className="kids-nav-btn inline-flex items-center gap-1.5 px-6 py-2.5 rounded-[12px] text-xs sm:text-sm font-extrabold cursor-pointer"
+                style={{
+                  background: activeWorld.buttonGradient,
+                  color: activeWorld.accentFg,
+                }}
+              >
+                <Check size={15} weight="bold" />
+                <span>Concluir</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* SAFE BUILT-IN KIDS SERIES EPISODE MODAL */}
@@ -2063,7 +2466,9 @@ export const KidsView: React.FC<KidsViewProps> = ({
                 ? 'Criar PIN dos Pais (4 dígitos)'
                 : pinModal === 'unlock_filter'
                   ? 'Digite o PIN para alterar o filtro'
-                  : 'Digite o PIN para voltar ao VISTUNO'}
+                  : pinModal === 'unlock_folders'
+                    ? 'Digite o PIN para gerenciar pastas'
+                    : 'Digite o PIN para voltar ao VISTUNO'}
             </h3>
             <p className="text-xs text-white/70 mt-1">
               {pinModal === 'setup_and_lock'

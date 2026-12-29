@@ -1,5 +1,9 @@
 import type { LiveChannel, SeriesItem, VodItem } from '../types/media';
-import type { KidsFilterLevel } from '../config/kidsThemeAssets';
+import {
+  buildKidsCategoryKey,
+  type KidsCategoryOverrides,
+  type KidsFilterLevel,
+} from '../config/kidsThemeAssets';
 import { normalizeText } from './dedupe';
 
 /**
@@ -769,24 +773,56 @@ function isPreschoolFallbackSeries(s: SeriesItem): boolean {
   return ULTRA_SAFE_PRESCHOOL_FALLBACK_REGEX.test(normalizeText(s.name));
 }
 
+/** Hard porn/+18 safety gate that stays active even on manually-approved folders */
+export function isHardAdultBlocked(
+  name: string,
+  categoryName: string,
+  isAdultFlag?: boolean
+): boolean {
+  if (isAdultFlag) return true;
+  const raw = `${name} ${categoryName}`;
+  return /(\+18|18\+|xxx|x{3,}|\bporno?\b|\badulto?s?\b|\berotic[oa]?\b|\bhentai\b|\bplayboy\b|\bsexy\b|\bputaria\b)/i.test(
+    normalizeText(raw)
+  ) || RAW_SYMBOL_BLOCK_REGEX.test(raw);
+}
+
 export function filterKidsCatalog(
   channels: LiveChannel[],
   movies: VodItem[],
   series: SeriesItem[],
-  level: KidsFilterLevel = 'moderado'
+  level: KidsFilterLevel = 'moderado',
+  overrides?: KidsCategoryOverrides
 ) {
-  const kidsChannels = channels.filter(isKidsChannel);
+  const allowedSet = new Set(overrides?.allowedKeys || []);
+  const blockedSet = new Set(overrides?.blockedKeys || []);
 
-  // Filter Kids movies according to selected safety level
-  let kidsMovies = movies.filter((m) => isKidsMovieByLevel(m, level));
-  // Emergency preschool fallback only if the playlist has ZERO Kids movie matches
-  if (kidsMovies.length === 0) {
+  const kidsChannels = channels.filter((ch) => {
+    const key = buildKidsCategoryKey('live', ch.categoryName);
+    if (blockedSet.has(key)) return false;
+    if (allowedSet.has(key)) return !isHardAdultBlocked(ch.name, ch.categoryName, ch.isAdult);
+    return isKidsChannel(ch);
+  });
+
+  // Filter Kids movies according to selected safety level + parent category overrides
+  let kidsMovies = movies.filter((m) => {
+    const key = buildKidsCategoryKey('movies', m.categoryName);
+    if (blockedSet.has(key)) return false;
+    if (allowedSet.has(key)) return !isHardAdultBlocked(m.name, m.categoryName, m.isAdult);
+    return isKidsMovieByLevel(m, level);
+  });
+  // Emergency preschool fallback only if the playlist has ZERO Kids movie matches & no manual overrides
+  if (kidsMovies.length === 0 && blockedSet.size === 0 && allowedSet.size === 0) {
     kidsMovies = movies.filter(isPreschoolFallbackMovie);
   }
 
-  // Filter Kids series according to selected safety level
-  let kidsSeries = series.filter((s) => isKidsSeriesByLevel(s, level));
-  if (kidsSeries.length === 0) {
+  // Filter Kids series according to selected safety level + parent category overrides
+  let kidsSeries = series.filter((s) => {
+    const key = buildKidsCategoryKey('series', s.categoryName);
+    if (blockedSet.has(key)) return false;
+    if (allowedSet.has(key)) return !isHardAdultBlocked(s.name, s.categoryName);
+    return isKidsSeriesByLevel(s, level);
+  });
+  if (kidsSeries.length === 0 && blockedSet.size === 0 && allowedSet.size === 0) {
     kidsSeries = series.filter(isPreschoolFallbackSeries);
   }
 
@@ -814,15 +850,14 @@ export function filterKidsCatalog(
 export function getKidsCatalogCountsByLevel(
   channels: LiveChannel[],
   movies: VodItem[],
-  series: SeriesItem[]
+  series: SeriesItem[],
+  overrides?: KidsCategoryOverrides
 ): Record<KidsFilterLevel, number> {
-  const chCount = channels.filter(isKidsChannel).length;
   const levels: KidsFilterLevel[] = ['rigoroso', 'moderado', 'leve'];
   const out: Record<KidsFilterLevel, number> = { rigoroso: 0, moderado: 0, leve: 0 };
   for (const lvl of levels) {
-    const mCount = movies.filter((m) => isKidsMovieByLevel(m, lvl)).length;
-    const sCount = series.filter((s) => isKidsSeriesByLevel(s, lvl)).length;
-    out[lvl] = chCount + mCount + sCount;
+    const res = filterKidsCatalog(channels, movies, series, lvl, overrides);
+    out[lvl] = res.kidsChannels.length + res.kidsMovies.length + res.kidsSeries.length;
   }
   return out;
 }

@@ -15,7 +15,6 @@ import { AVATAR_CATALOG, getAvatarById } from '../data/avatars';
 import { ProfileAvatar } from './ProfileAvatar';
 import { VistunoLogo } from './VistunoLogo';
 import { KidsSafetyNoticeModal } from './KidsSafetyNoticeModal';
-import { hasAcceptedKidsNotice } from '../services/storage';
 
 interface ProfileSelectorOverlayProps {
   profiles: UserProfile[];
@@ -333,10 +332,10 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                   aria-checked={isKids}
                   data-focusable="true"
                   onClick={() => {
-                    if (!isKids && !hasAcceptedKidsNotice()) {
+                    if (!isKids) {
                       setShowKidsNotice(true);
                     } else {
-                      setIsKids((v) => !v);
+                      setIsKids(false);
                     }
                   }}
                   className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] bg-canvas hover:bg-elevated border border-white/10 text-left transition cursor-pointer"

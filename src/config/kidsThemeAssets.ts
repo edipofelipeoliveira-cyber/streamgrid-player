@@ -166,6 +166,54 @@ export function resolveKidsAssetUrl(relativePath: string): string {
 
 const KIDS_BG_STORAGE_KEY = 'vistuno_kids_backdrop_v1';
 const KIDS_FILTER_LEVEL_KEY = 'vistuno_kids_filter_level_v1';
+const KIDS_CATEGORY_OVERRIDES_KEY = 'vistuno_kids_category_overrides_v1';
+
+export type KidsCategoryScope = 'movies' | 'series' | 'live';
+
+export interface KidsCategoryOverrides {
+  /** Scoped normalized keys (`movies::...`, `series::...`, `live::...`) explicitly approved by parents */
+  allowedKeys: string[];
+  /** Scoped normalized keys explicitly hidden/blocked by parents */
+  blockedKeys: string[];
+}
+
+export function buildKidsCategoryKey(scope: KidsCategoryScope, categoryName: string): string {
+  const norm = (categoryName || 'sem categoria')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${scope}::${norm}`;
+}
+
+export function loadKidsCategoryOverrides(): KidsCategoryOverrides {
+  try {
+    const raw = window.localStorage.getItem(KIDS_CATEGORY_OVERRIDES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<KidsCategoryOverrides>;
+      return {
+        allowedKeys: Array.isArray(parsed.allowedKeys)
+          ? parsed.allowedKeys.filter((x): x is string => typeof x === 'string')
+          : [],
+        blockedKeys: Array.isArray(parsed.blockedKeys)
+          ? parsed.blockedKeys.filter((x): x is string => typeof x === 'string')
+          : [],
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { allowedKeys: [], blockedKeys: [] };
+}
+
+export function saveKidsCategoryOverrides(overrides: KidsCategoryOverrides): void {
+  try {
+    window.localStorage.setItem(KIDS_CATEGORY_OVERRIDES_KEY, JSON.stringify(overrides));
+  } catch {
+    // ignore
+  }
+}
 
 export function loadKidsBackdropId(): KidsBackdropId {
   try {
