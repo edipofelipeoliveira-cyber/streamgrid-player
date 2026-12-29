@@ -766,44 +766,44 @@ export const KidsView: React.FC<KidsViewProps> = ({
         data-focusable="true"
         data-kids-card-key={cardKey}
         onClick={() => onPlayMovie(g.variants[0].item, g.variants[0].label)}
-        className={`kids-card group text-left cursor-pointer flex flex-col rounded-[20px] ${
-          railMode ? 'shrink-0 w-[142px] sm:w-[166px] lg:w-[180px]' : 'w-full'
+        className={`kids-card group text-left cursor-pointer flex flex-col rounded-[22px] ${
+          railMode ? 'shrink-0 w-[144px] sm:w-[168px] lg:w-[184px]' : 'w-full'
         }`}
       >
-        <div
-          className="vistuno-poster-frame aspect-[2/3] w-full rounded-[20px] border-2 relative overflow-hidden"
-          style={{
-            backgroundColor: activeWorld.surfaceBg,
-            borderColor: activeWorld.borderColor,
-          }}
-        >
-          {g.poster ? (
-            <img
-              src={g.poster}
-              alt={g.cleanTitle}
-              loading="lazy"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/25">
-              <FilmSlate size={34} weight="duotone" />
-            </div>
-          )}
+        <div className="aspect-[2/3] w-full relative">
+          {/* Inner Poster tucked seamlessly behind the 3D ornamental PNG frame */}
+          <div
+            className="absolute inset-[3.2%_4.4%] rounded-[15px] overflow-hidden shadow-md"
+            style={{ backgroundColor: activeWorld.surfaceBg }}
+          >
+            {g.poster ? (
+              <img
+                src={g.poster}
+                alt={g.cleanTitle}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-white/25">
+                <FilmSlate size={34} weight="duotone" />
+              </div>
+            )}
+          </div>
 
-          {/* Optional PNG ornamental card border overlay (auto-activates when user supplies `frame-*.png`) */}
+          {/* 3D World Ornamental PNG Frame (clouds, forest vines, galaxy planet, ocean bubbles & shell) */}
           <KidsOptionalPng
             assetPath={activeWorld.cardFramePng}
-            className="absolute inset-0 w-full h-full object-fill z-10"
+            className="absolute inset-0 w-full h-full object-fill z-10 drop-shadow-[0_8px_16px_rgba(0,0,0,0.42)]"
           />
 
           {isBiblicalBadge && (
-            <span className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-[#1b1404] text-[9px] font-extrabold uppercase tracking-wider shadow">
+            <span className="absolute top-3.5 left-3.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-[#1b1404] text-[9px] font-extrabold uppercase tracking-wider shadow">
               Bíblico
             </span>
           )}
 
           {g.rating && parseFloat(g.rating) > 0 && (
-            <span className="absolute top-2 right-2 z-20 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-black/75 text-amber-300 text-[10px] font-bold font-mono-meta">
+            <span className="absolute bottom-3.5 right-3.5 z-20 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-black/80 text-amber-300 text-[10px] font-bold font-mono-meta shadow">
               <Star size={10} weight="fill" />
               {parseFloat(g.rating).toFixed(1)}
             </span>
@@ -836,38 +836,38 @@ export const KidsView: React.FC<KidsViewProps> = ({
         data-focusable="true"
         data-kids-card-key={cardKey}
         onClick={() => handleOpenKidsSeries(s, cardKey)}
-        className={`kids-card group text-left cursor-pointer flex flex-col rounded-[20px] ${
-          railMode ? 'shrink-0 w-[142px] sm:w-[166px] lg:w-[180px]' : 'w-full'
+        className={`kids-card group text-left cursor-pointer flex flex-col rounded-[22px] ${
+          railMode ? 'shrink-0 w-[144px] sm:w-[168px] lg:w-[184px]' : 'w-full'
         }`}
       >
-        <div
-          className="vistuno-poster-frame aspect-[2/3] w-full rounded-[20px] border-2 relative overflow-hidden"
-          style={{
-            backgroundColor: activeWorld.surfaceBg,
-            borderColor: activeWorld.borderColor,
-          }}
-        >
-          {s.poster ? (
-            <img
-              src={s.poster}
-              alt={s.name}
-              loading="lazy"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/25">
-              <MonitorPlay size={34} weight="duotone" />
-            </div>
-          )}
+        <div className="aspect-[2/3] w-full relative">
+          {/* Inner Poster tucked seamlessly behind the 3D ornamental PNG frame */}
+          <div
+            className="absolute inset-[3.2%_4.4%] rounded-[15px] overflow-hidden shadow-md"
+            style={{ backgroundColor: activeWorld.surfaceBg }}
+          >
+            {s.poster ? (
+              <img
+                src={s.poster}
+                alt={s.name}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-white/25">
+                <MonitorPlay size={34} weight="duotone" />
+              </div>
+            )}
+          </div>
 
-          {/* Optional PNG ornamental card border overlay */}
+          {/* 3D World Ornamental PNG Frame */}
           <KidsOptionalPng
             assetPath={activeWorld.cardFramePng}
-            className="absolute inset-0 w-full h-full object-fill z-10"
+            className="absolute inset-0 w-full h-full object-fill z-10 drop-shadow-[0_8px_16px_rgba(0,0,0,0.42)]"
           />
 
           {isBiblicalBadge && (
-            <span className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-[#1b1404] text-[9px] font-extrabold uppercase tracking-wider shadow">
+            <span className="absolute top-3.5 left-3.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-[#1b1404] text-[9px] font-extrabold uppercase tracking-wider shadow">
               Bíblico
             </span>
           )}

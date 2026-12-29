@@ -497,6 +497,7 @@ export function isBiblicalKidsItem(
 }
 
 export function isKidsChannel(ch: LiveChannel): boolean {
+  if (ch.isAdult) return false;
   if (isBlockedForKids(ch.name, ch.categoryName)) return false;
   const normCat = normalizeText(ch.categoryName);
   const normName = normalizeText(ch.name);
@@ -665,7 +666,11 @@ const TRUSTED_FAMILY_FRANCHISES_REGEX = new RegExp(
 );
 
 export function isKidsMovieByLevel(m: VodItem, level: KidsFilterLevel): boolean {
+  if (m.isAdult) return false;
   if (isBlockedForKids(m.name, m.categoryName, m.plot)) return false;
+  if ((level === 'rigoroso' || level === 'moderado') && /(\+12|12\+|\[12\]|\(12\))/i.test(`${m.name} ${m.categoryName}`)) {
+    return false;
+  }
   if (isBiblicalKidsItem(m.name, m.categoryName, m.plot, false)) return true;
 
   if (level === 'rigoroso') {
@@ -702,6 +707,9 @@ export function isKidsMovieByLevel(m: VodItem, level: KidsFilterLevel): boolean 
 export function isKidsSeriesByLevel(s: SeriesItem, level: KidsFilterLevel): boolean {
   const extra = `${s.genre || ''} ${s.plot || ''}`;
   if (isBlockedForKids(s.name, s.categoryName, extra)) return false;
+  if ((level === 'rigoroso' || level === 'moderado') && /(\+12|12\+|\[12\]|\(12\))/i.test(`${s.name} ${s.categoryName}`)) {
+    return false;
+  }
   if (isBiblicalKidsItem(s.name, s.categoryName, extra, false)) return true;
 
   if (level === 'rigoroso') {

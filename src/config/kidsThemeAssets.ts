@@ -161,7 +161,7 @@ export function resolveKidsAssetUrl(relativePath: string): string {
   const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
   const cleanBase = envBase.replace(/\/+$/, '');
   const cleanPath = relativePath.replace(/^\/+/, '');
-  return `${cleanBase}/${cleanPath}?v=3`;
+  return `${cleanBase}/${cleanPath}?v=4`;
 }
 
 const KIDS_BG_STORAGE_KEY = 'vistuno_kids_backdrop_v1';

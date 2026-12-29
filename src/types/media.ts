@@ -112,6 +112,7 @@ export interface LiveChannel {
   epgChannelId?: string;
   quality?: string;
   hasArchive?: boolean;
+  isAdult?: boolean;
 }
 
 export interface GroupedLiveVariant {
@@ -147,6 +148,7 @@ export interface VodItem {
   duration?: string;
   added?: string;
   containerExt?: string;
+  isAdult?: boolean;
 }
 
 export interface GroupedVodVariant {

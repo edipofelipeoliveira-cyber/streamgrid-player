@@ -80,6 +80,7 @@ interface XtreamLiveStream {
   epg_channel_id?: string;
   category_id?: string;
   tv_archive?: number;
+  is_adult?: string | number;
 }
 
 interface XtreamVodStream {
@@ -90,6 +91,7 @@ interface XtreamVodStream {
   added?: string;
   category_id?: string;
   container_extension?: string;
+  is_adult?: string | number;
 }
 
 interface XtreamSeriesRaw {
@@ -163,6 +165,7 @@ export async function fetchXtreamCatalog(
       categoryName: liveCatName.get(catId) || 'Sem Categoria',
       epgChannelId: s.epg_channel_id || sid,
       hasArchive: s.tv_archive === 1,
+      isAdult: String(s.is_adult || '0') === '1',
     };
   });
 
@@ -185,6 +188,7 @@ export async function fetchXtreamCatalog(
       year: extractYear(v.name || ''),
       added: v.added,
       containerExt: ext,
+      isAdult: String(v.is_adult || '0') === '1',
     };
   });
 
