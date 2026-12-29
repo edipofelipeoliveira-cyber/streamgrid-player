@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-export const VISTUNO_SITE_URL = 'https://vistuno-site-edipofelipeoliveira.vercel.app';
+export const VISTUNO_SITE_URL = 'https://vistuno-site.vercel.app';
 export const CURRENT_TERMS_VERSION = '1.0';
 
 const SUPABASE_URL = 'https://usrcuzaqreenotbclrxf.supabase.co';
