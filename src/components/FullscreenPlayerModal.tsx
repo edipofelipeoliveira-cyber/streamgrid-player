@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
-  ArrowLeft,
   ArrowsOutSimple,
   CaretDown,
   CaretLeft,
@@ -20,7 +19,6 @@ import {
   PictureInPicture,
   Play,
   SpeakerHigh,
-  SpeakerSlash,
   X,
 } from '@phosphor-icons/react';
 import type { GroupedLiveVariant, LiveChannel, PlaybackTarget } from '../types/media';
@@ -95,8 +93,6 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [isScrubbing, setIsScrubbing] = useState(false);
-  const [volume, setVolume] = useState(1);
-  const [isMuted, setIsMuted] = useState(false);
 
   // Video Quality, Tracks, Aspect, Speed & Audio Output state
   const [aspectMode, setAspectMode] = useState<AspectMode>('contain');
@@ -181,23 +177,17 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     };
   }, []);
 
-  // Sync play/pause & volume listeners with <video>
+  // Sync play/pause listeners with <video>
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     const onPlay = () => setIsPaused(false);
     const onPause = () => setIsPaused(true);
-    const onVol = () => {
-      setVolume(v.volume);
-      setIsMuted(v.muted || v.volume === 0);
-    };
     v.addEventListener('play', onPlay);
     v.addEventListener('pause', onPause);
-    v.addEventListener('volumechange', onVol);
     return () => {
       v.removeEventListener('play', onPlay);
       v.removeEventListener('pause', onPause);
-      v.removeEventListener('volumechange', onVol);
     };
   }, [target.id]);
 
@@ -234,30 +224,6 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     setCurrentTime(nextSec);
     if (v && Number.isFinite(nextSec)) {
       v.currentTime = nextSec;
-    }
-    revealHud();
-  };
-
-  const handleVolumeChange = (nextVol: number) => {
-    const v = videoRef.current;
-    setVolume(nextVol);
-    setIsMuted(nextVol === 0);
-    if (v) {
-      v.volume = nextVol;
-      v.muted = nextVol === 0;
-    }
-    revealHud();
-  };
-
-  const toggleMute = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    const nextMuted = !v.muted;
-    v.muted = nextMuted;
-    setIsMuted(nextMuted);
-    if (!nextMuted && v.volume === 0) {
-      v.volume = 0.7;
-      setVolume(0.7);
     }
     revealHud();
   };
@@ -541,6 +507,11 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             if (Number.isFinite(dur) && dur > 0) setDuration(dur);
             onProgress?.(sec, dur);
           }}
+          onFatalError={() => {
+            setShowHud(false);
+            setShowMoreTray(false);
+            setActiveSubPanel(null);
+          }}
         />
       </div>
 
@@ -623,26 +594,16 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             </div>
           )}
 
-          {/* Layer 1 Essential Bar ONLY: Back, -10s / Play / +10s (or CH-/CH+), and subtle "↓ Mais opções" */}
-          <div className="flex items-center justify-between gap-3 pt-0.5">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={onClose}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition"
-                title="Sair do player (Voltar)"
-              >
-                <ArrowLeft size={17} weight="bold" />
-              </button>
-
+          {/* Layer 1 Essential Bar ONLY: Centered -10s / Play / +10s (or CH- / Play / CH+) + Centered "Mais opções" */}
+          <div className="flex flex-col items-center gap-2 pt-0.5">
+            <div className="flex items-center justify-center gap-2.5">
               {canSeekTimeline ? (
                 <>
                   <button
                     type="button"
                     data-focusable="true"
                     onClick={() => seekBy(-10)}
-                    className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition"
+                    className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition"
                     title="Voltar 10 segundos"
                   >
                     <ArrowCounterClockwise size={15} weight="bold" />
@@ -655,13 +616,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     data-focusable="true"
                     data-tv-autofocus="true"
                     onClick={togglePlayPause}
-                    className="w-11 h-11 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg hover:brightness-105 cursor-pointer"
+                    className="w-12 h-12 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg hover:brightness-105 cursor-pointer"
                     title={isPaused ? 'Reproduzir' : 'Pausar'}
                   >
                     {isPaused ? (
-                      <Play size={20} weight="fill" className="ml-0.5" />
+                      <Play size={21} weight="fill" className="ml-0.5" />
                     ) : (
-                      <Pause size={20} weight="fill" />
+                      <Pause size={21} weight="fill" />
                     )}
                   </button>
 
@@ -669,7 +630,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                     type="button"
                     data-focusable="true"
                     onClick={() => seekBy(10)}
-                    className="inline-flex items-center gap-1 px-2.5 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition"
+                    className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition"
                     title="Avançar 10 segundos"
                   >
                     <span>10s</span>
@@ -678,55 +639,56 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 </>
               ) : (
                 <>
+                  {onSwitchChannel && liveChannels.length > 1 && (
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={() =>
+                        onSwitchChannel(
+                          liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length]
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <CaretLeft size={14} weight="bold" />
+                      <span>CH-</span>
+                    </button>
+                  )}
+
                   <button
                     ref={playBtnRef}
                     type="button"
                     data-focusable="true"
                     data-tv-autofocus="true"
                     onClick={togglePlayPause}
-                    className="w-11 h-11 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg hover:brightness-105 cursor-pointer"
+                    className="w-12 h-12 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg hover:brightness-105 cursor-pointer"
                     title={isPaused ? 'Reproduzir' : 'Pausar'}
                   >
                     {isPaused ? (
-                      <Play size={20} weight="fill" className="ml-0.5" />
+                      <Play size={21} weight="fill" className="ml-0.5" />
                     ) : (
-                      <Pause size={20} weight="fill" />
+                      <Pause size={21} weight="fill" />
                     )}
                   </button>
 
                   {onSwitchChannel && liveChannels.length > 1 && (
-                    <div className="flex items-center gap-1.5 ml-1">
-                      <button
-                        type="button"
-                        data-focusable="true"
-                        onClick={() =>
-                          onSwitchChannel(
-                            liveChannels[(currentIdx - 1 + liveChannels.length) % liveChannels.length]
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
-                      >
-                        <CaretLeft size={14} weight="bold" />
-                        <span>CH-</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-focusable="true"
-                        onClick={() =>
-                          onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])
-                        }
-                        className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
-                      >
-                        <span>CH+</span>
-                        <CaretRight size={14} weight="bold" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={() =>
+                        onSwitchChannel(liveChannels[(currentIdx + 1) % liveChannels.length])
+                      }
+                      className="inline-flex items-center gap-1 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      <span>CH+</span>
+                      <CaretRight size={14} weight="bold" />
+                    </button>
                   )}
                 </>
               )}
             </div>
 
-            {/* Subtle Layer-2 Reveal Hint (Press ↓ once more or click!) */}
+            {/* Subtle Centered Layer-2 Reveal Hint (Press ↓ once more or click!) */}
             <button
               type="button"
               data-focusable="true"
@@ -737,13 +699,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                   return next;
                 });
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold text-white/65 hover:text-white hover:bg-white/10 transition cursor-pointer"
             >
               <span>{showMoreTray ? 'Ocultar opções' : 'Mais opções'}</span>
               {showMoreTray ? (
-                <CaretUp size={13} weight="bold" className="text-accent" />
+                <CaretUp size={12} weight="bold" className="text-accent" />
               ) : (
-                <CaretDown size={13} weight="bold" className="text-accent" />
+                <CaretDown size={12} weight="bold" className="text-accent" />
               )}
             </button>
           </div>
@@ -994,157 +956,126 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 </div>
               )}
 
-              {/* Layer 2 Compact Bottom Action Strip */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    ref={firstTrayBtnRef}
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => toggleSubPanel('quality')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
-                      activeSubPanel === 'quality'
-                        ? 'bg-accent text-accent-fg font-bold'
-                        : 'bg-white/10 hover:bg-white/18 text-white'
-                    }`}
-                  >
-                    <Monitor size={15} weight="duotone" />
-                    <span>Qualidade</span>
-                  </button>
+              {/* Layer 2 Compact Centered Bottom Action Strip (no volume bar) */}
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <button
+                  ref={firstTrayBtnRef}
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => toggleSubPanel('quality')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'quality'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <Monitor size={15} weight="duotone" />
+                  <span>Qualidade</span>
+                </button>
 
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => toggleSubPanel('audio')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
-                      activeSubPanel === 'audio'
-                        ? 'bg-accent text-accent-fg font-bold'
-                        : 'bg-white/10 hover:bg-white/18 text-white'
-                    }`}
-                  >
-                    <Headphones size={15} weight="duotone" />
-                    <span>Áudio &amp; Saída</span>
-                  </button>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => toggleSubPanel('audio')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'audio'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <Headphones size={15} weight="duotone" />
+                  <span>Áudio &amp; Saída</span>
+                </button>
 
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => toggleSubPanel('subtitles')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
-                      activeSubPanel === 'subtitles'
-                        ? 'bg-accent text-accent-fg font-bold'
-                        : 'bg-white/10 hover:bg-white/18 text-white'
-                    }`}
-                  >
-                    <ClosedCaptioning size={15} weight="duotone" />
-                    <span>Legendas</span>
-                  </button>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => toggleSubPanel('subtitles')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'subtitles'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <ClosedCaptioning size={15} weight="duotone" />
+                  <span>Legendas</span>
+                </button>
 
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => toggleSubPanel('video')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
-                      activeSubPanel === 'video'
-                        ? 'bg-accent text-accent-fg font-bold'
-                        : 'bg-white/10 hover:bg-white/18 text-white'
-                    }`}
-                  >
-                    <CornersOut size={15} weight="duotone" />
-                    <span>Tela &amp; Velocidade</span>
-                  </button>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => toggleSubPanel('video')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'video'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <CornersOut size={15} weight="duotone" />
+                  <span>Tela &amp; Velocidade</span>
+                </button>
 
-                  {target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel && (
-                    <button
-                      type="button"
-                      data-focusable="true"
-                      onClick={() => {
-                        setActiveSubPanel(null);
-                        setShowChannelDrawer((s) => !s);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <ListBullets size={15} weight="bold" />
-                      <span>Guia Canais</span>
-                    </button>
-                  )}
-
-                  {target.mediaType === 'live' && previousChannel && onRecallPrevious && (
-                    <button
-                      type="button"
-                      data-focusable="true"
-                      onClick={onRecallPrevious}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <ClockCounterClockwise size={15} />
-                      <span>Canal Anterior</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {/* Volume control tucked cleanly inside Layer 2 */}
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] bg-white/10">
-                    <button
-                      type="button"
-                      data-focusable="true"
-                      onClick={toggleMute}
-                      className="text-white hover:text-accent cursor-pointer"
-                      title={isMuted ? 'Ativar som' : 'Silenciar'}
-                    >
-                      {isMuted ? (
-                        <SpeakerSlash size={16} weight="fill" className="text-amber-300" />
-                      ) : (
-                        <SpeakerHigh size={16} weight="fill" className="text-accent" />
-                      )}
-                    </button>
-                    <input
-                      type="range"
-                      aria-label="Volume"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={isMuted ? 0 : volume}
-                      onChange={(e) => handleVolumeChange(Number(e.target.value))}
-                      className="hidden sm:block w-20 accent-accent cursor-pointer"
-                    />
-                  </div>
-
+                {target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel && (
                   <button
                     type="button"
                     data-focusable="true"
-                    onClick={onToggleFavorite}
+                    onClick={() => {
+                      setActiveSubPanel(null);
+                      setShowChannelDrawer((s) => !s);
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
-                    title="Favoritar"
                   >
-                    <Heart
-                      size={15}
-                      weight={isFavorite ? 'fill' : 'regular'}
-                      className={isFavorite ? 'text-live' : ''}
-                    />
-                    <span className="hidden sm:inline">{isFavorite ? 'Favorito' : 'Favoritar'}</span>
+                    <ListBullets size={15} weight="bold" />
+                    <span>Guia Canais</span>
                   </button>
+                )}
 
+                {target.mediaType === 'live' && previousChannel && onRecallPrevious && (
                   <button
                     type="button"
                     data-focusable="true"
-                    onClick={togglePiP}
-                    className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-white/10 hover:bg-white/18 text-white cursor-pointer"
-                    title="Picture-in-Picture"
+                    onClick={onRecallPrevious}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
                   >
-                    <PictureInPicture size={16} weight="regular" />
+                    <ClockCounterClockwise size={15} />
+                    <span>Canal Anterior</span>
                   </button>
+                )}
 
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={toggleBrowserFullscreen}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-white/10 hover:bg-white/18 text-white cursor-pointer"
-                    title="Tela Cheia (F)"
-                  >
-                    <ArrowsOutSimple size={16} weight="bold" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={onToggleFavorite}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/18 text-xs font-semibold text-white cursor-pointer"
+                  title="Favoritar"
+                >
+                  <Heart
+                    size={15}
+                    weight={isFavorite ? 'fill' : 'regular'}
+                    className={isFavorite ? 'text-live' : ''}
+                  />
+                  <span className="hidden sm:inline">{isFavorite ? 'Favorito' : 'Favoritar'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={togglePiP}
+                  className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-white/10 hover:bg-white/18 text-white cursor-pointer"
+                  title="Picture-in-Picture"
+                >
+                  <PictureInPicture size={16} weight="regular" />
+                </button>
+
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={toggleBrowserFullscreen}
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] bg-white/10 hover:bg-white/18 text-white cursor-pointer"
+                  title="Tela Cheia (F)"
+                >
+                  <ArrowsOutSimple size={16} weight="bold" />
+                </button>
               </div>
             </div>
           )}
