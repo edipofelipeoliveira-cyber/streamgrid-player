@@ -198,48 +198,105 @@ function parseXmltvDate(raw: string): number {
   return Number.isNaN(parsed) ? Date.now() : parsed;
 }
 
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .trim();
+}
+
 export function parseXmltvContent(xmlContent: string): Record<string, EpgProgram[]> {
   const epgByChannel: Record<string, EpgProgram[]> = {};
+  const now = Date.now();
+  const minWindow = now - 4 * 3600 * 1000;
+  const maxWindow = now + 28 * 3600 * 1000;
+
+  const pushProgram = (
+    channelId: string,
+    start: number,
+    end: number,
+    title: string,
+    description?: string,
+    category?: string
+  ) => {
+    if (end < minWindow || start > maxWindow) return;
+    const prog: EpgProgram = {
+      id: `${channelId}:${start}`,
+      channelId,
+      title: title || 'Programação',
+      description,
+      start,
+      end,
+      category,
+    };
+    if (!epgByChannel[channelId]) epgByChannel[channelId] = [];
+    epgByChannel[channelId].push(prog);
+
+    const lower = channelId.toLowerCase().trim();
+    if (lower && lower !== channelId) {
+      if (!epgByChannel[lower]) epgByChannel[lower] = [];
+      epgByChannel[lower].push(prog);
+    }
+  };
+
   try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlContent, 'text/xml');
-    const nodes = doc.getElementsByTagName('programme');
-    const now = Date.now();
-    const minWindow = now - 6 * 3600 * 1000;
-    const maxWindow = now + 24 * 3600 * 1000;
+    // Fast streaming regex parser for large Xtream XMLTV dumps (>1.5MB) so UI stays 60fps
+    if (xmlContent.length > 1_500_000) {
+      const progRegex = /<programme\s+([^>]+)>([\s\S]*?)<\/programme>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = progRegex.exec(xmlContent)) !== null) {
+        const attrs = match[1];
+        const body = match[2];
+        const chMatch = attrs.match(/channel="([^"]+)"/i);
+        const startMatch = attrs.match(/start="([^"]+)"/i);
+        const stopMatch = attrs.match(/stop="([^"]+)"/i);
+        if (!chMatch || !startMatch || !stopMatch) continue;
 
-    for (let i = 0; i < nodes.length; i++) {
-      const node = nodes[i];
-      const channelId = node.getAttribute('channel');
-      const startAttr = node.getAttribute('start');
-      const stopAttr = node.getAttribute('stop');
-      if (!channelId || !startAttr || !stopAttr) continue;
+        const start = parseXmltvDate(startMatch[1]);
+        const end = parseXmltvDate(stopMatch[1]);
+        if (end < minWindow || start > maxWindow) continue;
 
-      const start = parseXmltvDate(startAttr);
-      const end = parseXmltvDate(stopAttr);
-      if (end < minWindow || start > maxWindow) continue;
+        const titleMatch = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const descMatch = body.match(/<desc[^>]*>([\s\S]*?)<\/desc>/i);
+        const catMatch = body.match(/<category[^>]*>([\s\S]*?)<\/category>/i);
 
-      const title = node.getElementsByTagName('title')[0]?.textContent?.trim() || 'Programação';
-      const desc = node.getElementsByTagName('desc')[0]?.textContent?.trim();
-      const cat = node.getElementsByTagName('category')[0]?.textContent?.trim();
+        pushProgram(
+          decodeXmlEntities(chMatch[1]),
+          start,
+          end,
+          titleMatch ? decodeXmlEntities(titleMatch[1]) : 'Programação',
+          descMatch ? decodeXmlEntities(descMatch[1]) : undefined,
+          catMatch ? decodeXmlEntities(catMatch[1]) : undefined
+        );
+      }
+    } else {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlContent, 'text/xml');
+      const nodes = doc.getElementsByTagName('programme');
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        const channelId = node.getAttribute('channel');
+        const startAttr = node.getAttribute('start');
+        const stopAttr = node.getAttribute('stop');
+        if (!channelId || !startAttr || !stopAttr) continue;
 
-      if (!epgByChannel[channelId]) epgByChannel[channelId] = [];
-      epgByChannel[channelId].push({
-        id: `${channelId}:${start}`,
-        channelId,
-        title,
-        description: desc,
-        start,
-        end,
-        category: cat,
-      });
+        const start = parseXmltvDate(startAttr);
+        const end = parseXmltvDate(stopAttr);
+        const title = node.getElementsByTagName('title')[0]?.textContent?.trim() || 'Programação';
+        const desc = node.getElementsByTagName('desc')[0]?.textContent?.trim();
+        const cat = node.getElementsByTagName('category')[0]?.textContent?.trim();
+        pushProgram(channelId, start, end, title, desc, cat);
+      }
     }
 
     for (const key of Object.keys(epgByChannel)) {
       epgByChannel[key].sort((a, b) => a.start - b.start);
     }
   } catch {
-    // Return empty on malformed XML
+    // Return partial or empty on malformed XML
   }
   return epgByChannel;
 }

@@ -362,12 +362,19 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
     const sfxEnabled = typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true;
     const sfxVolume =
       parsed.sfxVolume === 'soft' || parsed.sfxVolume === 'crisp' ? parsed.sfxVolume : 'medium';
+    const sfxProfile =
+      parsed.sfxProfile === 'cinema' ||
+      parsed.sfxProfile === 'crystal' ||
+      parsed.sfxProfile === 'retro'
+        ? parsed.sfxProfile
+        : 'vistuno';
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
       pageTransition,
       pageTransitionDurationMs,
       sfxEnabled,
       sfxVolume,
+      sfxProfile,
       home: {
         ...DEFAULT_USER_PREFERENCES.home,
         ...(parsed.home || {}),

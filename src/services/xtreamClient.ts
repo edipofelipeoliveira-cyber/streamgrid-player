@@ -8,7 +8,7 @@ import type {
   VodItem,
   XtreamConfig,
 } from '../types/media';
-import { applyProxy } from './m3uParser';
+import { applyProxy, parseXmltvContent } from './m3uParser';
 import { extractYear } from '../utils/dedupe';
 import { shouldProxyMediaUrl } from '../config/proxy';
 
@@ -288,6 +288,36 @@ export async function fetchXtreamSeriesEpisodes(
     }
   }
   return result;
+}
+
+/**
+ * Fetches full XMLTV EPG guide for ALL channels from an Xtream Codes server (`xmltv.php`).
+ * Designed for 24-hour IndexedDB caching and silent background updates on app boot.
+ */
+export async function fetchXtreamFullXmltvEpg(
+  config: XtreamConfig
+): Promise<Record<string, EpgProgram[]>> {
+  const base = normalizeBaseUrl(config.serverUrl);
+  const params = new URLSearchParams({
+    username: config.username.trim(),
+    password: config.password.trim(),
+  });
+  const directUrl = `${base}/xmltv.php?${params.toString()}`;
+  const targetUrl = applyProxy(directUrl, config.proxyUrl);
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 35000);
+  try {
+    const res = await fetch(targetUrl, { signal: controller.signal });
+    if (!res.ok) return {};
+    const xml = await res.text();
+    if (!xml || !xml.includes('<programme')) return {};
+    return parseXmltvContent(xml);
+  } catch {
+    return {};
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 export async function fetchXtreamShortEpg(

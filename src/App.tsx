@@ -86,8 +86,13 @@ import {
   createDemoPlaylistSource,
   DEMO_PLAYLIST_ID,
 } from './services/demoCatalog';
-import { fetchM3uCatalog } from './services/m3uParser';
-import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
+import { applyProxy, fetchM3uCatalog, parseXmltvContent } from './services/m3uParser';
+import {
+  fetchXtreamCatalog,
+  fetchXtreamFullXmltvEpg,
+  fetchXtreamSeriesEpisodes,
+  fetchXtreamShortEpg,
+} from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
 import { applyThemeToDocument, resolveActivePalette } from './utils/themeEngine';
 import { configureSfx, playSfx } from './utils/sfxEngine';
@@ -602,8 +607,8 @@ export default function App() {
 
   // Sync per-profile UI SFX settings & attach global tactile navigation audio listeners
   useEffect(() => {
-    configureSfx(userPrefs.sfxEnabled, userPrefs.sfxVolume);
-  }, [userPrefs.sfxEnabled, userPrefs.sfxVolume]);
+    configureSfx(userPrefs.sfxEnabled, userPrefs.sfxVolume, userPrefs.sfxProfile);
+  }, [userPrefs.sfxEnabled, userPrefs.sfxVolume, userPrefs.sfxProfile]);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -1237,21 +1242,122 @@ export default function App() {
     showToast(`"${ch.name}" adicionado ao Multi-Tela.`);
   };
 
+  const epgInFlightRef = useRef<string | null>(null);
+
+  // Automatic 24-hour EPG Cache & Renewal Engine for ALL channels
+  const ensureFreshEpg = useCallback(
+    async (pl: PlaylistSource, currentCat: PlaylistCatalog, force = false) => {
+      if (pl.type === 'demo') return;
+      const EPG_TTL_MS = 24 * 60 * 60 * 1000;
+      const now = Date.now();
+      const hasPrograms = Object.keys(currentCat.epgByChannel || {}).length > 0;
+      const isFresh = Boolean(currentCat.epgSyncedAt && now - currentCat.epgSyncedAt < EPG_TTL_MS);
+
+      if (!force && hasPrograms && isFresh) return;
+      if (epgInFlightRef.current === pl.id) return;
+
+      epgInFlightRef.current = pl.id;
+      try {
+        let fetchedEpg: Record<string, import('./types/media').EpgProgram[]> = {};
+
+        if (pl.type === 'xtream' && pl.xtream) {
+          fetchedEpg = await fetchXtreamFullXmltvEpg(pl.xtream);
+
+          // Fallback: if server blocks/limits xmltv.php, prefetch short EPG for the first 30 live channels in batches
+          if (Object.keys(fetchedEpg).length === 0 && currentCat.liveChannels.length > 0) {
+            const sample = currentCat.liveChannels.slice(0, 30);
+            const batchSize = 5;
+            for (let i = 0; i < sample.length; i += batchSize) {
+              const chunk = sample.slice(i, i + batchSize);
+              const results = await Promise.all(
+                chunk.map(async (ch) => ({
+                  ch,
+                  progs: await fetchXtreamShortEpg(pl.xtream!, ch.id),
+                }))
+              );
+              for (const { ch, progs } of results) {
+                if (progs.length > 0) {
+                  const key = ch.epgChannelId || ch.id;
+                  fetchedEpg[key] = progs;
+                  fetchedEpg[ch.id] = progs;
+                }
+              }
+            }
+          }
+        } else if (pl.type === 'm3u' && pl.m3u?.epgUrl) {
+          const targetUrl = applyProxy(pl.m3u.epgUrl, pl.m3u.proxyUrl);
+          const res = await fetch(targetUrl);
+          if (res.ok) {
+            const xml = await res.text();
+            fetchedEpg = parseXmltvContent(xml);
+          }
+        }
+
+        const stampedAt = Date.now();
+        setCatalog((prev) => {
+          if (!prev || prev.playlistId !== pl.id) return prev;
+          const mergedEpg =
+            Object.keys(fetchedEpg).length > 0
+              ? { ...prev.epgByChannel, ...fetchedEpg }
+              : prev.epgByChannel;
+          const updated: PlaylistCatalog = {
+            ...prev,
+            epgByChannel: mergedEpg,
+            epgSyncedAt: stampedAt,
+          };
+          void saveCatalogCache(updated);
+          return updated;
+        });
+      } catch {
+        // Silent background EPG failure; keep cached EPG intact
+      } finally {
+        if (epgInFlightRef.current === pl.id) {
+          epgInFlightRef.current = null;
+        }
+      }
+    },
+    []
+  );
+
+  // Schedule automatic 24h EPG refresh whenever activePlaylist + catalog are ready
+  useEffect(() => {
+    if (!activePlaylist || !catalog || catalog.playlistId !== activePlaylist.id) return;
+    if (activePlaylist.type === 'demo') return;
+
+    const EPG_TTL_MS = 24 * 60 * 60 * 1000;
+    const age = catalog.epgSyncedAt ? Date.now() - catalog.epgSyncedAt : EPG_TTL_MS;
+    const hasPrograms = Object.keys(catalog.epgByChannel || {}).length > 0;
+
+    if (!hasPrograms || age >= EPG_TTL_MS) {
+      void ensureFreshEpg(activePlaylist, catalog, false);
+      return;
+    }
+
+    const remainingMs = Math.max(60_000, Math.min(EPG_TTL_MS - age, 24 * 60 * 60 * 1000));
+    const timer = window.setTimeout(() => {
+      void ensureFreshEpg(activePlaylist, catalog, true);
+    }, remainingMs);
+
+    return () => window.clearTimeout(timer);
+  }, [activePlaylist, catalog?.playlistId, catalog?.epgSyncedAt, ensureFreshEpg]);
+
   const handleRequestShortEpg = async (ch: LiveChannel) => {
     if (!activePlaylist || activePlaylist.type !== 'xtream' || !activePlaylist.xtream) return;
     const programs = await fetchXtreamShortEpg(activePlaylist.xtream, ch.id);
     if (programs.length > 0) {
-      setCatalog((prev) =>
-        prev
-          ? {
-              ...prev,
-              epgByChannel: {
-                ...prev.epgByChannel,
-                [ch.epgChannelId || ch.id]: programs,
-              },
-            }
-          : prev
-      );
+      setCatalog((prev) => {
+        if (!prev) return prev;
+        const next: PlaylistCatalog = {
+          ...prev,
+          epgByChannel: {
+            ...prev.epgByChannel,
+            [ch.epgChannelId || ch.id]: programs,
+            [ch.id]: programs,
+          },
+        };
+        void saveCatalogCache(next);
+        return next;
+      });
     }
   };
 

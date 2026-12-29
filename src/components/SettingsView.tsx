@@ -598,7 +598,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     data-sfx="none"
                     onClick={() => {
                       const nextEnabled = !userPrefs.sfxEnabled;
-                      configureSfx(nextEnabled, userPrefs.sfxVolume);
+                      configureSfx(nextEnabled, userPrefs.sfxVolume, userPrefs.sfxProfile);
                       onUpdateUserPrefs({ ...userPrefs, sfxEnabled: nextEnabled });
                       if (nextEnabled) playSfx('toggleOn', true);
                     }}
@@ -616,6 +616,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 {userPrefs.sfxEnabled && (
                   <>
+                    <div className="pt-2 border-t border-white/[0.07] space-y-2">
+                      <div>
+                        <p className="text-[12.5px] font-semibold text-ink">Perfil de som (4 estilos)</p>
+                        <p className="text-[11px] text-muted mt-0.5">
+                          Escolha a assinatura acústica da navegação — toque para ouvir na hora.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(
+                          [
+                            {
+                              id: 'vistuno',
+                              label: 'Vistuno Clássico',
+                              desc: 'Toque orgânico de vidro e madeira suave (estilo tvOS).',
+                            },
+                            {
+                              id: 'cinema',
+                              label: 'Cinema OLED',
+                              desc: 'Subgrave aveludado e profundo de sala de cinema.',
+                            },
+                            {
+                              id: 'crystal',
+                              label: 'Cristal Studio',
+                              desc: 'Harmônicos cristalinos, leves e arejados.',
+                            },
+                            {
+                              id: 'retro',
+                              label: 'TV Retrô',
+                              desc: 'Cliques táteis rápidos e tons limpos nostálgicos.',
+                            },
+                          ] as const
+                        ).map((prof) => {
+                          const active = (userPrefs.sfxProfile || 'vistuno') === prof.id;
+                          return (
+                            <button
+                              key={prof.id}
+                              type="button"
+                              data-sfx="none"
+                              onClick={() => {
+                                configureSfx(true, userPrefs.sfxVolume, prof.id);
+                                onUpdateUserPrefs({ ...userPrefs, sfxProfile: prof.id });
+                                playSfx('select', true);
+                              }}
+                              className={`p-3 rounded-[10px] border text-left transition cursor-pointer flex items-center justify-between gap-2.5 ${
+                                active
+                                  ? 'bg-elevated border-accent'
+                                  : 'bg-canvas border-white/10 hover:bg-elevated'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-ink">{prof.label}</p>
+                                <p className="text-[10.5px] text-muted mt-0.5 leading-snug">{prof.desc}</p>
+                              </div>
+                              {active && <Check size={14} weight="bold" className="text-accent shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <div className="pt-2 border-t border-white/[0.07]">
                       <TvPillGroup
                         label="Volume dos efeitos"
@@ -627,7 +687,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           { value: 'crisp', label: 'Nítido' },
                         ]}
                         onChange={(sfxVolume) => {
-                          configureSfx(true, sfxVolume);
+                          configureSfx(true, sfxVolume, userPrefs.sfxProfile);
                           onUpdateUserPrefs({ ...userPrefs, sfxVolume });
                           playSfx('select', true);
                         }}

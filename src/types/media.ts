@@ -208,6 +208,7 @@ export interface EpgProgram {
 export interface PlaylistCatalog {
   playlistId: string;
   syncedAt: number;
+  epgSyncedAt?: number;
   liveCategories: CategoryItem[];
   liveChannels: LiveChannel[];
   vodCategories: CategoryItem[];
@@ -316,6 +317,7 @@ export interface LivePreferences {
 export type PageTransitionStyle = 'slide' | 'zoom' | 'fade';
 export type PageTransitionDurationMs = 550 | 750 | 1000;
 export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
+export type SfxProfileId = 'vistuno' | 'cinema' | 'crystal' | 'retro';
 
 export interface UserPreferences {
   navLayout: 'side' | 'top';
@@ -323,6 +325,7 @@ export interface UserPreferences {
   pageTransitionDurationMs: PageTransitionDurationMs;
   sfxEnabled: boolean;
   sfxVolume: SfxVolumeLevel;
+  sfxProfile: SfxProfileId;
   home: HomePreferences;
   movies: MoviesPreferences;
   series: SeriesPreferences;
@@ -335,6 +338,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   pageTransitionDurationMs: 550,
   sfxEnabled: true,
   sfxVolume: 'medium',
+  sfxProfile: 'vistuno',
   home: {
     carouselIntervalSec: 12,
     heroSource: 'all',

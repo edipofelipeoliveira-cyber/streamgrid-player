@@ -185,10 +185,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     return allGrouped.find((g) => g.variants.some((v) => v.channel.id === activeChannel.id)) || null;
   }, [activeChannel, groupedChannels, channels, groupDuplicates]);
 
+  const lookupChannelEpg = (epgId?: string, altEpgId?: string, channelId?: string): EpgProgram[] => {
+    const keys = [
+      epgId,
+      epgId?.toLowerCase().trim(),
+      altEpgId,
+      altEpgId?.toLowerCase().trim(),
+      channelId,
+    ];
+    for (const k of keys) {
+      if (k && epgByChannel[k] && epgByChannel[k].length > 0) {
+        return epgByChannel[k];
+      }
+    }
+    return [];
+  };
+
   const activeEpgList = activeChannel
-    ? epgByChannel[activeChannel.epgChannelId || ''] ||
-      epgByChannel[activeGroup?.epgChannelId || ''] ||
-      epgByChannel[activeChannel.id]
+    ? lookupChannelEpg(activeChannel.epgChannelId, activeGroup?.epgChannelId, activeChannel.id)
     : undefined;
   const currentProgram = getCurrentProgram(activeEpgList, now);
 
@@ -573,32 +587,17 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           ))}
         </div>
 
-        {/* DESKTOP / TV TOOLBAR + EPG HEADER (>= md only — mobile stays ultra-clean!) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2.5 bg-canvas border-b border-white/10 flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3 flex-1 min-w-[200px]">
-            {prefs.viewMode === 'epg' && (
-              <div className="hidden lg:flex items-center gap-4 flex-1">
-                <span className="text-xs font-semibold text-accent capitalize whitespace-nowrap tabular-nums w-40 shrink-0">
-                  {todayFormatted}
-                </span>
-                <div className="grid grid-cols-4 flex-1 text-[11px] text-muted font-mono tabular-nums">
-                  {timelineTicks.map((tk) => (
-                    <span key={tk}>{formatClock(tk)}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="relative flex-1 lg:flex-none lg:w-52">
-              <MagnifyingGlass size={15} weight="regular" className="text-muted absolute left-2.5 top-2" />
-              <input
-                type="text"
-                value={channelQuery}
-                onChange={(e) => setChannelQuery(e.target.value)}
-                placeholder="Filtrar canal..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs text-ink placeholder-muted"
-              />
-            </div>
+        {/* DESKTOP / TV TOOLBAR (>= md only — clean single row, separated from EPG time ruler!) */}
+        <div className="hidden md:flex shrink-0 px-4 py-2 bg-canvas border-b border-white/[0.08] items-center justify-between gap-3">
+          <div className="relative w-64 lg:w-72">
+            <MagnifyingGlass size={15} weight="regular" className="text-muted absolute left-2.5 top-2" />
+            <input
+              type="text"
+              value={channelQuery}
+              onChange={(e) => setChannelQuery(e.target.value)}
+              placeholder="Filtrar canal..."
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs text-ink placeholder-muted"
+            />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -665,6 +664,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* DEDICATED FULL-WIDTH EPG TIME RULER (aligned 1:1 with the channel column & EPG timeline bars — ZERO overlapping numbers!) */}
+        {prefs.viewMode === 'epg' && (
+          <div className="hidden md:flex shrink-0 px-4 py-2 bg-surface/60 border-b border-white/[0.08] items-center">
+            <div className="md:w-72 shrink-0 pr-3 border-r border-white/10 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-accent capitalize whitespace-nowrap font-mono-meta">
+                {todayFormatted}
+              </span>
+            </div>
+            <div className="flex-1 pl-3 grid grid-cols-4 gap-2 text-[11.5px] text-muted font-mono-meta">
+              {timelineTicks.map((tk) => (
+                <span key={tk} className="whitespace-nowrap">
+                  {formatClock(tk)}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* INLINE LIVE TV PREFERENCES */}
         {prefsOpen && (
@@ -787,11 +804,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   !parentalUnlocked &&
                   isItemRestricted(group.cleanName, group.categoryId, group.categoryName, parentalConfig);
                 const primaryCh = (isSelected && activeChannel) || group.variants[0].channel;
-                const chPrograms =
-                  epgByChannel[group.epgChannelId || ''] ||
-                  epgByChannel[primaryCh.epgChannelId || ''] ||
-                  epgByChannel[primaryCh.id] ||
-                  [];
+                const chPrograms = lookupChannelEpg(group.epgChannelId, primaryCh.epgChannelId, primaryCh.id);
                 const liveProg = getCurrentProgram(chPrograms, now);
                 const livePct = liveProg
                   ? Math.max(0, Math.min(100, ((now - liveProg.start) / Math.max(1, liveProg.end - liveProg.start)) * 100))

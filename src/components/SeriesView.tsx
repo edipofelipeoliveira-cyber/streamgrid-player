@@ -214,6 +214,275 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   const activeSeriesBackdrop = upgradeKnownImageUrl(activeSeries?.backdrop || activeSeries?.poster, 'w1280');
   const currentEpisodes = seasonsMap[selectedSeason] || [];
 
+  // Map episode history progress for visual resume bars + smart "Continuar" CTA
+  const episodeProgressMap = useMemo(() => {
+    const map = new Map<string, { pct: number; watchedAt: number }>();
+    for (const h of history) {
+      if (h.mediaType !== 'series') continue;
+      const pct =
+        h.durationSec && h.progressSec
+          ? Math.max(0, Math.min(100, Math.round((h.progressSec / h.durationSec) * 100)))
+          : 0;
+      map.set(h.id, { pct, watchedAt: h.watchedAt });
+    }
+    return map;
+  }, [history]);
+
+  const primaryEpisode = useMemo(() => {
+    if (!activeSeries || currentEpisodes.length === 0) return null;
+    // Prefer the most recently watched episode in this season if present
+    let bestEp: SeriesEpisode | null = null;
+    let bestTs = 0;
+    for (const ep of currentEpisodes) {
+      const rec = episodeProgressMap.get(`${activeSeries.id}:${ep.id}`);
+      if (rec && rec.watchedAt > bestTs) {
+        bestTs = rec.watchedAt;
+        bestEp = ep;
+      }
+    }
+    return bestEp || currentEpisodes[0];
+  }, [activeSeries, currentEpisodes, episodeProgressMap]);
+
+  // 10-FOOT INTEGRATED CINEMA SERIES DETAIL (stays inside `data-tv-zone="content"` so Side/Top Nav stays directly reachable!)
+  if (activeSeries) {
+    const isFav = favorites.has(activeSeries.id);
+    const primaryProg = primaryEpisode ? episodeProgressMap.get(`${activeSeries.id}:${primaryEpisode.id}`) : undefined;
+    const isResumePrimary = Boolean(primaryProg && primaryProg.pct > 3 && primaryProg.pct < 95);
+
+    return (
+      <div
+        data-tv-zone="content"
+        className="flex-1 flex flex-col min-w-0 min-h-0 overflow-y-auto bg-canvas text-ink vistuno-trans-fade"
+      >
+        {/* Luminous Feathered Series Hero Header */}
+        <div className="relative shrink-0 overflow-hidden border-b border-white/[0.06]">
+          {activeSeriesBackdrop && (
+            <img
+              src={activeSeriesBackdrop}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover object-[68%_22%] brightness-[1.12] contrast-[1.04] saturate-[1.06] pointer-events-none"
+              style={{
+                maskImage: 'linear-gradient(90deg, transparent 0%, black 22%, black 88%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 22%, black 88%, transparent 100%)',
+              }}
+            />
+          )}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.86) 28%, rgb(var(--bg-canvas-rgb) / 0.34) 58%, rgb(var(--bg-canvas-rgb) / 0.14) 84%, var(--bg-canvas) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(0deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.65) 18%, transparent 55%, rgb(var(--bg-canvas-rgb) / 0.45) 100%)',
+            }}
+          />
+
+          <div className="relative z-10 px-6 sm:px-10 lg:px-12 pt-5 pb-6 space-y-4">
+            {/* Top Utility Row */}
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => setActiveSeries(null)}
+                className="tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/80 hover:bg-elevated backdrop-blur-md border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
+              >
+                <ArrowLeft size={15} weight="bold" />
+                <span>Voltar às séries</span>
+              </button>
+
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => onToggleFavorite(activeSeries.id)}
+                className={`tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-xs font-semibold transition-colors cursor-pointer ${
+                  isFav
+                    ? 'bg-accent/20 border-accent text-accent'
+                    : 'bg-surface/80 hover:bg-elevated border-white/12 text-ink'
+                }`}
+              >
+                <BookmarkSimple size={15} weight={isFav ? 'fill' : 'regular'} />
+                <span>{isFav ? 'Na Minha Lista' : 'Minha Lista'}</span>
+              </button>
+            </div>
+
+            {/* Series Identity & Synopsis */}
+            <div className="max-w-2xl space-y-2.5">
+              <h1
+                className="font-display font-bold text-ink tracking-[-0.03em] leading-[1.06] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
+                style={{ fontSize: 'clamp(1.65rem, 3.2vw, 2.75rem)' }}
+              >
+                {activeSeries.name}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm font-medium text-muted">
+                {activeSeries.rating && parseFloat(activeSeries.rating) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-elevated/90 border border-white/12 text-ink text-xs font-bold font-mono-meta">
+                    <Star size={11} weight="fill" className="text-amber-400" />
+                    {parseFloat(activeSeries.rating).toFixed(1)}
+                  </span>
+                )}
+                {activeSeries.year && <span className="font-mono-meta text-ink/90">{activeSeries.year}</span>}
+                <span className="text-ink/85">{activeSeries.genre || activeSeries.categoryName}</span>
+                {seasonNumbers.length > 0 && (
+                  <span className="font-mono-meta text-muted">
+                    • {seasonNumbers.length} {seasonNumbers.length === 1 ? 'temporada' : 'temporadas'}
+                  </span>
+                )}
+              </div>
+
+              {activeSeries.plot && (
+                <p className="text-sm text-ink/85 leading-relaxed line-clamp-3 max-w-2xl drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                  {activeSeries.plot}
+                </p>
+              )}
+            </div>
+
+            {/* Primary CTA + Season Selector Bar */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {primaryEpisode && (
+                <button
+                  type="button"
+                  data-focusable="true"
+                  data-tv-autofocus="true"
+                  onClick={() => onPlayEpisode(activeSeries, primaryEpisode)}
+                  className="vistuno-btn-primary inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-accent text-accent-fg text-sm font-bold shadow-[0_10px_28px_rgba(0,0,0,0.42)] hover:brightness-105 cursor-pointer"
+                >
+                  <Play size={16} weight="fill" />
+                  <span>
+                    {isResumePrimary ? 'Continuar' : 'Assistir'} T{primaryEpisode.season} • E
+                    {String(primaryEpisode.episodeNum).padStart(2, '0')}
+                  </span>
+                </button>
+              )}
+
+              {seasonNumbers.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+                  {seasonNumbers.map((sn) => {
+                    const epCount = (seasonsMap[sn] || []).length;
+                    const active = selectedSeason === sn;
+                    return (
+                      <button
+                        key={sn}
+                        type="button"
+                        data-focusable="true"
+                        onClick={() => setSelectedSeason(sn)}
+                        className={`tv-compact-focus shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-elevated text-ink ring-1 ring-accent/70 font-bold'
+                            : 'bg-surface/80 hover:bg-elevated border border-white/10 text-muted hover:text-ink'
+                        }`}
+                      >
+                        <span>Temporada {sn}</span>
+                        {epCount > 0 && (
+                          <span className="text-[11px] font-mono-meta opacity-70">{epCount}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Cinema Episodes Selector (generous inner padding + inset TV focus — ZERO clipping on E01!) */}
+        <div className="px-6 sm:px-10 lg:px-12 pt-5 pb-12">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="font-display text-base sm:text-lg font-bold text-ink">
+              Episódios — Temporada {selectedSeason}
+            </h2>
+            {!loadingEpisodes && currentEpisodes.length > 0 && (
+              <span className="text-xs font-mono-meta text-muted">
+                {currentEpisodes.length} {currentEpisodes.length === 1 ? 'episódio' : 'episódios'}
+              </span>
+            )}
+          </div>
+
+          {loadingEpisodes ? (
+            <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted">
+              <CircleNotch size={30} weight="bold" className="animate-spin text-accent" />
+              <span className="text-sm font-medium text-ink">Carregando episódios...</span>
+            </div>
+          ) : currentEpisodes.length === 0 ? (
+            <p className="py-16 text-center text-sm text-muted">
+              Nenhum episódio disponível para esta temporada.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 max-w-7xl">
+              {currentEpisodes.map((ep) => {
+                const prog = episodeProgressMap.get(`${activeSeries.id}:${ep.id}`);
+                const pct = prog?.pct || 0;
+                const cleanTitle = formatCleanEpisodeTitle(activeSeries.name, ep.title, ep.episodeNum);
+                return (
+                  <button
+                    key={ep.id}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => onPlayEpisode(activeSeries, ep)}
+                    className="tv-episode-card group flex items-center gap-4 p-3.5 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.08] text-left cursor-pointer transition-all duration-200"
+                  >
+                    <div className="w-36 sm:w-44 aspect-video rounded-[10px] bg-canvas overflow-hidden shrink-0 relative flex items-center justify-center ring-1 ring-white/[0.08]">
+                      {ep.thumbnail || activeSeries.poster ? (
+                        <img
+                          src={ep.thumbnail || activeSeries.poster}
+                          alt={cleanTitle}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <Play size={22} weight="fill" className="text-accent" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-[6px] bg-black/80 backdrop-blur-sm text-white text-[10px] font-bold font-mono-meta">
+                        E{String(ep.episodeNum).padStart(2, '0')}
+                      </span>
+                      <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                        <span className="w-10 h-10 rounded-full bg-accent text-accent-fg flex items-center justify-center shadow-lg">
+                          <Play size={16} weight="fill" className="ml-0.5" />
+                        </span>
+                      </span>
+                      {pct > 2 && (
+                        <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20">
+                          <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center gap-2 text-[11px] font-mono-meta text-muted">
+                        <span className="text-accent font-semibold">
+                          EPISÓDIO {String(ep.episodeNum).padStart(2, '0')}
+                        </span>
+                        {ep.duration && <span>• {ep.duration}</span>}
+                        {pct > 3 && pct < 95 && <span className="text-ink/75">• {pct}%</span>}
+                      </div>
+                      <p className="text-sm sm:text-[15px] font-semibold text-ink line-clamp-1 group-hover:text-accent transition-colors">
+                        {cleanTitle}
+                      </p>
+                      {ep.plot && (
+                        <p className="text-xs text-muted line-clamp-2 leading-relaxed">{ep.plot}</p>
+                      )}
+                    </div>
+
+                    <span className="hidden sm:flex w-10 h-10 rounded-full bg-accent/12 text-accent group-hover:bg-accent group-hover:text-accent-fg items-center justify-center shrink-0 transition-colors">
+                      <Play size={16} weight="fill" className="ml-0.5" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* LEFT 10-FOOT CATEGORIES ZONE */}
@@ -488,169 +757,6 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           )}
         </div>
       </div>
-
-      {/* 10-FOOT FULLSCREEN CINEMA SERIES DETAIL & EPISODES SCREEN */}
-      {activeSeries && (
-        <div
-          data-tv-scope="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeSeries.name}
-          className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col overflow-hidden vistuno-trans-fade"
-        >
-          {/* Top Cinema Backdrop Header */}
-          <div className="relative shrink-0 overflow-hidden border-b border-white/[0.08]">
-            {activeSeriesBackdrop && (
-              <img
-                src={activeSeriesBackdrop}
-                alt=""
-                aria-hidden="true"
-                className="absolute right-0 top-0 h-full w-[65%] object-cover object-center opacity-55 pointer-events-none"
-              />
-            )}
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  'linear-gradient(90deg, var(--bg-canvas) 0%, var(--bg-canvas) 34%, rgb(var(--bg-canvas-rgb) / 0.62) 64%, rgb(var(--bg-canvas-rgb) / 0.18) 100%)',
-              }}
-            />
-
-            <div className="relative z-10 px-6 sm:px-12 lg:px-16 py-6 sm:py-8 pt-safe space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="max-w-2xl space-y-2">
-                  <h1
-                    className="font-display font-bold text-ink tracking-[-0.03em] leading-tight"
-                    style={{ fontSize: 'clamp(1.6rem, 3.4vw, 2.75rem)' }}
-                  >
-                    {activeSeries.name}
-                  </h1>
-                  <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-muted">
-                    {activeSeries.rating && parseFloat(activeSeries.rating) > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-elevated border border-white/12 text-ink text-xs font-bold font-mono-meta">
-                        <Star size={11} weight="fill" className="text-amber-400" />
-                        {parseFloat(activeSeries.rating).toFixed(1)}
-                      </span>
-                    )}
-                    {activeSeries.year && <span className="font-mono-meta text-ink/90">{activeSeries.year}</span>}
-                    <span className="text-ink/80">{activeSeries.genre || activeSeries.categoryName}</span>
-                  </div>
-                  {activeSeries.plot && (
-                    <p className="text-sm text-ink/80 leading-relaxed line-clamp-3 max-w-2xl">
-                      {activeSeries.plot}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => onToggleFavorite(activeSeries.id)}
-                    aria-label={favorites.has(activeSeries.id) ? 'Remover da Minha lista' : 'Adicionar à Minha lista'}
-                    className={`w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
-                      favorites.has(activeSeries.id)
-                        ? 'bg-accent/20 border-accent text-accent'
-                        : 'bg-surface/85 border-white/12 text-ink hover:bg-elevated'
-                    }`}
-                  >
-                    <BookmarkSimple size={19} weight={favorites.has(activeSeries.id) ? 'fill' : 'regular'} />
-                  </button>
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={() => setActiveSeries(null)}
-                    aria-label="Voltar"
-                    className="w-11 h-11 rounded-full bg-surface/85 hover:bg-elevated border border-white/12 text-ink flex items-center justify-center cursor-pointer transition-colors"
-                  >
-                    <ArrowLeft size={19} weight="bold" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Season Selector Pills */}
-              {seasonNumbers.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
-                  {seasonNumbers.map((sn) => (
-                    <button
-                      key={sn}
-                      type="button"
-                      data-focusable="true"
-                      onClick={() => setSelectedSeason(sn)}
-                      className={`tv-compact-focus shrink-0 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
-                        selectedSeason === sn
-                          ? 'bg-accent text-accent-fg font-bold'
-                          : 'bg-surface/85 hover:bg-elevated border border-white/10 text-ink/80'
-                      }`}
-                    >
-                      Temporada {sn}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Episodes List (100% D-Pad navigable) */}
-          <div className="flex-1 overflow-y-auto px-6 sm:px-12 lg:px-16 py-6 pb-safe">
-            {loadingEpisodes ? (
-              <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted">
-                <CircleNotch size={30} weight="bold" className="animate-spin text-accent" />
-                <span className="text-sm font-medium text-ink">Carregando episódios...</span>
-              </div>
-            ) : currentEpisodes.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted">
-                Nenhum episódio disponível para esta temporada.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-w-6xl">
-                {currentEpisodes.map((ep, idx) => (
-                  <button
-                    key={ep.id}
-                    type="button"
-                    data-focusable="true"
-                    data-tv-autofocus={idx === 0 ? 'true' : undefined}
-                    onClick={() => onPlayEpisode(activeSeries, ep)}
-                    className="vistuno-card-surface group flex items-center gap-4 p-3.5 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.08] text-left cursor-pointer"
-                  >
-                    <div className="w-32 sm:w-36 aspect-video rounded-[10px] bg-canvas overflow-hidden shrink-0 relative flex items-center justify-center">
-                      {ep.thumbnail || activeSeries.poster ? (
-                        <img
-                          src={ep.thumbnail || activeSeries.poster}
-                          alt={ep.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                      ) : (
-                        <Play size={22} weight="fill" className="text-accent" />
-                      )}
-                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-[5px] bg-black/80 text-white text-[10px] font-bold font-mono-meta">
-                        E{String(ep.episodeNum).padStart(2, '0')}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm sm:text-[15px] font-semibold text-ink truncate group-hover:text-accent transition-colors">
-                        {formatCleanEpisodeTitle(activeSeries.name, ep.title, ep.episodeNum)}
-                      </p>
-                      {ep.plot && (
-                        <p className="text-xs text-muted line-clamp-2 leading-relaxed">{ep.plot}</p>
-                      )}
-                      {ep.duration && (
-                        <p className="text-[11px] text-muted font-mono-meta">{ep.duration}</p>
-                      )}
-                    </div>
-
-                    <span className="w-10 h-10 rounded-full bg-accent/15 text-accent group-hover:bg-accent group-hover:text-accent-fg flex items-center justify-center shrink-0 transition-colors">
-                      <Play size={16} weight="fill" className="ml-0.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

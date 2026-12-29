@@ -531,6 +531,34 @@ p {
   outline-offset: 2px !important;
 }
 
+/* Navigation Dock Focus Contract (Top & Side): ZERO clipped cyan borders — clean illuminated highlight on pre-selected icon/item */
+[data-tv-zone="nav"] button[data-focused="true"],
+[data-tv-zone="nav"] button:focus-visible {
+  transform: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  filter: brightness(1.18);
+}
+
+[data-tv-zone="nav"] button[data-tv-active="true"][data-focused="true"],
+[data-tv-zone="nav"] button[data-tv-active="true"]:focus-visible {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* Series Episode Card Focus Contract: Inset crisp cinema focus — NEVER clips top/side edges on Episode 1 */
+.tv-episode-card[data-focused="true"],
+.tv-episode-card:focus-visible {
+  transform: translateY(-2px) !important;
+  outline: none !important;
+  background-color: var(--bg-elevated) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-primary),
+    0 16px 34px rgba(0, 0, 0, 0.56) !important;
+}
+
 /* Category Sidebar Focus Contract: Inset crisp TV highlight so focus NEVER gets clipped by overflow-y scroll containers */
 [data-tv-zone="categories"] button[data-focused="true"],
 [data-tv-zone="categories"] button:focus-visible {
