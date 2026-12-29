@@ -1093,7 +1093,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <SlidersHorizontal size={13} weight="regular" className="text-accent/85" />
           <span className="hidden sm:inline">Seções</span>
         </button>
-        {heroArtUrl && !heroImgFailed ? (
+        {activeHero?.kind === 'promo' && activeHero.promoSlide ? (
+          <>
+            {/* Always render fallback gradient underneath so there is zero flash while image loads */}
+            <div
+              className="absolute inset-0"
+              style={{ background: activeHero.promoSlide.fallbackGradient }}
+            />
+            {heroArtUrl && !heroImgFailed && (
+              <img
+                key={`promo-${activeHero.id}-${heroArtUrl}`}
+                src={heroArtUrl}
+                alt={activeHero.title}
+                onError={() => setHeroImgFailed(true)}
+                className="absolute inset-0 w-full h-full object-cover object-right lg:object-center opacity-100 brightness-[1.06] contrast-[1.03]"
+              />
+            )}
+          </>
+        ) : heroArtUrl && !heroImgFailed ? (
           <>
             <img
               key={`${activeHero?.id}-${heroArtUrl}`}
@@ -1156,21 +1173,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             )}
           </>
-        ) : activeHero?.promoSlide ? (
-          <div
-            className="absolute inset-0"
-            style={{ background: activeHero.promoSlide.fallbackGradient }}
-          />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-surface via-canvas to-canvas" />
         )}
 
-        {/* Luminous Cinema Edge Feathering — keeps artwork bright and vivid while softly melting ALL 4 borders into --bg-canvas */}
+        {/* Luminous Cinema Edge Feathering — softer right edge on promo banners so full 16:9 illustrations shine clearly */}
         <div
           className="absolute inset-0 z-[5] pointer-events-none"
           style={{
             background:
-              'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.78) 24%, rgb(var(--bg-canvas-rgb) / 0.22) 48%, transparent 66%, transparent 86%, rgb(var(--bg-canvas-rgb) / 0.72) 96%, var(--bg-canvas) 100%)',
+              activeHero?.kind === 'promo'
+                ? 'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.72) 22%, rgb(var(--bg-canvas-rgb) / 0.16) 44%, transparent 58%, transparent 94%, rgb(var(--bg-canvas-rgb) / 0.55) 100%)'
+                : 'linear-gradient(90deg, var(--bg-canvas) 0%, rgb(var(--bg-canvas-rgb) / 0.78) 24%, rgb(var(--bg-canvas-rgb) / 0.22) 48%, transparent 66%, transparent 86%, rgb(var(--bg-canvas-rgb) / 0.72) 96%, var(--bg-canvas) 100%)',
           }}
         />
         <div

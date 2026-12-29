@@ -13,11 +13,11 @@ export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' })
   const [markFailed, setMarkFailed] = useState(false);
   const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
   const base = envBase.replace(/\/+$/, '');
-  const customKidsLogoUrl = `${base}/kids/logo-kids-custom.png`;
+  const customKidsLogoUrl = `${base}/kids/logo-kids-custom.png?v=2`;
   const kidsMarkUrl = `${base}/vistuno-kids-mark.png`;
   const uid = React.useId();
 
-  const customImgHeight = size === 'sm' ? 'h-8' : size === 'lg' ? 'h-20 sm:h-24' : 'h-10 sm:h-11';
+  const customImgHeight = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-24 sm:h-28' : 'h-11 sm:h-12';
   const imgHeight = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-16 sm:h-20' : 'h-9 sm:h-10';
   const iconDim = size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-16 h-16' : 'w-9 h-9';
   const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-3xl sm:text-4xl' : 'text-xl';

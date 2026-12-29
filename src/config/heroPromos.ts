@@ -48,5 +48,5 @@ export const HERO_PROMO_SLIDES: HeroPromoSlide[] = [
 
 export function resolvePromoImageUrl(fileName: string): string {
   const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
-  return `${envBase.replace(/\/+$/, '')}/promos/${fileName}`;
+  return `${envBase.replace(/\/+$/, '')}/promos/${fileName}?v=2`;
 }

@@ -690,7 +690,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
       className="flex-1 flex flex-col min-h-0 kids-universe-bg overflow-hidden text-white relative"
       style={{ backgroundImage: activeBackdrop.fallbackGradient }}
     >
-      {/* ILLUSTRATED KIDS BACKGROUND LAYER (Pre-wired for Nano Banana `public/kids/bg-*.png`) */}
+      {/* ILLUSTRATED KIDS BACKGROUND LAYER (Pre-wired for Nano Banana `public/kids/bg-*.jpg`) */}
       {!bgImageBroken && (
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
           <img
@@ -700,13 +700,13 @@ export const KidsView: React.FC<KidsViewProps> = ({
             onError={() =>
               setBgImgFailedMap((prev) => ({ ...prev, [activeBackdrop.id]: true }))
             }
-            className="w-full h-full object-cover object-center opacity-50 transition-opacity duration-700"
+            className="w-full h-full object-cover object-center opacity-65 transition-opacity duration-700"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(10,16,42,0.52) 0%, rgba(11,17,44,0.68) 46%, rgba(9,14,36,0.88) 100%)',
+                'linear-gradient(180deg, rgba(10,16,42,0.40) 0%, rgba(11,17,44,0.58) 46%, rgba(9,14,36,0.84) 100%)',
             }}
           />
         </div>
@@ -767,7 +767,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                         assetPath={item.assetPath}
                         alt={item.label}
                         fallback={item.fallbackIcon}
-                        sizeClass="w-5 h-5"
+                        sizeClass="w-6 h-6"
                       />
                     </span>
                     <span>{item.label}</span>
@@ -834,7 +834,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                     assetPath={KIDS_CUSTOM_ASSETS.icons.pin}
                     alt="PIN"
                     fallback={<LockKey size={15} weight="duotone" className="text-[#25DCC3]" />}
-                    sizeClass="w-4 h-4"
+                    sizeClass="w-5 h-5"
                   />
                   <span className="hidden sm:inline">Criar PIN</span>
                 </button>
@@ -989,11 +989,11 @@ export const KidsView: React.FC<KidsViewProps> = ({
                   </div>
                 )}
 
-                {/* Floating Alpha Character peeking playfully in the Hero corner (once generated) */}
+                {/* Floating Alpha Character peeking playfully in the Hero corner */}
                 <KidsAlphaMascot
                   assetPath={KIDS_CUSTOM_ASSETS.characters.fox}
                   alt="Mascote Raposa Kids"
-                  className="hidden md:block absolute right-8 lg:right-14 bottom-12 w-36 lg:w-44 h-36 lg:h-44 z-10 kids-mascot-float"
+                  className="hidden md:block absolute right-8 lg:right-14 bottom-10 w-36 lg:w-48 h-auto z-10 kids-mascot-float"
                 />
 
                 {/* Hero Foreground Content */}
@@ -1106,7 +1106,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                         <KidsAlphaMascot
                           assetPath={KIDS_CUSTOM_ASSETS.characters.bunny}
                           alt=""
-                          className="w-8 h-8 ml-1"
+                          className="w-10 h-10 sm:w-11 sm:h-11 ml-1"
                         />
                       }
                     >
@@ -1163,7 +1163,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       <KidsAlphaMascot
                         assetPath={KIDS_CUSTOM_ASSETS.characters.dragon}
                         alt=""
-                        className="w-8 h-8 ml-1"
+                        className="w-10 h-10 sm:w-11 sm:h-11 ml-1"
                       />
                     }
                     actionLabel={groupedKidsMovies.length > 10 ? 'Ver todos' : undefined}
@@ -1248,7 +1248,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       <KidsAlphaMascot
                         assetPath={KIDS_CUSTOM_ASSETS.characters.owl}
                         alt=""
-                        className="w-8 h-8 ml-1"
+                        className="w-10 h-10 sm:w-11 sm:h-11 ml-1"
                       />
                     }
                     actionLabel={filteredKidsSeries.length > 10 ? 'Ver todas' : undefined}
@@ -1266,7 +1266,7 @@ export const KidsView: React.FC<KidsViewProps> = ({
                       <KidsAlphaMascot
                         assetPath={KIDS_CUSTOM_ASSETS.characters.astroBear}
                         alt=""
-                        className="w-8 h-8 ml-1"
+                        className="w-10 h-10 sm:w-11 sm:h-11 ml-1"
                       />
                     }
                     actionLabel={groupedKidsChannels.length > 6 ? 'Ver todos' : undefined}
@@ -1575,8 +1575,17 @@ export const KidsView: React.FC<KidsViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="vistuno-modal-in w-full max-w-sm rounded-[24px] bg-[#131e4c] border border-white/15 p-6 shadow-2xl text-center"
           >
-            <div className="w-12 h-12 rounded-2xl bg-[#25DCC3]/15 text-[#25DCC3] flex items-center justify-center mx-auto mb-3">
-              <LockKey size={26} weight="fill" />
+            <div className="flex items-center justify-center mb-3">
+              <KidsIconSlot
+                assetPath={KIDS_CUSTOM_ASSETS.icons.pin}
+                alt="PIN"
+                fallback={
+                  <div className="w-12 h-12 rounded-2xl bg-[#25DCC3]/15 text-[#25DCC3] flex items-center justify-center">
+                    <LockKey size={26} weight="fill" />
+                  </div>
+                }
+                sizeClass="w-14 h-14 drop-shadow-[0_10px_20px_rgba(0,0,0,0.45)]"
+              />
             </div>
             <h3 className="font-display text-lg font-bold text-white">
               {pinModal === 'setup_and_lock'
