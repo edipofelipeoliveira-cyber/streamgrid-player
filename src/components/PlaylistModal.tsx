@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   CheckCircle,
   CircleNotch,
+  Eye,
+  EyeSlash,
   FileText,
   Globe,
   HardDrives,
@@ -30,7 +32,7 @@ interface PlaylistModalProps {
   onLoadDemo: () => Promise<void>;
 }
 
-const MAX_LOCAL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety limit per SRC-15
+const MAX_LOCAL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety limit
 
 export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   isWelcome = false,
@@ -46,9 +48,10 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [xtName, setXtName] = useState(() =>
-    editingPlaylist?.type === 'xtream' ? editingPlaylist.name : 'Minha Lista IPTV'
+    editingPlaylist?.type === 'xtream' ? editingPlaylist.name : 'Minha Lista'
   );
   const [xtUrl, setXtUrl] = useState(() => editingPlaylist?.xtream?.serverUrl || '');
   const [xtUser, setXtUser] = useState(() => editingPlaylist?.xtream?.username || '');
@@ -76,10 +79,18 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
     editingPlaylist?.type === 'demo' ? editingPlaylist.name : 'Catálogo Demonstração'
   );
 
+  // Refs for smooth TV soft-keyboard Next -> Next -> Submit flow
+  const xtUrlRef = useRef<HTMLInputElement | null>(null);
+  const xtUserRef = useRef<HTMLInputElement | null>(null);
+  const xtPassRef = useRef<HTMLInputElement | null>(null);
+  const xtSubmitRef = useRef<HTMLButtonElement | null>(null);
+  const m3uFileInputRef = useRef<HTMLInputElement | null>(null);
+  const epgFileInputRef = useRef<HTMLInputElement | null>(null);
+
   const handleFileRead = (file: File, target: 'm3u' | 'epg') => {
     setError(null);
     if (file.size > MAX_LOCAL_FILE_BYTES) {
-      setError('Arquivo excede o limite seguro de 25 MB no navegador. Utilize uma URL remota ou lista menor.');
+      setError('Arquivo excede o limite seguro de 25 MB. Utilize uma URL remota ou lista menor.');
       return;
     }
     const reader = new FileReader();
@@ -175,236 +186,381 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
     }
   };
 
+  const modeItems = [
+    {
+      id: 'xtream' as const,
+      label: 'Xtream Codes',
+      sub: 'Servidor, usuário e senha',
+      icon: Key,
+    },
+    {
+      id: 'm3u' as const,
+      label: 'Lista M3U / M3U8',
+      sub: 'Link remoto ou arquivo',
+      icon: FileText,
+    },
+    {
+      id: 'demo' as const,
+      label: 'Demonstração',
+      sub: 'TV Aberta BR e testes livres',
+      icon: Sparkle,
+    },
+  ];
+
   const content = (
-    <div className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-surface border border-white/10 rounded-t-[16px] sm:rounded-[12px] shadow-2xl overflow-hidden">
-      <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-canvas/60 shrink-0">
-        <VistunoLogo
-          size="md"
-          subtitle={
-            isEditing
-              ? `Editar lista: ${editingPlaylist?.name}`
-              : isWelcome
-                ? 'Reprodutor multimídia independente'
-                : 'Adicionar nova fonte de mídia'
-          }
-        />
-        {!isWelcome && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-[8px] text-muted hover:text-ink hover:bg-white/10 cursor-pointer"
-          >
-            <X size={18} weight="bold" />
-          </button>
-        )}
-      </div>
-
-      {/* 3 Mode Tabs (hidden while editing an existing playlist's type) */}
-      {!isEditing && (
-        <div className="grid grid-cols-3 gap-2 p-4 bg-canvas/40 border-b border-white/10 shrink-0">
-          {[
-            { id: 'xtream' as const, label: 'Xtream API', sub: 'URL + Usuário + Senha', icon: Key },
-            { id: 'm3u' as const, label: 'M3U / M3U8', sub: 'URL ou Arquivo Local', icon: FileText },
-            { id: 'demo' as const, label: 'Demonstração', sub: 'Streams Públicos', icon: Sparkle },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
+    <div
+      data-tv-scope="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? 'Editar lista' : 'Conectar playlist'}
+      className="vistuno-modal-in vistuno-dock-surface w-full max-w-4xl max-h-[92vh] flex flex-col lg:flex-row bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[20px] overflow-hidden"
+    >
+      {/* LEFT 10-FOOT SIDEBAR: Brand + Large D-Pad Source Selector + Remote Legend */}
+      <aside className="lg:w-[300px] shrink-0 bg-canvas/70 border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 sm:p-7 flex flex-col justify-between gap-5">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <VistunoLogo size="md" />
+            {!isWelcome && onClose && (
               <button
-                key={item.id}
                 type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  setError(null);
-                }}
-                className={`flex flex-col items-center justify-center gap-1 py-2.5 px-2 rounded-[8px] text-xs font-semibold border transition cursor-pointer ${
-                  active
-                    ? 'bg-elevated border-accent text-ink'
-                    : 'bg-canvas/50 border-white/10 text-muted hover:text-ink'
-                }`}
+                data-focusable="true"
+                onClick={onClose}
+                aria-label="Fechar"
+                className="lg:hidden w-10 h-10 rounded-[10px] bg-elevated text-ink flex items-center justify-center cursor-pointer"
               >
-                <Icon size={17} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
-                <span>{item.label}</span>
-                <span className="hidden sm:inline text-[10px] font-normal text-muted">{item.sub}</span>
+                <X size={18} weight="bold" />
               </button>
-            );
-          })}
-        </div>
-      )}
+            )}
+          </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {error && (
-          <div className="mb-4 p-3.5 rounded-[8px] bg-live/15 border border-live/40 text-ink text-xs leading-relaxed">
-            {error}
+          <div className="space-y-1.5">
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-ink leading-tight">
+              {isEditing
+                ? `Editar lista`
+                : isWelcome
+                  ? 'Conecte sua lista'
+                  : 'Adicionar fonte'}
+            </h1>
+            <p className="text-[13px] text-muted leading-relaxed">
+              {isEditing
+                ? editingPlaylist?.name
+                : 'Escolha como deseja carregar seus canais, filmes e séries.'}
+            </p>
+          </div>
+
+          {!isEditing && (
+            <nav className="grid grid-cols-3 lg:grid-cols-1 gap-2" aria-label="Tipo de lista">
+              {modeItems.map((item, idx) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-focusable="true"
+                    data-tv-autofocus={isWelcome && idx === 0 ? 'true' : undefined}
+                    onClick={() => {
+                      setTab(item.id);
+                      setError(null);
+                    }}
+                    className={`tv-compact-focus flex flex-col lg:flex-row items-center lg:items-center gap-2 lg:gap-3.5 px-3 py-3 lg:px-4 lg:py-3.5 rounded-[12px] text-center lg:text-left border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-elevated border-accent text-ink'
+                        : 'bg-surface/60 border-white/[0.08] text-muted hover:text-ink hover:bg-elevated/70'
+                    }`}
+                  >
+                    <span
+                      className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${
+                        active ? 'bg-accent text-accent-fg' : 'bg-canvas text-muted'
+                      }`}
+                    >
+                      <Icon size={18} weight={active ? 'fill' : 'regular'} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] sm:text-[14px] font-semibold leading-tight truncate">
+                        {item.label}
+                      </span>
+                      <span className="hidden lg:block text-[11px] text-muted truncate mt-0.5">{item.sub}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+
+        {/* 10-foot TV Remote Legend */}
+        <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-white/[0.07] text-[11px] text-muted">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2 py-0.5 rounded-[6px] bg-elevated text-ink font-mono-meta">↑↓←→</span>
+            <span>Navegar</span>
+            <span className="px-2 py-0.5 rounded-[6px] bg-elevated text-ink font-mono-meta">OK</span>
+            <span>Selecionar</span>
+          </div>
+          <p className="text-[11px] text-muted/80 leading-relaxed">
+            O VISTUNO é apenas um reprodutor e não fornece listas nem conteúdo.
+          </p>
+        </div>
+      </aside>
+
+      {/* RIGHT 10-FOOT FORM STAGE */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        {!isWelcome && onClose && (
+          <div className="hidden lg:flex items-center justify-end px-6 pt-4 pb-0 shrink-0">
+            <button
+              type="button"
+              data-focusable="true"
+              onClick={onClose}
+              aria-label="Fechar janela"
+              className="tv-compact-focus inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-elevated text-muted hover:text-ink text-xs font-semibold cursor-pointer"
+            >
+              <X size={15} weight="bold" />
+              <span>Fechar</span>
+            </button>
           </div>
         )}
 
-        {tab === 'xtream' && (
-          <form onSubmit={handleSubmitXtream} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
-              <input
-                type="text"
-                value={xtName}
-                onChange={(e) => setXtName(e.target.value)}
-                placeholder="Ex.: Minha TV Sala"
-                className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
-              />
+        <div className="flex-1 overflow-y-auto p-5 sm:p-7">
+          {error && (
+            <div className="mb-5 p-4 rounded-[12px] bg-live/15 border border-live/40 text-ink text-sm leading-relaxed">
+              {error}
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold text-muted mb-1.5">URL do Servidor</label>
-              <div className="relative">
-                <HardDrives size={16} weight="regular" className="text-muted absolute left-3.5 top-3" />
-                <input
-                  type="text"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  value={xtUrl}
-                  onChange={(e) => setXtUrl(e.target.value)}
-                  placeholder="http://servidor.exemplo:8080"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {tab === 'xtream' && (
+            <form onSubmit={handleSubmitXtream} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-muted mb-1.5">Usuário</label>
-                <input
-                  type="text"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  value={xtUser}
-                  onChange={(e) => setXtUser(e.target.value)}
-                  placeholder="Seu usuário"
-                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
-                  required
-                />
+                <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">URL do Servidor</label>
+                <div className="relative">
+                  <HardDrives size={18} weight="regular" className="text-muted absolute left-3.5 top-3.5 pointer-events-none" />
+                  <input
+                    ref={xtUrlRef}
+                    type="text"
+                    inputMode="url"
+                    enterKeyHint="next"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    data-focusable="true"
+                    data-tv-autofocus={!isWelcome ? 'true' : undefined}
+                    value={xtUrl}
+                    onChange={(e) => setXtUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        xtUserRef.current?.focus();
+                      }
+                    }}
+                    placeholder="http://servidor.exemplo"
+                    className="w-full pl-11 pr-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink placeholder-muted"
+                    required
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1.5">Senha</label>
-                <input
-                  type="password"
-                  value={xtPass}
-                  onChange={(e) => setXtPass(e.target.value)}
-                  placeholder="Sua senha"
-                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink placeholder-muted"
-                  required
-                />
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-accent font-medium">
-                <CheckCircle size={15} weight="fill" className="shrink-0" />
-                <span>
-                  {isNativeAndroidApp()
-                    ? 'App Android — conexão direta'
-                    : xtProxy
-                      ? 'Proxy HTTPS/CORS ativo'
-                      : 'Conexão direta'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="text-xs font-medium text-muted hover:text-ink cursor-pointer"
-              >
-                {showAdvanced ? 'Ocultar avançado' : 'Avançado'}
-              </button>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">Usuário</label>
+                  <input
+                    ref={xtUserRef}
+                    type="text"
+                    enterKeyHint="next"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    data-focusable="true"
+                    value={xtUser}
+                    onChange={(e) => setXtUser(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        xtPassRef.current?.focus();
+                      }
+                    }}
+                    placeholder="Seu usuário"
+                    className="w-full px-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink placeholder-muted"
+                    required
+                  />
+                </div>
 
-            {showAdvanced && (
-              <div className="p-4 rounded-[8px] bg-canvas border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted">Formato preferido (Ao Vivo)</span>
-                  <div className="flex gap-2">
-                    {(['m3u8', 'ts'] as const).map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => setXtFormat(fmt)}
-                        className={`px-3 py-1 rounded-[6px] text-xs font-semibold border cursor-pointer ${
-                          xtFormat === fmt
-                            ? 'bg-accent text-accent-fg border-transparent font-bold'
-                            : 'border-white/10 text-muted'
-                        }`}
-                      >
-                        .{fmt.toUpperCase()}
-                      </button>
-                    ))}
+                <div>
+                  <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">Senha</label>
+                  <div className="relative flex items-center gap-2">
+                    <input
+                      ref={xtPassRef}
+                      type={showPassword ? 'text' : 'password'}
+                      enterKeyHint="done"
+                      data-focusable="true"
+                      value={xtPass}
+                      onChange={(e) => setXtPass(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          xtSubmitRef.current?.focus();
+                        }
+                      }}
+                      placeholder="Sua senha"
+                      className="w-full px-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink placeholder-muted"
+                      required
+                    />
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                      className="tv-compact-focus w-11 h-12 rounded-[12px] bg-canvas border border-white/[0.12] text-muted hover:text-ink flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      {showPassword ? <EyeSlash size={18} weight="regular" /> : <Eye size={18} weight="regular" />}
+                    </button>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs text-muted mb-1">CORS Proxy URL (opcional)</label>
-                  <input
-                    type="text"
-                    value={xtProxy}
-                    onChange={(e) => setXtProxy(e.target.value)}
-                    placeholder="https://seu-proxy.workers.dev/?url={url}"
-                    className="w-full px-3 py-2 rounded-[8px] bg-surface border border-white/10 text-xs text-ink"
-                  />
-                  <p className="text-[11px] text-muted mt-1.5 flex items-start gap-1.5">
-                    <Info size={14} weight="regular" className="shrink-0 mt-0.5 text-accent-alt" />
-                    <span>Suas credenciais ficam salvas apenas no seu dispositivo.</span>
-                  </p>
-                </div>
               </div>
-            )}
 
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
-              >
-                {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-                {busy ? (isEditing ? 'Salvando...' : 'Conectando...') : isEditing ? 'Salvar Alterações' : 'Conectar e Carregar'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {tab === 'm3u' && (
-          <form onSubmit={handleSubmitM3u} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
-              <input
-                type="text"
-                value={m3uName}
-                onChange={(e) => setM3uName(e.target.value)}
-                placeholder="Ex.: Canais Abertos"
-                className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-muted mb-1.5">URL da playlist (.m3u / .m3u8)</label>
-              <div className="relative">
-                <Globe size={16} weight="regular" className="text-muted absolute left-3.5 top-3" />
+              <div>
+                <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">Nome da lista (opcional)</label>
                 <input
                   type="text"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  value={m3uUrl}
-                  onChange={(e) => setM3uUrl(e.target.value)}
-                  placeholder="https://exemplo.com/lista.m3u8"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
+                  enterKeyHint="done"
+                  data-focusable="true"
+                  value={xtName}
+                  onChange={(e) => setXtName(e.target.value)}
+                  placeholder="Ex.: TV da Sala"
+                  className="w-full px-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink placeholder-muted"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition text-center">
-                <UploadSimple size={20} weight="regular" className="text-accent mb-1.5" />
-                <span className="text-xs font-semibold text-ink truncate max-w-full">
-                  {m3uFileName || 'Selecionar .M3U / .M3U8'}
-                </span>
-                <span className="text-[10px] text-muted mt-0.5">Processado localmente (máx. 25 MB)</span>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="inline-flex items-center gap-2 text-xs text-accent font-medium">
+                  <CheckCircle size={16} weight="fill" className="shrink-0" />
+                  <span>
+                    {isNativeAndroidApp()
+                      ? 'Conexão direta Android TV'
+                      : xtProxy
+                        ? 'Proxy HTTPS/CORS ativo'
+                        : 'Conexão direta'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="tv-compact-focus px-3 py-1.5 rounded-[8px] text-xs font-semibold text-muted hover:text-ink hover:bg-elevated cursor-pointer"
+                >
+                  {showAdvanced ? 'Ocultar avançado' : 'Opções avançadas'}
+                </button>
+              </div>
+
+              {showAdvanced && (
+                <div className="p-4 rounded-[12px] bg-canvas border border-white/[0.08] space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-muted">Formato ao vivo</span>
+                    <div className="flex gap-2">
+                      {(['m3u8', 'ts'] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          data-focusable="true"
+                          onClick={() => setXtFormat(fmt)}
+                          className={`tv-compact-focus px-3.5 py-1.5 rounded-[8px] text-xs font-semibold border cursor-pointer ${
+                            xtFormat === fmt
+                              ? 'bg-accent text-accent-fg border-transparent font-bold'
+                              : 'border-white/10 text-muted'
+                          }`}
+                        >
+                          .{fmt.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-muted mb-1">CORS Proxy URL (apenas Web)</label>
+                    <input
+                      type="text"
+                      data-focusable="true"
+                      value={xtProxy}
+                      onChange={(e) => setXtProxy(e.target.value)}
+                      placeholder="https://seu-proxy.workers.dev/?url={url}"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] bg-surface border border-white/10 text-xs text-ink"
+                    />
+                    <p className="text-[11px] text-muted mt-1.5 flex items-start gap-1.5">
+                      <Info size={14} weight="regular" className="shrink-0 mt-0.5 text-accent" />
+                      <span>Suas credenciais ficam salvas exclusivamente neste dispositivo.</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                {!isEditing && (
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    disabled={busy}
+                    onClick={handleDemo}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-[12px] bg-elevated hover:bg-canvas border border-white/[0.10] text-ink text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    <Sparkle size={16} weight="fill" className="text-accent" />
+                    Testar Demonstração
+                  </button>
+                )}
+                <button
+                  ref={xtSubmitRef}
+                  type="submit"
+                  data-focusable="true"
+                  disabled={busy}
+                  className="vistuno-btn-primary inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-accent text-accent-fg text-[15px] font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? <CircleNotch size={17} weight="bold" className="animate-spin" /> : <Play size={17} weight="fill" />}
+                  {busy ? (isEditing ? 'Salvando...' : 'Conectando...') : isEditing ? 'Salvar Alterações' : 'Conectar e Carregar'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'm3u' && (
+            <form onSubmit={handleSubmitM3u} className="space-y-4">
+              <div>
+                <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">URL da playlist (.m3u / .m3u8)</label>
+                <div className="relative">
+                  <Globe size={18} weight="regular" className="text-muted absolute left-3.5 top-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    data-focusable="true"
+                    value={m3uUrl}
+                    onChange={(e) => setM3uUrl(e.target.value)}
+                    placeholder="https://exemplo.com/lista.m3u8"
+                    className="w-full pl-11 pr-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink placeholder-muted"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">Nome da lista</label>
                 <input
+                  type="text"
+                  data-focusable="true"
+                  value={m3uName}
+                  onChange={(e) => setM3uName(e.target.value)}
+                  placeholder="Ex.: Canais Abertos"
+                  className="w-full px-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => m3uFileInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center p-4 rounded-[12px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition-colors text-center"
+                >
+                  <UploadSimple size={20} weight="regular" className="text-accent mb-1.5" />
+                  <span className="text-xs font-semibold text-ink truncate max-w-full">
+                    {m3uFileName || 'Selecionar arquivo .M3U'}
+                  </span>
+                  <span className="text-[11px] text-muted mt-0.5">Máximo 25 MB</span>
+                </button>
+                <input
+                  ref={m3uFileInputRef}
                   type="file"
                   accept=".m3u,.m3u8,.txt"
                   className="hidden"
@@ -413,15 +569,21 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                     if (f) handleFileRead(f, 'm3u');
                   }}
                 />
-              </label>
 
-              <label className="flex flex-col items-center justify-center p-4 rounded-[10px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition text-center">
-                <FileText size={20} weight="regular" className="text-muted mb-1.5" />
-                <span className="text-xs font-semibold text-ink truncate max-w-full">
-                  {epgFileName || 'EPG XMLTV local (opcional)'}
-                </span>
-                <span className="text-[10px] text-muted mt-0.5">Arquivo .xml de programação</span>
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => epgFileInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center p-4 rounded-[12px] border border-dashed border-white/15 bg-canvas hover:border-accent cursor-pointer transition-colors text-center"
+                >
+                  <FileText size={20} weight="regular" className="text-muted mb-1.5" />
+                  <span className="text-xs font-semibold text-ink truncate max-w-full">
+                    {epgFileName || 'EPG XMLTV local (opcional)'}
+                  </span>
+                  <span className="text-[11px] text-muted mt-0.5">Arquivo .xml de programação</span>
+                </button>
                 <input
+                  ref={epgFileInputRef}
                   type="file"
                   accept=".xml"
                   className="hidden"
@@ -430,89 +592,93 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                     if (f) handleFileRead(f, 'epg');
                   }}
                 />
-              </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-muted mb-1.5">URL do EPG XMLTV (opcional)</label>
+                  <input
+                    type="text"
+                    data-focusable="true"
+                    value={m3uEpgUrl}
+                    onChange={(e) => setM3uEpgUrl(e.target.value)}
+                    placeholder="https://exemplo.com/epg.xml"
+                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-canvas border border-white/[0.12] text-xs text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-muted mb-1.5">CORS Proxy (opcional)</label>
+                  <input
+                    type="text"
+                    data-focusable="true"
+                    value={m3uProxy}
+                    onChange={(e) => setM3uProxy(e.target.value)}
+                    placeholder="https://proxy.exemplo/?url={url}"
+                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-canvas border border-white/[0.12] text-xs text-ink"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  data-focusable="true"
+                  disabled={busy}
+                  className="vistuno-btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-accent text-accent-fg text-[15px] font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? <CircleNotch size={17} weight="bold" className="animate-spin" /> : <Play size={17} weight="fill" />}
+                  {busy ? (isEditing ? 'Salvando...' : 'Importando...') : isEditing ? 'Salvar Alterações' : 'Importar Lista'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'demo' && (
+            <div className="space-y-5">
+              {isEditing ? (
+                <div>
+                  <label className="block text-[13px] font-semibold text-ink/90 mb-1.5">Nome da lista</label>
+                  <input
+                    type="text"
+                    data-focusable="true"
+                    value={demoName}
+                    onChange={(e) => setDemoName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-[12px] bg-canvas border border-white/[0.12] text-[15px] text-ink"
+                  />
+                </div>
+              ) : (
+                <div className="p-5 rounded-[14px] bg-canvas border border-white/[0.08] space-y-2.5">
+                  <h2 className="font-display text-lg font-bold text-ink">
+                    TV Aberta Brasil + Catálogo Público
+                  </h2>
+                  <p className="text-sm text-muted leading-relaxed">
+                    Teste toda a navegação na TV com canais abertos brasileiros (via iptv-com/iptv) e filmes/séries de demonstração livres sem precisar digitar nenhuma credencial agora.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={handleDemo}
+                  disabled={busy}
+                  className="vistuno-btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-accent text-accent-fg text-[15px] font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? <CircleNotch size={17} weight="bold" className="animate-spin" /> : <Play size={17} weight="fill" />}
+                  {isEditing ? 'Salvar Nome' : 'Iniciar Demonstração'}
+                </button>
+              </div>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1.5">URL do EPG XMLTV (opcional)</label>
-                <input
-                  type="text"
-                  value={m3uEpgUrl}
-                  onChange={(e) => setM3uEpgUrl(e.target.value)}
-                  placeholder="https://exemplo.com/epg.xml"
-                  className="w-full px-3.5 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1.5">CORS Proxy (opcional)</label>
-                <input
-                  type="text"
-                  value={m3uProxy}
-                  onChange={(e) => setM3uProxy(e.target.value)}
-                  placeholder="https://proxy.exemplo/?url={url}"
-                  className="w-full px-3.5 py-2 rounded-[8px] bg-canvas border border-white/10 text-xs text-ink"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
-              >
-                {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-                {busy ? (isEditing ? 'Salvando...' : 'Importando...') : isEditing ? 'Salvar Alterações' : 'Importar Lista'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {tab === 'demo' && (
-          <div className="space-y-4">
-            {isEditing ? (
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1.5">Nome da lista</label>
-                <input
-                  type="text"
-                  value={demoName}
-                  onChange={(e) => setDemoName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-[8px] bg-canvas border border-white/10 text-sm text-ink"
-                />
-              </div>
-            ) : (
-              <div className="p-4 rounded-[10px] bg-canvas border border-white/10 space-y-2">
-                <p className="text-sm font-semibold text-ink">Catálogo Público de Demonstração</p>
-                <p className="text-xs text-muted leading-relaxed">
-                  Explore toda a interface com streams abertos (Blender Foundation / Apple / Mux) sem precisar cadastrar uma lista.
-                </p>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleDemo}
-              disabled={busy}
-              className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold disabled:opacity-60 cursor-pointer"
-            >
-              {busy ? <CircleNotch size={16} weight="bold" className="animate-spin" /> : <Play size={16} weight="fill" />}
-              {isEditing ? 'Salvar Nome' : 'Iniciar Demonstração'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="px-6 py-3 bg-canvas/70 border-t border-white/10 text-[11px] text-muted flex items-center justify-between gap-2 pb-safe sm:pb-3 shrink-0">
-        <span>O VISTUNO é apenas um reprodutor e não fornece listas nem conteúdo.</span>
-        <span>v1.0</span>
+          )}
+        </div>
       </div>
     </div>
   );
 
   if (isWelcome) {
     return (
-      <div className="fixed inset-0 w-full h-full flex items-end sm:items-center justify-center sm:p-4 bg-canvas overflow-y-auto">
+      <div className="fixed inset-0 w-full h-full flex items-end sm:items-center justify-center sm:p-6 bg-canvas overflow-y-auto">
         {content}
       </div>
     );
@@ -520,10 +686,10 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 bg-black/80 backdrop-blur-md"
       onClick={onClose}
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full sm:max-w-2xl">
+      <div onClick={(e) => e.stopPropagation()} className="w-full sm:max-w-4xl flex justify-center">
         {content}
       </div>
     </div>

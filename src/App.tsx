@@ -81,12 +81,17 @@ import {
   saveProfiles,
   saveUserPreferences,
 } from './services/storage';
-import { buildDemoCatalog, createDemoPlaylistSource, DEMO_PLAYLIST_ID } from './services/demoCatalog';
+import {
+  buildDemoCatalogWithOpenBrazilTv,
+  createDemoPlaylistSource,
+  DEMO_PLAYLIST_ID,
+} from './services/demoCatalog';
 import { fetchM3uCatalog } from './services/m3uParser';
 import { fetchXtreamCatalog, fetchXtreamSeriesEpisodes, fetchXtreamShortEpg } from './services/xtreamClient';
 import { applyParentalFilter } from './utils/parental';
 import { applyThemeToDocument, resolveActivePalette } from './utils/themeEngine';
 import { configureSfx, playSfx } from './utils/sfxEngine';
+import { initTvSpatialNavigation } from './utils/tvSpatialNav';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
 import { VistunoKidsLogo } from './components/VistunoKidsLogo';
@@ -562,9 +567,23 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => handleGoBack();
+    const onTvBack = (ev: Event) => {
+      if (ev.defaultPrevented) return;
+      if (fullscreenTarget) return;
+      handleGoBack();
+    };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [handleGoBack]);
+    window.addEventListener('vistuno:tv-back', onTvBack);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('vistuno:tv-back', onTvBack);
+    };
+  }, [handleGoBack, fullscreenTarget]);
+
+  // Initialize global 10-foot Android TV / Google TV D-Pad spatial navigation
+  useEffect(() => {
+    return initTvSpatialNavigation();
+  }, []);
 
   useEffect(() => {
     const validTheme: AccentId =
@@ -731,7 +750,7 @@ export default function App() {
       setLoadingCatalog(true);
       try {
         if (activePlaylist.type === 'demo') {
-          const demoCat = buildDemoCatalog();
+          const demoCat = await buildDemoCatalogWithOpenBrazilTv();
           if (!cancelled) {
             setCatalog(demoCat);
             setSelectedChannel(demoCat.liveChannels[0] || null);
@@ -857,7 +876,7 @@ export default function App() {
       let accountInfo = pl.accountInfo;
 
       if (pl.type === 'demo') {
-        nextCatalog = buildDemoCatalog();
+        nextCatalog = await buildDemoCatalogWithOpenBrazilTv();
       } else if (pl.type === 'xtream' && pl.xtream) {
         const res = await fetchXtreamCatalog(pl.id, pl.xtream);
         nextCatalog = res.catalog;
@@ -1067,16 +1086,28 @@ export default function App() {
   };
 
   const handleLoadDemo = async () => {
-    const demoCat = buildDemoCatalog();
+    const demoCat = await buildDemoCatalogWithOpenBrazilTv();
     const existing = playlists.find((p) => p.id === DEMO_PLAYLIST_ID);
-    const source = existing || createDemoPlaylistSource();
-    const nextList = existing ? playlists : [source, ...playlists];
+    const baseSource = existing || createDemoPlaylistSource();
+    const source: PlaylistSource = {
+      ...baseSource,
+      name: 'Demonstração (TV Aberta BR + Streams Livres)',
+      lastSyncedAt: Date.now(),
+      stats: {
+        live: demoCat.liveChannels.length,
+        movies: demoCat.vodItems.length,
+        series: demoCat.seriesItems.length,
+      },
+    };
+    const nextList = existing
+      ? playlists.map((p) => (p.id === DEMO_PLAYLIST_ID ? source : p))
+      : [source, ...playlists];
     await saveCatalogCache(demoCat);
     persistPlaylists(nextList, DEMO_PLAYLIST_ID);
     setCatalog(demoCat);
     setSelectedChannel(demoCat.liveChannels[0] || null);
     setNav('home');
-    showToast('Catálogo demonstração carregado.');
+    showToast(`Catálogo demonstração carregado (${demoCat.liveChannels.length} canais ao vivo).`);
   };
 
   const handleDeletePlaylist = async (id: string) => {
@@ -1732,48 +1763,57 @@ export default function App() {
         </div>
       ) : (
         <aside className="vistuno-dock-surface hidden md:flex shrink-0 my-3 ml-3 rounded-[20px] bg-surface/92 backdrop-blur-2xl border border-white/[0.09] overflow-hidden z-20 select-none">
-          {/* Primary Vertical Icon Rail */}
-          <div className="w-[72px] shrink-0 flex flex-col items-center justify-between py-5">
+          {/* Primary Google TV Expanding Side Navigation Rail (auto-expands smoothly on TV remote focus!) */}
+          <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2.5">
             <button
               type="button"
+              data-focusable="true"
               onClick={() => navigateTo('home')}
               title="VISTUNO — Início"
-              className="p-2 rounded-[12px] hover:bg-white/5 transition cursor-pointer"
+              className="tv-compact-focus h-11 px-2.5 rounded-[12px] hover:bg-white/5 flex items-center gap-3 transition-colors cursor-pointer overflow-hidden"
             >
               <VistunoLogo size="md" showWordmark={false} />
+              <span className="tv-rail-label font-display text-[17px] font-bold tracking-[0.06em] text-ink">
+                VISTUNO
+              </span>
             </button>
 
-            <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navegação principal">
+            <nav className="flex flex-col gap-1.5 w-full" aria-label="Navegação principal">
               {RAIL_PRIMARY_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = nav === item.id;
                 return (
-                  <div key={item.id} className="relative w-full flex items-center justify-center">
-                    {active && (
-                      <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => navigateTo(item.id)}
-                      title={item.label}
-                      aria-label={item.label}
-                      className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
-                        active
-                          ? 'bg-elevated text-ink'
-                          : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      <Icon size={21} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />
-                    </button>
-                  </div>
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => navigateTo(item.id)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`tv-compact-focus w-full h-11 px-3 rounded-[12px] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
+                      active
+                        ? 'bg-elevated text-ink ring-1 ring-accent/45'
+                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <Icon
+                      size={21}
+                      weight={active ? 'fill' : 'regular'}
+                      className={`shrink-0 ${active ? 'text-accent' : ''}`}
+                    />
+                    <span className="tv-rail-label text-[14px] font-semibold">
+                      {item.label}
+                    </span>
+                  </button>
                 );
               })}
             </nav>
 
-            <div className="flex flex-col items-center gap-1.5 w-full px-2">
+            <div className="flex flex-col gap-1.5 w-full">
               {parentalConfig.enabled && parentalPin && (
                 <button
                   type="button"
+                  data-focusable="true"
                   onClick={() => {
                     if (parentalUnlocked) {
                       setParentalUnlocked(false);
@@ -1784,35 +1824,45 @@ export default function App() {
                   }}
                   title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
                   aria-label="Status do Controle Parental"
-                  className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
+                  className={`tv-compact-focus w-full h-11 px-3 rounded-[12px] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
                     parentalUnlocked
                       ? 'text-accent bg-elevated'
                       : 'text-muted hover:text-ink hover:bg-white/[0.05]'
                   }`}
                 >
-                  {parentalUnlocked ? <LockOpen size={20} weight="regular" /> : <LockSimple size={20} weight="regular" />}
+                  {parentalUnlocked ? (
+                    <LockOpen size={20} weight="regular" className="shrink-0" />
+                  ) : (
+                    <LockSimple size={20} weight="regular" className="shrink-0" />
+                  )}
+                  <span className="tv-rail-label text-[13px] font-semibold">
+                    {parentalUnlocked ? 'Parental aberto' : 'Parental ativo'}
+                  </span>
                 </button>
               )}
 
               <button
                 type="button"
+                data-focusable="true"
                 onClick={() => setShowAddModal(true)}
                 title="Adicionar ou gerenciar playlist"
                 aria-label="Adicionar playlist"
-                className="w-11 h-11 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                className="tv-compact-focus w-full h-11 px-3 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden"
               >
-                <Plus size={19} weight="bold" />
+                <Plus size={19} weight="bold" className="shrink-0" />
+                <span className="tv-rail-label text-[14px] font-semibold">Nova Lista</span>
               </button>
 
               <button
                 type="button"
+                data-focusable="true"
                 onClick={() => {
                   setProfileGateDismissable(true);
                   setShowProfileGate(true);
                 }}
                 title={`Perfil: ${profileName} • Trocar perfil`}
                 aria-label="Trocar perfil"
-                className="w-11 h-11 rounded-[12px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
+                className="tv-compact-focus w-full h-11 px-2.5 rounded-[12px] text-muted hover:text-ink hover:bg-white/[0.05] flex items-center gap-3 transition-colors cursor-pointer overflow-hidden"
               >
                 <ProfileAvatar
                   avatarId={activeProfile?.avatarId}
@@ -1820,26 +1870,28 @@ export default function App() {
                   name={profileName}
                   size="xs"
                 />
+                <span className="tv-rail-label text-[14px] font-semibold text-ink">{profileName}</span>
               </button>
 
-              <div className="relative w-full flex items-center justify-center">
-                {nav === 'settings' && (
-                  <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-r-full bg-accent" />
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigateTo('settings')}
-                  title="Configurações"
-                  aria-label="Configurações"
-                  className={`w-11 h-11 rounded-[12px] flex items-center justify-center transition cursor-pointer ${
-                    nav === 'settings'
-                      ? 'bg-elevated text-accent'
-                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <Gear size={21} weight={nav === 'settings' ? 'fill' : 'regular'} />
-                </button>
-              </div>
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => navigateTo('settings')}
+                title="Configurações"
+                aria-label="Configurações"
+                className={`tv-compact-focus w-full h-11 px-3 rounded-[12px] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
+                  nav === 'settings'
+                    ? 'bg-elevated text-ink ring-1 ring-accent/45'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                }`}
+              >
+                <Gear
+                  size={21}
+                  weight={nav === 'settings' ? 'fill' : 'regular'}
+                  className={`shrink-0 ${nav === 'settings' ? 'text-accent' : ''}`}
+                />
+                <span className="tv-rail-label text-[14px] font-semibold">Configurações</span>
+              </button>
             </div>
           </div>
 

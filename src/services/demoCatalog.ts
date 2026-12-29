@@ -1,15 +1,17 @@
 import type { EpgProgram, LiveChannel, PlaylistCatalog, PlaylistSource, SeriesItem, VodItem } from '../types/media';
 
 export const DEMO_PLAYLIST_ID = 'demo-open-streams';
+export const IPTV_COM_BRAZIL_M3U_URL =
+  'https://raw.githubusercontent.com/iptv-com/iptv/main/lists/brazil.m3u';
 
 export function createDemoPlaylistSource(): PlaylistSource {
   return {
     id: DEMO_PLAYLIST_ID,
-    name: 'Demonstração (Streams Abertos)',
+    name: 'Demonstração (TV Aberta BR + Streams Livres)',
     type: 'demo',
     addedAt: Date.now(),
     lastSyncedAt: Date.now(),
-    stats: { live: 8, movies: 12, series: 3 },
+    stats: { live: 20, movies: 12, series: 3 },
   };
 }
 
@@ -469,4 +471,128 @@ export function buildDemoCatalog(): PlaylistCatalog {
     seriesItems,
     epgByChannel,
   };
+}
+
+function extractM3uAttr(line: string, attr: string): string {
+  const m = line.match(new RegExp(`${attr}="([^"]*)"`, 'i'));
+  return m ? m[1].trim() : '';
+}
+
+function detectDemoQuality(name: string): LiveChannel['quality'] {
+  if (/2160p|4k|uhd/i.test(name)) return '4K';
+  if (/1080p|fhd/i.test(name)) return 'FHD';
+  if (/720p|\bhd\b/i.test(name)) return 'HD';
+  return 'SD';
+}
+
+function parseOpenBrazilChannels(m3uText: string): LiveChannel[] {
+  const lines = m3uText.split(/\r?\n/);
+  const result: LiveChannel[] = [];
+  let pendingInfo: string | null = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXTINF')) {
+      pendingInfo = line;
+      continue;
+    }
+    if (line.startsWith('#')) continue;
+
+    if (pendingInfo) {
+      const url = line;
+      const info = pendingInfo;
+      pendingInfo = null;
+
+      // Keep only HTTPS HLS streams and skip broken/empty-token or non-24/7 entries
+      if (!url.startsWith('https://')) continue;
+      if (/[?&]token=$/i.test(url)) continue;
+
+      const commaIdx = info.lastIndexOf(',');
+      const rawName = commaIdx >= 0 ? info.slice(commaIdx + 1).trim() : 'Canal Aberto BR';
+      if (/\[Not 24\/7\]/i.test(rawName)) continue;
+
+      const cleanName = rawName.replace(/\s*\(\d+p\)/gi, '').trim() || rawName;
+      const logo = extractM3uAttr(info, 'tvg-logo') || undefined;
+      const tvgId = extractM3uAttr(info, 'tvg-id') || `br-open-${result.length + 1}`;
+      const idx = result.length + 1;
+
+      result.push({
+        id: `demo:br:${idx}`,
+        playlistId: DEMO_PLAYLIST_ID,
+        num: idx,
+        name: cleanName,
+        logo,
+        streamUrl: url,
+        categoryId: 'br-abertos',
+        categoryName: 'TV Aberta Brasil (iptv-com)',
+        epgChannelId: tvgId,
+        quality: detectDemoQuality(rawName),
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Loads the VISTUNO Demo Catalog enriched with live public Brazilian open-TV streams
+ * from https://github.com/iptv-com/iptv (lists/brazil.m3u), with graceful fallback
+ * to the built-in open streams if offline.
+ */
+export async function buildDemoCatalogWithOpenBrazilTv(): Promise<PlaylistCatalog> {
+  const base = buildDemoCatalog();
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(IPTV_COM_BRAZIL_M3U_URL, {
+      signal: controller.signal,
+      cache: 'no-cache',
+    });
+    window.clearTimeout(timer);
+
+    if (!res.ok) return base;
+    const text = await res.text();
+    const brChannels = parseOpenBrazilChannels(text);
+    if (brChannels.length === 0) return base;
+
+    const extraEpg: Record<string, EpgProgram[]> = {};
+    for (const ch of brChannels) {
+      const key = ch.epgChannelId || ch.id;
+      extraEpg[key] = buildSchedule(key, [
+        {
+          title: `${ch.name} — Sinal Aberto ao Vivo`,
+          desc: 'Transmissão pública aberta integrada via repositório iptv-com/iptv (Brasil).',
+          mins: 180,
+        },
+        {
+          title: 'Programação Contínua (TV Aberta BR)',
+          desc: 'Sinal aberto gratuito disponibilizado pela emissora.',
+          mins: 180,
+        },
+      ]);
+    }
+
+    const renumberedBaseChannels = base.liveChannels.map((ch, idx) => ({
+      ...ch,
+      num: brChannels.length + idx + 1,
+    }));
+
+    return {
+      ...base,
+      syncedAt: Date.now(),
+      liveCategories: [
+        { id: 'br-abertos', name: 'TV Aberta Brasil (iptv-com)', count: brChannels.length },
+        ...base.liveCategories,
+      ],
+      liveChannels: [...brChannels, ...renumberedBaseChannels],
+      epgByChannel: {
+        ...base.epgByChannel,
+        ...extraEpg,
+      },
+    };
+  } catch {
+    return base;
+  }
 }

@@ -206,6 +206,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [enrichedMap, setEnrichedMap] = useState<Record<string, EnrichedMetadataRecord>>({});
 
+  // TV hardware Back closes Home overlays (movie details or sections drawer) before navigating back
+  useEffect(() => {
+    const onTvBack = (ev: Event) => {
+      if (detailMovie) {
+        ev.preventDefault();
+        setDetailMovie(null);
+      } else if (customizeOpen) {
+        ev.preventDefault();
+        setCustomizeOpen(false);
+      }
+    };
+    window.addEventListener('vistuno:tv-back', onTvBack);
+    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
+  }, [detailMovie, customizeOpen]);
+
   const groupedMovies = useMemo(() => groupVodItems(movies, groupDuplicates), [movies, groupDuplicates]);
   const groupedChannels = useMemo(() => groupLiveChannels(channels, groupDuplicates), [channels, groupDuplicates]);
 
@@ -882,7 +897,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         if (!homePrefs.showCollections || collectionHubs.length === 0) return null;
         return (
           <ScrollRail key={sectionId} title="Explorar por categoria">
-            {collectionHubs.map((cat, idx) => {
+            {collectionHubs.map((cat) => {
               const active = activeTab === cat.id;
               return (
                 <button
@@ -890,15 +905,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="button"
                   data-focusable="true"
                   onClick={() => setActiveTab(active ? '__for_you__' : cat.id)}
-                  className={`vistuno-card-surface snap-start w-44 sm:w-52 h-24 shrink-0 rounded-[14px] p-4 border text-left flex flex-col justify-between cursor-pointer ${
+                  className={`vistuno-card-surface snap-start w-48 sm:w-56 h-24 shrink-0 rounded-[14px] p-4 border text-left flex flex-col justify-between cursor-pointer ${
                     active ? 'bg-elevated border-accent' : 'bg-surface hover:bg-elevated border-white/[0.07]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted font-mono-meta">
-                    <span>{cat.count} títulos</span>
-                    <span className="opacity-50">{String(idx + 1).padStart(2, '0')}</span>
-                  </div>
                   <span className="font-display text-[15px] font-semibold text-ink line-clamp-2 leading-snug">{cat.name}</span>
+                  <span className="text-[12px] text-muted font-mono-meta">{cat.count} títulos</span>
                 </button>
               );
             })}
@@ -1082,50 +1094,43 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div key={activeHero?.id || 'empty'} className="max-w-xl lg:max-w-2xl">
             {activeHero ? (
               <>
-                <p className="vistuno-hero-item vistuno-hero-item-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] text-accent font-mono-meta">
-                  {activeHero.kind === 'series' ? 'VISTUNO • SÉRIE' : 'VISTUNO • FILME'}
-                </p>
-
                 <h1
-                  className="vistuno-hero-item vistuno-hero-item-2 mt-1.5 sm:mt-2 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03]"
-                  style={{ fontSize: 'clamp(1.75rem, 4.2vw, 3.65rem)' }}
+                  className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03]"
+                  style={{ fontSize: 'clamp(1.85rem, 4.3vw, 3.7rem)' }}
                 >
                   {activeHero.title}
                 </h1>
 
-                {/* Only render verified/available metadata fields — zero fabricated values */}
-                <div className="vistuno-hero-item vistuno-hero-item-3 mt-2.5 sm:mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-[12px] sm:text-[13px] font-medium text-muted font-mono-meta">
-                  {heroYear && <span>{heroYear}</span>}
-                  {heroYear && heroGenre && <span aria-hidden="true" className="opacity-45">•</span>}
-                  {heroGenre && <span className="font-sans">{heroGenre}</span>}
+                {/* Clean 10-foot metadata row — no artificial eyebrow, no repetitive bullets */}
+                <div className="vistuno-hero-item vistuno-hero-item-2 mt-3 flex flex-wrap items-center gap-2.5 text-[13px] sm:text-[14px] font-medium text-muted">
+                  <span className="px-2.5 py-0.5 rounded-[6px] bg-elevated border border-white/[0.09] text-ink text-xs font-semibold">
+                    {activeHero.kind === 'series' ? 'Série' : 'Filme'}
+                  </span>
+                  {heroYear && <span className="font-mono-meta text-ink/80">{heroYear}</span>}
+                  {heroGenre && <span>{heroGenre}</span>}
                   {activeHeroEnriched?.duration && (
-                    <>
-                      <span aria-hidden="true" className="opacity-45">•</span>
-                      <span>{activeHeroEnriched.duration}</span>
-                    </>
+                    <span className="font-mono-meta">{activeHeroEnriched.duration}</span>
                   )}
                   {heroRating && parseFloat(heroRating) > 0 && (
-                    <>
-                      <span aria-hidden="true" className="opacity-45">•</span>
-                      <span className="px-2 py-0.5 rounded-[6px] border border-white/12 bg-surface/75 backdrop-blur-sm text-[11px] sm:text-[12px] font-semibold text-ink inline-flex items-center gap-1">
-                        <Star size={11} weight="fill" className="text-amber-400" />
-                        {parseFloat(heroRating).toFixed(1)}
-                      </span>
-                    </>
+                    <span className="px-2 py-0.5 rounded-[6px] border border-white/12 bg-surface/80 text-xs font-semibold text-ink font-mono-meta inline-flex items-center gap-1">
+                      <Star size={11} weight="fill" className="text-amber-400" />
+                      {parseFloat(heroRating).toFixed(1)}
+                    </span>
                   )}
                 </div>
 
                 {/* Only render synopsis when genuinely provided by the source or enriched metadata */}
                 {heroPlot && (
-                  <p className="vistuno-hero-item vistuno-hero-item-4 mt-2.5 sm:mt-3.5 text-[13px] sm:text-[15.5px] leading-[1.52] text-ink/82 line-clamp-2 max-w-xl">
+                  <p className="vistuno-hero-item vistuno-hero-item-3 mt-3 text-[14px] sm:text-[16px] leading-[1.52] text-ink/85 line-clamp-2 max-w-xl">
                     {heroPlot}
                   </p>
                 )}
 
-                <div className="vistuno-hero-item vistuno-hero-item-5 mt-5 sm:mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div className="vistuno-hero-item vistuno-hero-item-4 mt-5 sm:mt-7 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     data-focusable="true"
+                    data-tv-autofocus="true"
                     onClick={() => {
                       if (activeHero.kind === 'movie' && activeHeroPrimaryMovie) {
                         onPlayMovie(activeHeroPrimaryMovie, activeHero.movieGroup?.variants[0].label);
@@ -1135,9 +1140,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onNavigate('series');
                       }
                     }}
-                    className="vistuno-btn-primary inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3 rounded-[10px] bg-accent text-accent-fg text-[13px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
+                    className="vistuno-btn-primary inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-[10px] bg-accent text-accent-fg text-[14px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
                   >
-                    <Play size={15} weight="fill" />
+                    <Play size={16} weight="fill" />
                     Assistir
                   </button>
 
@@ -1253,6 +1258,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={() => setCustomizeOpen(false)}
           >
             <div
+              data-tv-scope="modal"
+              role="dialog"
+              aria-modal="true"
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md h-full rounded-[22px] bg-surface/98 border border-white/10 flex flex-col shadow-2xl overflow-hidden vistuno-drawer-in"
             >
@@ -1376,6 +1384,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={() => setDetailMovie(null)}
         >
           <div
+            data-tv-scope="modal"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
             className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
           >

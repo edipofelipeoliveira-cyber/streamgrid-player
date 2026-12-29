@@ -122,6 +122,20 @@ export const KidsView: React.FC<KidsViewProps> = ({
     return () => window.clearInterval(t);
   }, [spotlightMovies.length, openSeries, pinModal, showSafetyNotice]);
 
+  useEffect(() => {
+    const onTvBack = (ev: Event) => {
+      if (pinModal) {
+        ev.preventDefault();
+        setPinModal(null);
+      } else if (openSeries) {
+        ev.preventDefault();
+        setOpenSeries(null);
+      }
+    };
+    window.addEventListener('vistuno:tv-back', onTvBack);
+    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
+  }, [pinModal, openSeries]);
+
   const activeSpotlight = spotlightMovies[heroIdx % Math.max(1, spotlightMovies.length)] || null;
 
   const handleOpenKidsSeries = async (s: SeriesItem) => {
@@ -748,8 +762,11 @@ export const KidsView: React.FC<KidsViewProps> = ({
           onClick={() => setOpenSeries(null)}
         >
           <div
+            data-tv-scope="modal"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-2xl max-h-[86vh] rounded-t-[20px] sm:rounded-[20px] bg-[#141c44] border border-white/12 shadow-2xl overflow-hidden flex flex-col pb-safe sm:pb-0"
+            className="vistuno-modal-in w-full sm:max-w-2xl max-h-[86vh] rounded-t-[20px] sm:rounded-[20px] bg-[#141c44] border border-white/12 shadow-2xl overflow-hidden flex flex-col pb-safe sm:pb-0"
           >
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -846,8 +863,11 @@ export const KidsView: React.FC<KidsViewProps> = ({
           onClick={() => setPinModal(null)}
         >
           <div
+            data-tv-scope="modal"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[20px] bg-[#141c44] border border-white/12 p-6 shadow-2xl text-center"
+            className="vistuno-modal-in w-full max-w-sm rounded-[20px] bg-[#141c44] border border-white/12 p-6 shadow-2xl text-center"
           >
             <div className="w-12 h-12 rounded-2xl bg-[#25DCC3]/15 text-[#25DCC3] flex items-center justify-center mx-auto mb-3">
               <LockKey size={26} weight="fill" />

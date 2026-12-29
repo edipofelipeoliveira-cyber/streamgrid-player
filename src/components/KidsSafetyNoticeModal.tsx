@@ -31,6 +31,7 @@ export const KidsSafetyNoticeModal: React.FC<KidsSafetyNoticeModalProps> = ({
 
   return (
     <div
+      data-tv-scope="modal"
       className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
@@ -115,6 +116,7 @@ export const KidsSafetyNoticeModal: React.FC<KidsSafetyNoticeModalProps> = ({
             <button
               type="button"
               data-focusable="true"
+              data-tv-autofocus="true"
               onClick={handleConfirm}
               className="w-full sm:w-auto px-6 py-2.5 rounded-[10px] bg-[#25DCC3] hover:brightness-105 text-[#0b122e] font-display text-xs sm:text-sm font-bold shadow-lg transition cursor-pointer"
             >

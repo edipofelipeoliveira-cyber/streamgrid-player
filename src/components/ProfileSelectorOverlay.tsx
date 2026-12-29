@@ -98,7 +98,12 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
   const selectedAvatarMeta = getAvatarById(avatarId);
 
   return (
-    <div className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col overflow-y-auto pt-safe pb-safe">
+    <div
+      data-tv-scope="modal"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-canvas text-ink flex flex-col overflow-y-auto pt-safe pb-safe"
+    >
       {/* Top Bar */}
       <header className="shrink-0 px-5 sm:px-10 py-5 flex items-center justify-between gap-4">
         <VistunoLogo size="md" />
@@ -136,6 +141,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                     key={prof.id}
                     type="button"
                     data-focusable="true"
+                    data-tv-autofocus={isActive ? 'true' : undefined}
                     onClick={() => {
                       if (manageMode) {
                         openEditEditor(prof);

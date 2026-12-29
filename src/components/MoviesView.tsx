@@ -139,6 +139,17 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMovie?.groupKey]);
 
+  useEffect(() => {
+    const onTvBack = (ev: Event) => {
+      if (detailItem) {
+        ev.preventDefault();
+        setDetailItem(null);
+      }
+    };
+    window.addEventListener('vistuno:tv-back', onTvBack);
+    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
+  }, [detailItem]);
+
   // Automatic responsive grid: always compact 3-col on mobile (< md), standard comfortable on 16:9 desktop/TV
   const gridColsClass =
     'grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-4 md:gap-5';
@@ -158,9 +169,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               setSelectedCat('__all__');
               setVisibleLimit(60);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
               selectedCat === '__all__'
-                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
                 : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
@@ -171,9 +182,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer transition ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors ${
               selectedCat === '__fav__'
-                ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
                 : 'text-muted hover:text-ink hover:bg-white/5'
             }`}
           >
@@ -196,9 +207,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] cursor-pointer transition ${
+                className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-[13px] cursor-pointer transition-colors ${
                   selectedCat === cat.id
-                    ? 'bg-elevated text-ink font-semibold border-l-2 border-accent'
+                    ? 'bg-elevated text-ink font-semibold ring-1 ring-accent/45'
                     : 'text-muted hover:text-ink hover:bg-white/5'
                 }`}
               >
@@ -473,6 +484,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
           onClick={() => setDetailItem(null)}
         >
           <div
+            data-tv-scope="modal"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
             className="vistuno-modal-in vistuno-dock-surface w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto bg-surface border border-white/[0.09] rounded-t-[20px] sm:rounded-[18px] flex flex-col sm:flex-row pb-safe sm:pb-0"
           >

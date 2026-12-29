@@ -201,7 +201,8 @@ body,
   width: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: hidden;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -329,27 +330,51 @@ p {
   border-color: var(--border-subtle);
 }
 
-/* Canonical DESIGN.md + Awwwards 10-foot TV / Desktop Focus Contract */
-[data-focusable] {
-  transition: transform 240ms var(--ease-out), outline-color 160ms ease, box-shadow 240ms var(--ease-out);
-  outline: 2px solid transparent;
+/* Google Android TV 10-Foot + Hallmark / Impeccable Focus Contract
+   Crystal-clear focus at 3 meters on EVERY interactive control (no hover-only assumptions!) */
+[data-focusable],
+[data-tv-nav="true"] button,
+[data-tv-nav="true"] input,
+[data-tv-nav="true"] select,
+[data-tv-nav="true"] a[href] {
+  transition: transform 200ms var(--ease-out), outline-color 140ms ease, box-shadow 200ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+  outline: 3px solid transparent;
   outline-offset: 3px;
 }
 
 [data-focusable][data-focused="true"],
-[data-focusable]:focus-visible {
-  transform: scale(1.035);
-  outline: var(--focus-ring);
+[data-focusable]:focus-visible,
+[data-tv-nav="true"] button[data-focused="true"],
+[data-tv-nav="true"] button:focus-visible,
+[data-tv-nav="true"] a[data-focused="true"],
+[data-tv-nav="true"] a:focus-visible,
+[data-tv-nav="true"] select[data-focused="true"],
+[data-tv-nav="true"] select:focus-visible {
+  transform: scale(1.04);
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 3px;
   box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.35),
-    0 18px 36px rgba(0, 0, 0, 0.58);
-  z-index: 3;
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 14px 32px rgba(0, 0, 0, 0.62);
+  z-index: 6;
+}
+
+[data-tv-nav="true"] input[data-focused="true"],
+[data-tv-nav="true"] input:focus-visible,
+[data-tv-nav="true"] textarea[data-focused="true"],
+[data-tv-nav="true"] textarea:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-color: var(--accent-primary) !important;
+  background-color: var(--bg-elevated);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  z-index: 6;
 }
 
 @media (hover: hover) {
   [data-focusable]:hover {
     transform: scale(1.03);
-    outline: var(--focus-ring);
+    outline: 2.5px solid var(--accent-primary);
     box-shadow:
       0 4px 12px rgba(0, 0, 0, 0.32),
       0 18px 34px rgba(0, 0, 0, 0.54);
@@ -359,6 +384,40 @@ p {
 
 [data-focusable]:active {
   transform: scale(0.985);
+}
+
+/* Google TV Expanding Side Navigation Rail (auto-expands cleanly when TV remote enters the rail) */
+.tv-side-rail {
+  width: 76px;
+  transition: width 260ms var(--ease-out);
+}
+
+.tv-side-rail:focus-within,
+.tv-side-rail:hover,
+.tv-side-rail[data-expanded="true"] {
+  width: 224px;
+}
+
+.tv-side-rail .tv-rail-label {
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity 200ms var(--ease-out), max-width 260ms var(--ease-out);
+}
+
+.tv-side-rail:focus-within .tv-rail-label,
+.tv-side-rail:hover .tv-rail-label,
+.tv-side-rail[data-expanded="true"] .tv-rail-label {
+  opacity: 1;
+  max-width: 140px;
+}
+
+/* Keep small rail/nav/toolbar buttons crisp without over-scaling outside container */
+.tv-compact-focus[data-focused="true"],
+.tv-compact-focus:focus-visible {
+  transform: scale(1.02) !important;
+  outline-offset: 2px !important;
 }
 
 /* Avatar-only TV focus contract (prevents double border around avatar + label) */

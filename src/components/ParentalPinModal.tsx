@@ -103,8 +103,11 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
       onClick={onCancel}
     >
       <div
+        data-tv-scope="modal"
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[12px] bg-surface border border-white/10 p-6 shadow-2xl"
+        className="vistuno-modal-in vistuno-dock-surface w-full max-w-sm rounded-[16px] bg-surface border border-white/[0.09] p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -150,12 +153,14 @@ export const ParentalPinModal: React.FC<ParentalPinModalProps> = ({
 
         {/* TV / Touch Numeric Keypad */}
         <div className="mt-5 grid grid-cols-3 gap-2">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => (
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n, idx) => (
             <button
               key={n}
               type="button"
+              data-focusable="true"
+              data-tv-autofocus={idx === 0 ? 'true' : undefined}
               onClick={() => pushDigit(n)}
-              className="h-12 rounded-[8px] bg-elevated hover:bg-elevated/80 border border-white/10 text-base font-bold text-ink tabular-nums active:scale-95 transition cursor-pointer"
+              className="h-12 rounded-[10px] bg-elevated hover:bg-elevated/80 border border-white/[0.09] text-base font-bold text-ink tabular-nums active:scale-95 transition-colors cursor-pointer"
             >
               {n}
             </button>

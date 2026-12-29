@@ -82,6 +82,59 @@ jobs:
 
           fs.writeFileSync(manifestPath, xml, "utf8");
           console.log("AndroidManifest.xml & network_security_config.xml patched successfully.");
+
+          // Patch MainActivity.java so Android TV WebView immediately grabs D-Pad focus,
+          // allows autoplay without touch gesture, and routes hardware Back + DPAD_CENTER cleanly to JS!
+          const mainActivityPath = "android/app/src/main/java/com/vistuno/play/MainActivity.java";
+          if (fs.existsSync(mainActivityPath)) {
+            const tvMainActivity = `package com.vistuno.play;
+
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.webkit.WebView;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv != null) {
+            wv.setFocusable(true);
+            wv.setFocusableInTouchMode(true);
+            wv.requestFocus();
+            wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv != null) {
+            wv.requestFocus();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv != null && !wv.hasFocus()) {
+            wv.requestFocus();
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (wv != null) {
+                wv.evaluateJavascript("window.dispatchEvent(new CustomEvent(\x27vistuno:tv-back\x27, { cancelable: true }));", null);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+}
+`;
+            fs.writeFileSync(mainActivityPath, tvMainActivity, "utf8");
+            console.log("MainActivity.java patched for native Android TV D-Pad & Back routing.");
+          }
           '
 
       - name: Build Debug APK with Gradle

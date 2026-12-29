@@ -48,6 +48,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   const [showChrome, setShowChrome] = useState(true);
   const [showChannelDrawer, setShowChannelDrawer] = useState(false);
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
+  const [seekBadge, setSeekBadge] = useState<string | null>(null);
+  const seekTimerRef = useRef<number | null>(null);
 
   const [aspectMode, setAspectMode] = useState<AspectMode>('contain');
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -66,33 +68,98 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     }, 4500);
   };
 
+  const flashSeek = (label: string) => {
+    setSeekBadge(label);
+    if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = window.setTimeout(() => setSeekBadge(null), 900);
+  };
+
   useEffect(() => {
     revealChrome();
+    const handleTvBack = () => {
+      if (showOptionsMenu) setShowOptionsMenu(false);
+      else if (showChannelDrawer) setShowChannelDrawer(false);
+      else onClose();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (showOptionsMenu) setShowOptionsMenu(false);
-        else if (showChannelDrawer) setShowChannelDrawer(false);
-        else onClose();
-      } else if (e.key === 'f' || e.key === 'F') {
+      const code = e.keyCode || e.which;
+      const chromeHidden = !showChrome && !showChannelDrawer && !showOptionsMenu;
+
+      if (e.key === 'f' || e.key === 'F') {
         toggleBrowserFullscreen();
+        revealChrome();
       } else if ((e.key === 'r' || e.key === 'R') && previousChannel && onRecallPrevious) {
         onRecallPrevious();
-      } else if (e.key === 'ArrowUp' && target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel) {
+        revealChrome();
+      } else if (e.key === ' ' || e.key === 'MediaPlayPause') {
+        e.preventDefault();
+        const v = videoRef.current;
+        if (v) {
+          if (v.paused) {
+            v.play().catch(() => {});
+            flashSeek('Reproduzindo');
+          } else {
+            v.pause();
+            flashSeek('Pausado');
+          }
+        }
+        revealChrome();
+      } else if (chromeHidden && (e.key === 'Enter' || code === 23)) {
+        e.preventDefault();
+        revealChrome();
+      } else if (chromeHidden && target.mediaType !== 'live' && (e.key === 'ArrowLeft' || code === 21)) {
+        e.preventDefault();
+        const v = videoRef.current;
+        if (v && Number.isFinite(v.currentTime)) {
+          v.currentTime = Math.max(0, v.currentTime - 10);
+          flashSeek('-10s');
+        }
+      } else if (chromeHidden && target.mediaType !== 'live' && (e.key === 'ArrowRight' || code === 22)) {
+        e.preventDefault();
+        const v = videoRef.current;
+        if (v && Number.isFinite(v.currentTime)) {
+          v.currentTime = Math.min(v.duration || v.currentTime + 10, v.currentTime + 10);
+          flashSeek('+10s');
+        }
+      } else if (
+        chromeHidden &&
+        (e.key === 'ArrowUp' || code === 19) &&
+        target.mediaType === 'live' &&
+        liveChannels.length > 1 &&
+        onSwitchChannel
+      ) {
+        e.preventDefault();
         const idx = liveChannels.findIndex((c) => c.id === target.id);
         if (idx >= 0) onSwitchChannel(liveChannels[(idx - 1 + liveChannels.length) % liveChannels.length]);
-      } else if (e.key === 'ArrowDown' && target.mediaType === 'live' && liveChannels.length > 1 && onSwitchChannel) {
+        revealChrome();
+      } else if (
+        chromeHidden &&
+        (e.key === 'ArrowDown' || code === 20) &&
+        target.mediaType === 'live' &&
+        liveChannels.length > 1 &&
+        onSwitchChannel
+      ) {
+        e.preventDefault();
         const idx = liveChannels.findIndex((c) => c.id === target.id);
         if (idx >= 0) onSwitchChannel(liveChannels[(idx + 1) % liveChannels.length]);
+        revealChrome();
+      } else if (chromeHidden && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || code === 19 || code === 20)) {
+        e.preventDefault();
+        revealChrome();
+      } else {
+        revealChrome();
       }
-      revealChrome();
     };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('vistuno:tv-back', handleTvBack);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('vistuno:tv-back', handleTvBack);
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+      if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target.id, showChannelDrawer, showOptionsMenu, previousChannel]);
+  }, [target.id, showChrome, showChannelDrawer, showOptionsMenu, previousChannel]);
 
   const toggleBrowserFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -119,10 +186,17 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   return (
     <div
       ref={containerRef}
+      data-tv-scope="modal"
+      data-tv-player-capture={!showChrome && !showChannelDrawer && !showOptionsMenu ? 'true' : undefined}
       onMouseMove={revealChrome}
       onTouchStart={revealChrome}
       className="fixed inset-0 z-50 bg-black flex flex-col"
     >
+      {seekBadge && (
+        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 px-5 py-2.5 rounded-[12px] bg-surface/90 border border-white/15 font-display text-lg font-bold text-ink shadow-2xl pointer-events-none">
+          {seekBadge}
+        </div>
+      )}
       {/* Top Overlay Bar */}
       <div
         className={`absolute top-0 inset-x-0 z-20 pt-safe bg-gradient-to-b from-canvas/95 via-canvas/60 to-transparent transition-opacity duration-300 ${
@@ -133,6 +207,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
+              data-focusable="true"
+              data-tv-autofocus="true"
               onClick={onClose}
               className="w-10 h-10 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink flex items-center justify-center shrink-0 cursor-pointer"
               title="Voltar (Esc)"
