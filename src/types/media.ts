@@ -264,13 +264,12 @@ export type HomeSectionId =
 
 export const DEFAULT_HOME_SECTION_ORDER: HomeSectionId[] = [
   'top10',
+  'continueWatching',
   'liveRail',
   'recentlyAdded',
   'seriesRail',
   'collections',
-  'continueWatching',
   'favoriteChannels',
-  'quickSpaces',
   'kidsCard',
 ];
 
@@ -342,7 +341,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
     carouselIntervalSec: 15,
     heroSource: 'all',
     sectionOrder: DEFAULT_HOME_SECTION_ORDER,
-    showQuickSpaces: true,
+    showQuickSpaces: false,
     showContinueWatching: true,
     showFavoriteChannels: true,
     showFeaturedRow: false,

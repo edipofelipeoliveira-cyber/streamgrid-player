@@ -17,7 +17,17 @@ export type SmartGenreId =
   | 'comedy'
   | 'thriller'
   | 'horror'
-  | 'docs';
+  | 'docs'
+  | 'crime'
+  | 'superhero'
+  | 'war'
+  | 'anime'
+  | 'romcom'
+  | 'mystery'
+  | 'sports'
+  | 'music'
+  | 'western'
+  | 'classics';
 
 export interface SmartHomeItem {
   id: string;
@@ -107,8 +117,68 @@ const GENRE_RULES: GenreRule[] = [
   {
     id: 'docs',
     title: 'Documentários & Mundo Real',
-    genreTokens: ['documentario', 'documentarios', 'documentary', 'ciencia', 'natureza', 'esporte', 'esportes'],
+    genreTokens: ['documentario', 'documentarios', 'documentary', 'ciencia', 'natureza'],
     plotTokens: ['bastidores', 'historia real', 'entrevistas', 'planeta', 'vida selvagem', 'investigativo'],
+  },
+  {
+    id: 'crime',
+    title: 'Crime & Investigação',
+    genreTokens: ['crime', 'policial', 'mafia', 'gangster', 'cartel', 'noir'],
+    plotTokens: ['cartel', 'trafico', 'assalto', 'ladrao', 'policia', 'investigador', 'crime organizado', 'gangue'],
+  },
+  {
+    id: 'superhero',
+    title: 'Super-Heróis & Quadrinhos',
+    genreTokens: ['super-heroi', 'herois', 'marvel', 'dc', 'hq', 'quadrinhos'],
+    plotTokens: ['superpoder', 'vingadores', 'aranha', 'batman', 'superman', 'mutante', 'vilao', 'identidade secreta'],
+  },
+  {
+    id: 'war',
+    title: 'Guerra & Estratégia',
+    genreTokens: ['guerra', 'war', 'militar', 'batalha'],
+    plotTokens: ['exercito', 'soldado', 'trincheira', 'segunda guerra', 'combate militar', 'esquadrao', 'veterano'],
+  },
+  {
+    id: 'anime',
+    title: 'Animes & Cultura Oriental',
+    genreTokens: ['anime', 'animes', 'manga', 'japones', 'coreano', 'dorama', 'k-drama'],
+    plotTokens: ['toquio', 'seul', 'samurai', 'ninja', 'shonen', 'escola japonesa'],
+  },
+  {
+    id: 'romcom',
+    title: 'Comédia Romântica',
+    genreTokens: ['comedia romantica', 'romcom'],
+    plotTokens: ['encontro', 'casal', 'noivado', 'falso namoro', 'apaixonar', 'comedia romantica'],
+  },
+  {
+    id: 'mystery',
+    title: 'Mistério Psicológico',
+    genreTokens: ['misterio', 'mystery', 'psicologico', 'enigma'],
+    plotTokens: ['memoria', 'mente', 'paranoia', 'reviravolta', 'desaparecido', 'obsessao', 'labirinto'],
+  },
+  {
+    id: 'sports',
+    title: 'Esportes & Superação',
+    genreTokens: ['esporte', 'esportes', 'sport', 'futebol', 'boxe', 'corrida', 'luta'],
+    plotTokens: ['campeonato', 'atleta', 'treinador', 'torneio', 'olimpiada', 'ringue', 'corrida', 'rugbi', 'basquete'],
+  },
+  {
+    id: 'music',
+    title: 'Musical & Shows',
+    genreTokens: ['musical', 'musica', 'music', 'show', 'shows', 'concerto', 'danca'],
+    plotTokens: ['banda', 'cantor', 'cantora', 'palco', 'turne', 'orquestra', 'cancao', 'festival'],
+  },
+  {
+    id: 'western',
+    title: 'Faroeste & Fronteira',
+    genreTokens: ['faroeste', 'western', 'velho oeste', 'bang-bang'],
+    plotTokens: ['xerife', 'pistoleiro', 'cavalo', 'deserto', 'fronteira', 'foras da lei', 'rancho'],
+  },
+  {
+    id: 'classics',
+    title: 'Clássicos Inesquecíveis',
+    genreTokens: ['classico', 'classicos', 'retro', 'anos 80', 'anos 90', 'cult'],
+    plotTokens: ['classico', 'nostalgia', 'geracao', 'lenda do cinema'],
   },
 ];
 
@@ -319,8 +389,8 @@ export function buildSmartGenreRails(params: {
     }
   };
 
-  // Sample generously across the entire catalog (cap at 3000 movies + 1500 series for instant <15ms UI frames)
-  const movieStep = movies.length > 3000 ? Math.ceil(movies.length / 3000) : 1;
+  // Sample fast across the catalog (capped at 1400 movies + 700 series for instant <8ms frames)
+  const movieStep = movies.length > 1400 ? Math.ceil(movies.length / 1400) : 1;
   for (let i = 0; i < movies.length; i += movieStep) {
     const g = movies[i];
     const meta = mergedMeta[g.groupKey];
@@ -330,9 +400,13 @@ export function buildSmartGenreRails(params: {
       meta?.plot || g.plot || '',
       g.cleanTitle
     );
+    const yr = parseInt(meta?.year || g.year || '0', 10);
+    // Tag pre-2005 movies automatically as Clássicos Inesquecíveis!
+    if (yr > 1940 && yr <= 2004 && !genres.has('classics')) {
+      genres.set('classics', 4.5);
+    }
     if (genres.size === 0) continue;
 
-    const yr = parseInt(meta?.year || g.year || '0', 10);
     const rt = parseFloat(meta?.rating || g.rating || '0');
     const quality =
       (g.poster ? 14 : 0) +
@@ -356,7 +430,7 @@ export function buildSmartGenreRails(params: {
     );
   }
 
-  const seriesStep = series.length > 1500 ? Math.ceil(series.length / 1500) : 1;
+  const seriesStep = series.length > 700 ? Math.ceil(series.length / 700) : 1;
   for (let i = 0; i < series.length; i += seriesStep) {
     const s = series[i];
     const meta = mergedMeta[`ser_${s.id}`];

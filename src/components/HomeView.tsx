@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smiley,
-  SquaresFour,
   Star,
   Television,
   X,
@@ -498,7 +497,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
   // Keep vodCategories prop referenced cleanly for interface compatibility
   void vodCategories;
 
-  const featuredChannels = useMemo(() => safeChannels.slice(0, 12), [safeChannels]);
+  const featuredChannels = useMemo(() => {
+    const MOVIE_CHANNEL_RX =
+      /\b(telecine|tc\s|hbo|megapix|cinemax|paramount|universal|warner|tnt|space|axn|star\s*channel|syfy|amc|filmes|cinema|movie|pipoca|cult|action|fun|touch|premium)\b/i;
+    const movieChannels = safeChannels.filter((g) =>
+      MOVIE_CHANNEL_RX.test(`${g.cleanName} ${g.categoryName}`)
+    );
+    const others = safeChannels.filter(
+      (g) => !MOVIE_CHANNEL_RX.test(`${g.cleanName} ${g.categoryName}`)
+    );
+    return [...movieChannels, ...others].slice(0, 14);
+  }, [safeChannels]);
 
   const now = Date.now();
   const getLiveProgramTitle = (ch: LiveChannel): string => {
@@ -506,15 +515,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const current = list.find((p) => p.start <= now && p.end >= now) || list[0];
     return current?.title || ch.categoryName;
   };
-
-  const quickSpaces: { id: NavSection; label: string; count: string; icon: React.ReactNode }[] = [
-    { id: 'live', label: 'TV ao Vivo', count: `${safeChannels.length} canais`, icon: <Television size={20} weight="regular" /> },
-    { id: 'movies', label: 'Filmes', count: `${safeMovies.length} títulos`, icon: <FilmSlate size={20} weight="regular" /> },
-    { id: 'series', label: 'Séries', count: `${safeSeries.length} séries`, icon: <MonitorPlay size={20} weight="regular" /> },
-    { id: 'kids', label: 'Infantil', count: 'Espaço seguro', icon: <Smiley size={20} weight="regular" /> },
-    { id: 'multiview', label: 'Multi-Tela', count: 'Até 4 canais', icon: <SquaresFour size={20} weight="regular" /> },
-    { id: 'mylist', label: 'Minha Lista', count: `${favorites.size} salvos`, icon: <Heart size={20} weight="regular" /> },
-  ];
 
   const moveSection = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -583,28 +583,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
 
       case 'quickSpaces':
-        if (!homePrefs.showQuickSpaces) return null;
-        return (
-          <ScrollRail key={sectionId} title="Seus espaços">
-            {quickSpaces.map((sp) => (
-              <button
-                key={sp.id}
-                type="button"
-                data-focusable="true"
-                onClick={() => onNavigate(sp.id)}
-                className="vistuno-card-surface group snap-start w-40 sm:w-52 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-3.5 sm:p-4 text-left flex items-center gap-3 sm:gap-3.5 cursor-pointer"
-              >
-                <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-elevated border border-white/[0.08] text-ink group-hover:text-accent group-hover:border-accent/40 flex items-center justify-center shrink-0 transition-colors">
-                  {sp.icon}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] sm:text-[14px] font-semibold text-ink truncate">{sp.label}</p>
-                  <p className="text-[11px] text-muted truncate font-mono-meta mt-0.5">{sp.count}</p>
-                </div>
-              </button>
-            ))}
-          </ScrollRail>
-        );
+        // Removed per streamlined TV Home design
+        return null;
 
       case 'favoriteChannels':
         if (!homePrefs.showFavoriteChannels || favoriteChannels.length === 0) return null;
@@ -1266,7 +1246,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* TV-FIRST FLOATING HOME CUSTOMIZER DRAWER — Animated, Rounded, Switches + Reorder */}
       {customizeOpen && (() => {
-        const activeOrder = homePrefs.sectionOrder.filter((id) => id !== 'featuredRow');
+        const activeOrder = homePrefs.sectionOrder.filter(
+          (id) => id !== 'featuredRow' && id !== 'quickSpaces'
+        );
         const visibleCount = activeOrder.filter((id) => {
           const m = SECTION_META[id];
           return m && Boolean(homePrefs[m.toggleKey]);

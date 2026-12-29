@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookmarkSimple,
+  CaretLeft,
   CircleNotch,
   ClockCounterClockwise,
   Heart,
@@ -62,11 +63,42 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
   const [visibleLimit, setVisibleLimit] = useState(60);
   const [previewItem, setPreviewItem] = useState<SeriesItem | null>(null);
+  const [categoriesOpen, setCategoriesOpen] = useState<boolean>(true);
+  const categoriesRef = useRef<HTMLElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
 
   const [activeSeries, setActiveSeries] = useState<SeriesItem | null>(null);
   const [seasonsMap, setSeasonsMap] = useState<Record<number, SeriesEpisode[]>>({});
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+
+  const focusFirstSeriesCard = () => {
+    window.requestAnimationFrame(() => {
+      const firstCard = gridRef.current?.querySelector<HTMLElement>('button[data-focusable="true"]');
+      if (firstCard) {
+        firstCard.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const reopenCategories = () => {
+    setCategoriesOpen(true);
+    window.requestAnimationFrame(() => {
+      const target =
+        categoriesRef.current?.querySelector<HTMLElement>('[data-tv-active="true"]') ||
+        categoriesRef.current?.querySelector<HTMLElement>('button[data-focusable="true"]');
+      if (target) {
+        target.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const selectCategoryAndExplore = (catId: string) => {
+    setSelectedCat(catId);
+    setVisibleLimit(60);
+    setCategoriesOpen(false);
+    focusFirstSeriesCard();
+  };
 
   const seriesHistoryNames = useMemo(
     () =>
@@ -94,13 +126,11 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       isCategoryRestricted(catId, catName, parentalConfig);
     if (restricted) {
       onRequestParentalUnlock(`Desbloquear categoria "${catName}"`, () => {
-        setSelectedCat(catId);
-        setVisibleLimit(60);
+        selectCategoryAndExplore(catId);
       });
       return;
     }
-    setSelectedCat(catId);
-    setVisibleLimit(60);
+    selectCategoryAndExplore(catId);
   };
 
   const filteredSeries = useMemo(() => {
@@ -181,15 +211,28 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   }, [initialSeries?.id]);
 
   useEffect(() => {
+    const onOpenCategories = (ev: Event) => {
+      if (!activeSeries && !categoriesOpen) {
+        ev.preventDefault();
+        reopenCategories();
+      }
+    };
     const onTvBack = (ev: Event) => {
       if (activeSeries) {
         ev.preventDefault();
         setActiveSeries(null);
+      } else if (!categoriesOpen) {
+        ev.preventDefault();
+        reopenCategories();
       }
     };
+    window.addEventListener('vistuno:open-categories', onOpenCategories);
     window.addEventListener('vistuno:tv-back', onTvBack);
-    return () => window.removeEventListener('vistuno:tv-back', onTvBack);
-  }, [activeSeries]);
+    return () => {
+      window.removeEventListener('vistuno:open-categories', onOpenCategories);
+      window.removeEventListener('vistuno:tv-back', onTvBack);
+    };
+  }, [activeSeries, categoriesOpen]);
 
   const seasonNumbers = Object.keys(seasonsMap)
     .map(Number)
@@ -485,18 +528,24 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* LEFT 10-FOOT CATEGORIES ZONE */}
+      {/* LEFT 10-FOOT CATEGORIES ZONE — Auto-collapses when exploring series, reopens on Back or Left! */}
       <aside
-        data-tv-zone="categories"
-        className="hidden md:flex w-60 lg:w-64 shrink-0 bg-canvas border-r border-white/[0.06] flex-col min-h-0 py-4 px-3"
+        ref={categoriesRef}
+        data-tv-zone={categoriesOpen ? 'categories' : undefined}
+        aria-hidden={!categoriesOpen}
+        className={`hidden md:flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          categoriesOpen
+            ? 'w-60 lg:w-64 opacity-100 border-r border-white/[0.06] py-4 px-3'
+            : 'w-0 opacity-0 border-r-0 p-0 pointer-events-none'
+        }`}
       >
-        <div className="flex-1 overflow-y-auto no-scrollbar space-y-1 pr-1">
+        <div className="flex-1 overflow-y-auto no-scrollbar space-y-1 pr-1 min-w-[216px]">
           <button
             type="button"
             data-focusable="true"
             data-tv-active={selectedCat === '__fav__' ? 'true' : undefined}
-            onClick={() => setSelectedCat('__fav__')}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+            onClick={() => selectCategoryAndExplore('__fav__')}
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
               selectedCat === '__fav__'
                 ? 'bg-accent text-accent-fg font-bold'
                 : 'text-ink/80 hover:text-ink hover:bg-surface'
@@ -514,8 +563,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               type="button"
               data-focusable="true"
               data-tv-active={selectedCat === '__hist__' ? 'true' : undefined}
-              onClick={() => setSelectedCat('__hist__')}
-              className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+              onClick={() => selectCategoryAndExplore('__hist__')}
+              className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
                 selectedCat === '__hist__'
                   ? 'bg-accent text-accent-fg font-bold'
                   : 'text-ink/80 hover:text-ink hover:bg-surface'
@@ -533,11 +582,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             type="button"
             data-focusable="true"
             data-tv-active={selectedCat === '__all__' ? 'true' : undefined}
-            onClick={() => {
-              setSelectedCat('__all__');
-              setVisibleLimit(60);
-            }}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+            onClick={() => selectCategoryAndExplore('__all__')}
+            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
               selectedCat === '__all__'
                 ? 'bg-accent text-accent-fg font-bold'
                 : 'text-ink/80 hover:text-ink hover:bg-surface'
@@ -562,7 +608,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 data-focusable="true"
                 data-tv-active={active ? 'true' : undefined}
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer transition-colors ${
+                className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
                   active
                     ? 'bg-accent text-accent-fg font-bold'
                     : 'text-ink/75 hover:text-ink hover:bg-surface'
@@ -622,16 +668,15 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           ))}
         </div>
 
-        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md) */}
+        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — zero unmount flash!) */}
         {activePreview && (
-          <section className="hidden md:flex shrink-0 relative h-[220px] lg:h-[248px] overflow-hidden border-b border-white/[0.06]">
+          <section className="hidden md:flex shrink-0 relative h-[220px] lg:h-[248px] bg-canvas overflow-hidden border-b border-white/[0.06]">
             {previewBackdrop && !previewLocked && (
               <img
-                key={activePreview.id}
                 src={previewBackdrop}
                 alt=""
                 aria-hidden="true"
-                className="absolute right-0 top-0 h-full w-[62%] object-cover object-center opacity-70 transition-opacity duration-300"
+                className="absolute right-0 top-0 h-full w-[62%] object-cover object-center opacity-75"
               />
             )}
             <div
@@ -679,10 +724,30 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         )}
 
         {/* SCROLLABLE 10-FOOT SERIES GRID */}
-        <div className="flex-1 overflow-y-auto px-4 md:px-7 lg:px-9 py-4 md:py-5">
+        <div
+          ref={gridRef}
+          onFocusCapture={() => {
+            if (categoriesOpen) setCategoriesOpen(false);
+          }}
+          className="flex-1 overflow-y-auto px-4 md:px-7 lg:px-9 py-4 md:py-5"
+        >
           <div className="flex items-center justify-between gap-3 mb-3.5">
-            <h1 className="font-display text-base md:text-lg font-bold text-ink">{activeCategoryLabel}</h1>
-            <span className="text-xs text-muted font-mono-meta">{filteredSeries.length} títulos</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {!categoriesOpen && (
+                <button
+                  type="button"
+                  data-tv-skip="true"
+                  onClick={reopenCategories}
+                  className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-accent cursor-pointer shrink-0 transition-colors"
+                  title="Voltar para categorias (← ou Voltar)"
+                >
+                  <CaretLeft size={13} weight="bold" />
+                  <span>Categorias</span>
+                </button>
+              )}
+              <h1 className="font-display text-base md:text-lg font-bold text-ink truncate">{activeCategoryLabel}</h1>
+            </div>
+            <span className="text-xs text-muted font-mono-meta shrink-0">{filteredSeries.length} títulos</span>
           </div>
 
           {filteredSeries.length === 0 ? (

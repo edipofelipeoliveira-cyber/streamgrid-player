@@ -386,95 +386,99 @@ p {
   transform: scale(0.985);
 }
 
-/* Subtle rotating accent hairline gradient for expanded floating docks */
-@property --vistuno-border-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes vistunoBorderSpin {
-  from {
-    --vistuno-border-angle: 0deg;
+/* Ultra-lightweight 60fps gliding 1px center-faded hairline for expanded floating docks (ZERO heavy blur/conic repaint) */
+@keyframes vistunoHairlineGlideX {
+  0% {
+    transform: translateX(-28%);
   }
-  to {
-    --vistuno-border-angle: 360deg;
+  50% {
+    transform: translateX(28%);
+  }
+  100% {
+    transform: translateX(-28%);
   }
 }
 
-/* Google TV / TiviMate Dissolving Floating Side Rail — borderless floating icons when idle, elevated glass drawer with subtle rotating faded center hairline when focused/hovered */
+@keyframes vistunoHairlineGlideY {
+  0% {
+    transform: translateY(-28%);
+  }
+  50% {
+    transform: translateY(28%);
+  }
+  100% {
+    transform: translateY(-28%);
+  }
+}
+
+/* Google TV / TiviMate Dissolving Floating Side Rail — borderless floating icons when idle, clean dark surface + subtle gliding center hairline when active */
 .tv-side-shell {
   position: relative;
   background-color: transparent;
   border: 1px solid transparent;
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   transition:
-    background-color 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 500ms cubic-bezier(0.16, 1, 0.3, 1),
-    backdrop-filter 460ms ease;
+    background-color 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tv-side-shell::before,
+.tv-side-shell::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  width: 1px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(var(--accent-primary-rgb, 37 220 195) / 0.58) 50%,
+    transparent 100%
+  );
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
 }
 
 .tv-side-shell::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  background: conic-gradient(
-    from var(--vistuno-border-angle),
-    transparent 0deg,
-    transparent 55deg,
-    rgb(var(--accent-primary-rgb, 37 220 195) / 0.58) 125deg,
-    rgba(255, 255, 255, 0.22) 165deg,
-    transparent 215deg,
-    transparent 280deg,
-    rgb(var(--accent-primary-rgb, 37 220 195) / 0.36) 330deg,
-    transparent 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(180deg, transparent 4%, #fff 26%, #fff 74%, transparent 96%);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(180deg, transparent 4%, #fff 26%, #fff 74%, transparent 96%);
-  mask-composite: exclude;
-  transition: opacity 480ms cubic-bezier(0.16, 1, 0.3, 1);
-  animation: vistunoBorderSpin 9s linear infinite;
+  left: 0;
+}
+
+.tv-side-shell::after {
+  right: 0;
 }
 
 .tv-side-shell:focus-within,
 .tv-side-shell:hover,
 .tv-side-shell[data-expanded="true"] {
-  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.94);
-  border-color: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow:
-    0 0 22px rgb(var(--accent-primary-rgb, 37 220 195) / 0.09),
-    0 24px 60px rgba(0, 0, 0, 0.68);
+  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.96);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
 }
 
 .tv-side-shell:focus-within::before,
 .tv-side-shell:hover::before,
 .tv-side-shell[data-expanded="true"]::before {
-  opacity: 1;
+  opacity: 0.7;
+  animation: vistunoHairlineGlideY 7s ease-in-out infinite;
+}
+
+.tv-side-shell:focus-within::after,
+.tv-side-shell:hover::after,
+.tv-side-shell[data-expanded="true"]::after {
+  opacity: 0.85;
+  animation: vistunoHairlineGlideY 7s ease-in-out infinite reverse;
 }
 
 .tv-side-rail {
   width: 64px;
-  transition: width 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 440ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tv-side-shell:focus-within .tv-side-rail,
 .tv-side-shell:hover .tv-side-rail,
 .tv-side-shell[data-expanded="true"] .tv-side-rail {
-  width: 228px;
+  width: 224px;
 }
 
 .tv-side-rail .tv-rail-label {
@@ -482,11 +486,11 @@ p {
   max-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  transform: translateX(-8px);
+  transform: translateX(-6px);
   transition:
-    opacity 360ms cubic-bezier(0.16, 1, 0.3, 1),
-    max-width 480ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 440ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tv-side-shell:focus-within .tv-rail-label,
@@ -497,80 +501,74 @@ p {
   transform: translateX(0);
 }
 
-/* Dynamic Auto-Shrinking Floating Top Dock — dissolves into borderless icons when idle, smoothly expands with rotating faded center hairline when focused/hovered */
+/* Dynamic Auto-Shrinking Floating Top Dock — dissolves into borderless icons when idle, clean faded surface + subtle gliding 1px center hairline on focus/hover */
 .tv-top-dock {
   position: relative;
   background-color: transparent;
   border: 1px solid transparent;
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   transition:
-    background-color 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 500ms cubic-bezier(0.16, 1, 0.3, 1),
-    padding 480ms cubic-bezier(0.16, 1, 0.3, 1),
-    backdrop-filter 460ms ease;
+    background-color 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tv-top-dock::before,
+.tv-top-dock::after {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--accent-primary-rgb, 37 220 195) / 0.62) 50%,
+    transparent 100%
+  );
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
 }
 
 .tv-top-dock::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  background: conic-gradient(
-    from var(--vistuno-border-angle),
-    transparent 0deg,
-    transparent 55deg,
-    rgb(var(--accent-primary-rgb, 37 220 195) / 0.58) 125deg,
-    rgba(255, 255, 255, 0.22) 165deg,
-    transparent 215deg,
-    transparent 280deg,
-    rgb(var(--accent-primary-rgb, 37 220 195) / 0.36) 330deg,
-    transparent 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(90deg, transparent 3%, #fff 24%, #fff 76%, transparent 97%);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(90deg, transparent 3%, #fff 24%, #fff 76%, transparent 97%);
-  mask-composite: exclude;
-  transition: opacity 480ms cubic-bezier(0.16, 1, 0.3, 1);
-  animation: vistunoBorderSpin 9s linear infinite;
+  top: 0;
+}
+
+.tv-top-dock::after {
+  bottom: 0;
 }
 
 .tv-top-dock:focus-within,
 .tv-top-dock:hover,
 .tv-top-dock[data-expanded="true"] {
-  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.94);
-  border-color: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow:
-    0 0 22px rgb(var(--accent-primary-rgb, 37 220 195) / 0.09),
-    0 20px 52px rgba(0, 0, 0, 0.56);
+  background-color: rgb(var(--bg-surface-rgb, 16 24 39) / 0.96);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56);
 }
 
 .tv-top-dock:focus-within::before,
 .tv-top-dock:hover::before,
 .tv-top-dock[data-expanded="true"]::before {
-  opacity: 1;
+  opacity: 0.85;
+  animation: vistunoHairlineGlideX 7s ease-in-out infinite;
+}
+
+.tv-top-dock:focus-within::after,
+.tv-top-dock:hover::after,
+.tv-top-dock[data-expanded="true"]::after {
+  opacity: 0.65;
+  animation: vistunoHairlineGlideX 7s ease-in-out infinite reverse;
 }
 
 .tv-top-dock .tv-top-row {
   gap: 0.45rem;
-  transition: gap 480ms cubic-bezier(0.16, 1, 0.3, 1), padding 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: gap 440ms cubic-bezier(0.16, 1, 0.3, 1), padding 440ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tv-top-dock:focus-within .tv-top-row,
 .tv-top-dock:hover .tv-top-row,
 .tv-top-dock[data-expanded="true"] .tv-top-row {
-  gap: 1.15rem;
+  gap: 1.1rem;
   padding-left: 1rem;
   padding-right: 1rem;
 }
@@ -580,18 +578,18 @@ p {
   padding-left: 0.55rem;
   padding-right: 0.55rem;
   transition:
-    gap 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    padding 460ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 240ms ease,
-    color 240ms ease;
+    gap 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    padding 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms ease,
+    color 200ms ease;
 }
 
 .tv-top-dock:focus-within .tv-top-item,
 .tv-top-dock:hover .tv-top-item,
 .tv-top-dock[data-expanded="true"] .tv-top-item {
-  gap: 0.52rem;
-  padding-left: 0.9rem;
-  padding-right: 0.9rem;
+  gap: 0.5rem;
+  padding-left: 0.88rem;
+  padding-right: 0.88rem;
 }
 
 .tv-top-dock .tv-top-label {
@@ -600,11 +598,11 @@ p {
   max-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  transform: translateX(-7px);
+  transform: translateX(-6px);
   transition:
-    opacity 360ms cubic-bezier(0.16, 1, 0.3, 1),
-    max-width 480ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-width 440ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tv-top-dock:focus-within .tv-top-label,
@@ -622,60 +620,66 @@ p {
   outline-offset: 2px !important;
 }
 
-/* Pill / Season / Inline Controls Focus Contract: Inset crisp accent ring — NEVER clipped by horizontal scroll containers */
+/* Pill / Season / Inline Controls Focus Contract: Inset crisp accent ring on BOTH focus & hover — NEVER clipped */
 [data-tv-nav="true"] .tv-pill-focus[data-focused="true"],
 [data-tv-nav="true"] .tv-pill-focus:focus-visible,
 .tv-pill-focus[data-focused="true"],
-.tv-pill-focus:focus-visible {
+.tv-pill-focus:focus-visible,
+.tv-pill-focus:hover {
   transform: none !important;
   outline: none !important;
-  box-shadow: inset 0 0 0 2px var(--accent-primary), 0 6px 18px rgba(0, 0, 0, 0.36) !important;
+  box-shadow: inset 0 0 0 2px var(--accent-primary), 0 6px 16px rgba(0, 0, 0, 0.34) !important;
   background-color: var(--bg-elevated) !important;
   color: var(--text-primary) !important;
 }
 
-/* Navigation Dock Focus Contract (Top & Side): Higher specificity, ZERO clipped cyan borders — clean illuminated highlight on pre-selected icon/item */
+/* Navigation Dock Focus & Hover Contract (Top & Side): ZERO cyan arcs/borders — pure clean illuminated highlight */
 [data-tv-nav="true"] [data-tv-zone="nav"] button[data-focused="true"],
 [data-tv-nav="true"] [data-tv-zone="nav"] button:focus-visible,
 [data-tv-zone="nav"] button[data-focused="true"],
-[data-tv-zone="nav"] button:focus-visible {
+[data-tv-zone="nav"] button:focus-visible,
+[data-tv-zone="nav"] button[data-focusable]:hover,
+[data-tv-zone="nav"] button:hover {
   transform: none !important;
   outline: none !important;
   box-shadow: none !important;
-  background-color: rgba(255, 255, 255, 0.14) !important;
+  background-color: rgba(255, 255, 255, 0.13) !important;
   color: #ffffff !important;
-  filter: brightness(1.18);
 }
 
 [data-tv-nav="true"] [data-tv-zone="nav"] button[data-tv-active="true"][data-focused="true"],
 [data-tv-nav="true"] [data-tv-zone="nav"] button[data-tv-active="true"]:focus-visible,
 [data-tv-zone="nav"] button[data-tv-active="true"][data-focused="true"],
-[data-tv-zone="nav"] button[data-tv-active="true"]:focus-visible {
-  background-color: rgba(255, 255, 255, 0.18) !important;
+[data-tv-zone="nav"] button[data-tv-active="true"]:focus-visible,
+[data-tv-zone="nav"] button[data-tv-active="true"]:hover {
+  background-color: rgba(255, 255, 255, 0.17) !important;
   color: #ffffff !important;
 }
 
-/* Series Episode Card Focus Contract: Inset crisp cinema focus — NEVER clips top/side edges on Episode 1 */
+/* Series Episode Card Focus & Hover Contract: Inset crisp cinema focus — NEVER clips top/side edges on Episode 1 */
 [data-tv-nav="true"] .tv-episode-card[data-focused="true"],
 [data-tv-nav="true"] .tv-episode-card:focus-visible,
 .tv-episode-card[data-focused="true"],
-.tv-episode-card:focus-visible {
+.tv-episode-card:focus-visible,
+.tv-episode-card:hover {
   transform: translateY(-2px) !important;
   outline: none !important;
   background-color: var(--bg-elevated) !important;
   box-shadow:
     inset 0 0 0 2px var(--accent-primary),
-    0 16px 34px rgba(0, 0, 0, 0.56) !important;
+    0 14px 28px rgba(0, 0, 0, 0.5) !important;
 }
 
-/* Category Sidebar Focus Contract: Inset crisp TV highlight so focus NEVER gets clipped by overflow-y scroll containers */
+/* Category Sidebar Focus & Hover Contract: Crisp inset accent ring, ZERO white flash, ZERO clipping */
 [data-tv-nav="true"] [data-tv-zone="categories"] button[data-focused="true"],
 [data-tv-nav="true"] [data-tv-zone="categories"] button:focus-visible,
 [data-tv-zone="categories"] button[data-focused="true"],
-[data-tv-zone="categories"] button:focus-visible {
+[data-tv-zone="categories"] button:focus-visible,
+[data-tv-zone="categories"] button[data-focusable]:hover,
+[data-tv-zone="categories"] button:hover {
   transform: none !important;
   outline: none !important;
-  box-shadow: inset 0 0 0 2px var(--accent-primary), 0 6px 18px rgba(0, 0, 0, 0.36) !important;
+  box-shadow: inset 0 0 0 2px var(--accent-primary) !important;
   background-color: var(--bg-elevated);
   color: var(--text-primary);
 }
@@ -683,10 +687,13 @@ p {
 [data-tv-nav="true"] [data-tv-zone="categories"] button[data-tv-active="true"][data-focused="true"],
 [data-tv-nav="true"] [data-tv-zone="categories"] button[data-tv-active="true"]:focus-visible,
 [data-tv-zone="categories"] button[data-tv-active="true"][data-focused="true"],
-[data-tv-zone="categories"] button[data-tv-active="true"]:focus-visible {
+[data-tv-zone="categories"] button[data-tv-active="true"]:focus-visible,
+[data-tv-zone="categories"] button[data-tv-active="true"]:hover {
+  transform: none !important;
+  outline: none !important;
   background-color: var(--accent-primary) !important;
   color: var(--accent-contrast) !important;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 6px 18px rgb(var(--accent-primary-rgb, 37 220 195) / 0.28) !important;
 }
 
 /* Avatar-only TV focus contract (prevents double border around avatar + label) */

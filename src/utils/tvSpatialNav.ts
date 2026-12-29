@@ -415,6 +415,13 @@ export function initTvSpatialNavigation(): () => void {
           // Reached boundary of current zone -> jump deterministically to adjacent zone!
           if (dir === 'left') {
             if (currentZone === 'content') {
+              // Give views with collapsible categories (Movies/Series) a chance to slide open Categories first!
+              const openCatEv = new CustomEvent('vistuno:open-categories', { cancelable: true });
+              window.dispatchEvent(openCatEv);
+              if (openCatEv.defaultPrevented) {
+                playSfx('focus');
+                return;
+              }
               if (focusZone(scope, 'categories', true)) return;
               if (!isHorizontalNav && focusZone(scope, 'nav', true)) return;
             } else if (currentZone === 'categories') {

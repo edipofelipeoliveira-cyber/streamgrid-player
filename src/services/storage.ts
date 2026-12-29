@@ -349,19 +349,26 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
     if (!raw) return DEFAULT_USER_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     const savedOrder = Array.isArray(parsed.home?.sectionOrder) ? parsed.home.sectionOrder : [];
-    const isLegacyDefaultOrder =
-      savedOrder.includes('featuredRow') && savedOrder[0] === 'continueWatching';
-    const mergedOrder: HomeSectionId[] = isLegacyDefaultOrder
+    const isLegacyOrder =
+      savedOrder.includes('featuredRow') || savedOrder.includes('quickSpaces');
+    const cleanedOrder: HomeSectionId[] = isLegacyOrder
       ? [...DEFAULT_HOME_SECTION_ORDER]
       : [
           ...savedOrder.filter(
             (id): id is HomeSectionId =>
-              id !== 'featuredRow' && DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)
+              id !== 'featuredRow' &&
+              id !== 'quickSpaces' &&
+              DEFAULT_HOME_SECTION_ORDER.includes(id as HomeSectionId)
           ),
           ...DEFAULT_HOME_SECTION_ORDER.filter((id) => !savedOrder.includes(id)),
         ];
+    // Guarantee "Continuar assistindo" always sits right after "Top 10"
+    const mergedOrder: HomeSectionId[] = cleanedOrder.filter((id) => id !== 'continueWatching');
+    const top10Idx = mergedOrder.indexOf('top10');
+    mergedOrder.splice(top10Idx >= 0 ? top10Idx + 1 : 0, 0, 'continueWatching');
+
     const resolvedCarouselInterval =
-      isLegacyDefaultOrder && parsed.home?.carouselIntervalSec === 12
+      isLegacyOrder && parsed.home?.carouselIntervalSec === 12
         ? 15
         : parsed.home?.carouselIntervalSec ?? DEFAULT_USER_PREFERENCES.home.carouselIntervalSec;
     const pageTransition =
