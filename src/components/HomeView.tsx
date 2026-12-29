@@ -996,16 +996,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
         return (
           <section
             key={sectionId}
-            className="relative overflow-hidden rounded-[22px] border border-[#38BDF8]/20 bg-gradient-to-br from-[#0F173D] via-[#131F4E] to-[#0B1126] p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-7 shadow-[0_24px_60px_rgba(0,0,0,0.48)]"
+            className="relative overflow-hidden rounded-[22px] border border-[#38BDF8]/22 bg-gradient-to-br from-[#0F173D] via-[#131F4E] to-[#0B1126] p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-7 shadow-[0_24px_60px_rgba(0,0,0,0.48)]"
           >
-            {/* Soft joyful ambient auras (zero harsh neon) */}
-            <div
-              className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full opacity-25 blur-3xl"
-              style={{ background: 'radial-gradient(circle, #25DCC3 0%, transparent 70%)' }}
+            {/* Official VISTUNO KIDS Promo Artwork subtly layered on the right */}
+            <img
+              src={resolvePromoImageUrl('vistuno-kids-hero.jpg')}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-right opacity-55"
             />
             <div
-              className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full opacity-20 blur-3xl"
-              style={{ background: 'radial-gradient(circle, #FF5FA2 0%, transparent 70%)' }}
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(92deg, rgba(11,17,38,0.96) 0%, rgba(13,20,48,0.88) 46%, rgba(13,20,48,0.34) 78%, rgba(13,20,48,0.20) 100%)',
+              }}
             />
 
             <div className="relative z-10 space-y-3.5 max-w-2xl">

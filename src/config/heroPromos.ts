@@ -35,7 +35,7 @@ export const HERO_PROMO_SLIDES: HeroPromoSlide[] = [
     title: 'Diversão segura feita sob medida para as crianças',
     subtitle:
       'Ambiente infantil separado com filtro rígido, memória isolada do seu perfil e proteção global por PIN parental.',
-    imageFile: 'vistuno-kids-hero.png',
+    imageFile: 'vistuno-kids-hero.jpg',
     primaryCtaLabel: 'Entrar no Kids',
     primaryAction: 'kids',
     secondaryCtaLabel: 'Controle Parental',
