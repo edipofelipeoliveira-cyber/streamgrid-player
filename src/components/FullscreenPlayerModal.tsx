@@ -25,10 +25,12 @@ import {
 } from '@phosphor-icons/react';
 import {
   PLAYER_BUFFER_PRESETS,
+  PLAYER_ENGINES,
   type GroupedLiveVariant,
   type LiveChannel,
   type PlaybackTarget,
   type PlayerBufferMode,
+  type PlayerEngineId,
 } from '../types/media';
 import { unwrapProxiedUrl } from '../config/proxy';
 import { VideoSurface, type AspectMode, type MediaTrackOption } from './VideoSurface';
@@ -40,6 +42,8 @@ interface FullscreenPlayerModalProps {
   previousChannel?: LiveChannel | null;
   bufferMode?: PlayerBufferMode;
   onChangeBufferMode?: (mode: PlayerBufferMode) => void;
+  playerEngine?: PlayerEngineId;
+  onChangePlayerEngine?: (engine: PlayerEngineId) => void;
   isFavorite: boolean;
   onToggleFavorite: () => void;
   onSwitchChannel?: (ch: LiveChannel) => void;
@@ -53,7 +57,7 @@ interface AudioOutputDeviceOption {
   label: string;
 }
 
-type ExtraPanelTab = 'quality' | 'audio' | 'subtitles' | 'buffer' | 'video' | null;
+type ExtraPanelTab = 'quality' | 'audio' | 'subtitles' | 'buffer' | 'engine' | 'video' | null;
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '00:00';
@@ -79,6 +83,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   previousChannel,
   bufferMode = 'normal',
   onChangeBufferMode,
+  playerEngine = 'hls_mpegts',
+  onChangePlayerEngine,
   isFavorite,
   onToggleFavorite,
   onSwitchChannel,
@@ -509,6 +515,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           selectedAudioTrack={selectedAudio}
           selectedSubtitleTrack={selectedSubtitle}
           selectedQualityLevel={selectedQuality}
+          engine={playerEngine === 'shaka' ? 'shaka' : 'hls_mpegts'}
           bufferMode={bufferMode}
           controls={false}
           hideBuiltInMuteButton={true}
@@ -967,6 +974,51 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 </div>
               )}
 
+              {activeSubPanel === 'engine' && (
+                <div className="rounded-[14px] bg-white/[0.06] border border-white/10 p-3 space-y-2.5 max-w-3xl mx-auto">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Monitor size={14} className="text-accent" />
+                      Motor de Reprodução (Open Source)
+                    </p>
+                    <span className="text-[11px] font-mono-meta text-accent">
+                      {PLAYER_ENGINES[playerEngine].license}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(PLAYER_ENGINES) as PlayerEngineId[]).map((engId) => {
+                      const meta = PLAYER_ENGINES[engId];
+                      const active = playerEngine === engId;
+                      return (
+                        <button
+                          key={engId}
+                          type="button"
+                          data-focusable="true"
+                          onClick={() => {
+                            if (engId === 'external') {
+                              openExternalPlayer();
+                              return;
+                            }
+                            onChangePlayerEngine?.(engId);
+                            flashSeek(`Motor: ${meta.shortLabel}`);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${
+                            active
+                              ? 'bg-accent text-accent-fg font-bold'
+                              : 'bg-white/10 text-white hover:bg-white/15'
+                          }`}
+                        >
+                          {meta.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-white/60 leading-relaxed">
+                    {PLAYER_ENGINES[playerEngine].description}
+                  </p>
+                </div>
+              )}
+
               {activeSubPanel === 'video' && (
                 <div className="rounded-[14px] bg-white/[0.06] border border-white/10 p-3 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
@@ -1082,6 +1134,20 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                 >
                   <Stack size={15} weight="duotone" />
                   <span>Buffer</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => toggleSubPanel('engine')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-xs font-semibold cursor-pointer transition ${
+                    activeSubPanel === 'engine'
+                      ? 'bg-accent text-accent-fg font-bold'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
+                >
+                  <Gauge size={15} weight="duotone" />
+                  <span>Motor: {PLAYER_ENGINES[playerEngine].shortLabel}</span>
                 </button>
 
                 <button

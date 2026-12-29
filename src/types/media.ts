@@ -319,6 +319,39 @@ export type PageTransitionDurationMs = 550 | 750 | 1000;
 export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
 export type SfxProfileId = 'vistuno' | 'cinema' | 'crystal' | 'retro';
 export type PlayerBufferMode = 'minimal' | 'small' | 'normal' | 'large' | 'xlarge';
+export type PlayerEngineId = 'hls_mpegts' | 'shaka' | 'external';
+
+export interface PlayerEngineMeta {
+  id: PlayerEngineId;
+  label: string;
+  shortLabel: string;
+  license: string;
+  description: string;
+}
+
+export const PLAYER_ENGINES: Record<PlayerEngineId, PlayerEngineMeta> = {
+  hls_mpegts: {
+    id: 'hls_mpegts',
+    label: 'HLS.js + MPEG-TS (Padrão)',
+    shortLabel: 'HLS.js / TS',
+    license: 'Open Source · Apache 2.0',
+    description: 'Motor padrão otimizado para IPTV ao vivo (.m3u8 e .ts) com zapping rápido e buffer ajustável.',
+  },
+  shaka: {
+    id: 'shaka',
+    label: 'Shaka Player (Google)',
+    shortLabel: 'Shaka (Google)',
+    license: 'Open Source · Apache 2.0',
+    description: 'Motor oficial de código aberto do Google com ABR avançado, excelente estabilidade em HLS, DASH e VOD 4K.',
+  },
+  external: {
+    id: 'external',
+    label: 'Reprodutor Externo',
+    shortLabel: 'Externo',
+    license: 'App externo do aparelho',
+    description: 'Abre filmes, séries e canais em tela cheia diretamente no player externo (VLC, MX Player, Nova ou navegador).',
+  },
+};
 
 export interface PlayerBufferPreset {
   id: PlayerBufferMode;
@@ -415,6 +448,7 @@ export interface UserPreferences {
   sfxEnabled: boolean;
   sfxVolume: SfxVolumeLevel;
   sfxProfile: SfxProfileId;
+  playerEngine: PlayerEngineId;
   playerBufferMode: PlayerBufferMode;
   showClock: boolean;
   showClockDate: boolean;
@@ -431,6 +465,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   sfxEnabled: true,
   sfxVolume: 'medium',
   sfxProfile: 'vistuno',
+  playerEngine: 'hls_mpegts',
   playerBufferMode: 'normal',
   showClock: true,
   showClockDate: false,

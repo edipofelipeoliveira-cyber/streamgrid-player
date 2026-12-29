@@ -24,6 +24,8 @@ import type {
   LiveChannel,
   LivePreferences,
   ParentalConfig,
+  PlayerBufferMode,
+  PlayerEngineId,
   PlaylistSource,
 } from '../types/media';
 import { VideoSurface } from './VideoSurface';
@@ -43,6 +45,8 @@ interface LiveTvViewProps {
   groupDuplicates: boolean;
   onToggleGroupDuplicates: () => void;
   prefs: LivePreferences;
+  playerEngine?: Exclude<PlayerEngineId, 'external'>;
+  bufferMode?: PlayerBufferMode;
   onUpdatePrefs: (patch: Partial<LivePreferences>) => void;
   parentalConfig: ParentalConfig;
   parentalUnlocked: boolean;
@@ -85,6 +89,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   groupDuplicates,
   onToggleGroupDuplicates,
   prefs,
+  playerEngine = 'hls_mpegts',
+  bufferMode = 'normal',
   onUpdatePrefs,
   parentalConfig,
   parentalUnlocked,
@@ -263,25 +269,25 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* DESKTOP / TV LEFT CATEGORIES (>= md) */}
+      {/* DESKTOP / TV LEFT CATEGORIES (>= md) — Editorial architectural list */}
       <aside
         data-tv-zone="categories"
-        className="hidden md:flex w-56 lg:w-60 shrink-0 bg-surface border-r border-white/[0.07] flex-col min-h-0"
+        className="hidden md:flex w-56 lg:w-60 shrink-0 bg-canvas border-r border-white/[0.07] flex-col min-h-0"
       >
-        <div className="p-3 border-b border-white/10">
+        <div className="p-3 border-b border-white/[0.07]">
           <button
             type="button"
             onClick={() => setPlaylistsOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-semibold text-ink transition cursor-pointer"
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-full bg-surface border border-white/[0.09] text-xs font-medium text-ink transition hover:border-white/20 cursor-pointer"
           >
             <span className="truncate">
               {playlists.find((p) => p.id === activePlaylistId)?.name || 'Playlist ativa'}
             </span>
-            {playlistsOpen ? <CaretUp size={14} weight="bold" /> : <CaretDown size={14} weight="bold" />}
+            {playlistsOpen ? <CaretUp size={13} weight="bold" /> : <CaretDown size={13} weight="bold" />}
           </button>
 
           {playlistsOpen && playlists.length > 1 && (
-            <div className="mt-1.5 space-y-1">
+            <div className="mt-2 space-y-0.5">
               {playlists.map((pl) => (
                 <button
                   key={pl.id}
@@ -290,10 +296,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     onSelectPlaylist(pl.id);
                     setSelectedCat('__all__');
                   }}
-                  className={`w-full text-left px-3 py-1.5 rounded-[6px] text-xs truncate transition cursor-pointer ${
+                  className={`w-full text-left px-3 py-1.5 rounded-lg text-xs truncate transition cursor-pointer ${
                     pl.id === activePlaylistId
-                      ? 'bg-elevated text-accent font-semibold'
-                      : 'text-muted hover:text-ink hover:bg-white/5'
+                      ? 'bg-white/[0.06] text-accent font-semibold'
+                      : 'text-muted hover:text-ink hover:bg-white/[0.03]'
                   }`}
                 >
                   {pl.name}
@@ -303,7 +309,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+        <div className="flex-1 overflow-y-auto no-scrollbar p-2.5 space-y-0.5">
           <button
             type="button"
             data-tv-active={selectedCat === '__all__' ? 'true' : undefined}
@@ -311,14 +317,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               setSelectedCat('__all__');
               setVisibleLimit(80);
             }}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[13px] transition cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] transition cursor-pointer ${
               selectedCat === '__all__'
-                ? 'bg-accent text-accent-fg font-bold shadow-[0_6px_18px_rgb(var(--accent-rgb)/0.26)]'
-                : 'text-muted hover:text-ink hover:bg-white/[0.06] font-medium'
+                ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/[0.03] font-medium'
             }`}
           >
             <span>Todos os canais</span>
-            <span className={`text-[11px] tabular-nums ${selectedCat === '__all__' ? 'text-accent-fg/85' : 'opacity-65'}`}>
+            <span className={`text-[11px] font-mono-meta ${selectedCat === '__all__' ? 'text-accent' : 'opacity-65'}`}>
               {channels.length}
             </span>
           </button>
@@ -327,17 +333,17 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             type="button"
             data-tv-active={selectedCat === '__fav__' ? 'true' : undefined}
             onClick={() => setSelectedCat('__fav__')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[13px] transition cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] transition cursor-pointer ${
               selectedCat === '__fav__'
-                ? 'bg-accent text-accent-fg font-bold shadow-[0_6px_18px_rgb(var(--accent-rgb)/0.26)]'
-                : 'text-muted hover:text-ink hover:bg-white/[0.06] font-medium'
+                ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/[0.03] font-medium'
             }`}
           >
             <span className="flex items-center gap-2">
-              <Heart size={14} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
+              <Heart size={13} weight="fill" className={selectedCat === '__fav__' ? 'text-accent' : 'text-live'} />
               Favoritos
             </span>
-            <span className={`text-[11px] tabular-nums ${selectedCat === '__fav__' ? 'text-accent-fg/85' : 'opacity-65'}`}>
+            <span className={`text-[11px] font-mono-meta ${selectedCat === '__fav__' ? 'text-accent' : 'opacity-65'}`}>
               {favCount}
             </span>
           </button>
@@ -346,26 +352,26 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             type="button"
             data-tv-active={selectedCat === '__hist__' ? 'true' : undefined}
             onClick={() => setSelectedCat('__hist__')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[13px] transition cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] transition cursor-pointer ${
               selectedCat === '__hist__'
-                ? 'bg-accent text-accent-fg font-bold shadow-[0_6px_18px_rgb(var(--accent-rgb)/0.26)]'
-                : 'text-muted hover:text-ink hover:bg-white/[0.06] font-medium'
+                ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/[0.03] font-medium'
             }`}
           >
             <span className="flex items-center gap-2">
               <ClockCounterClockwise
-                size={14}
+                size={13}
                 weight="regular"
-                className={selectedCat === '__hist__' ? 'text-accent-fg' : 'text-accent-alt'}
+                className={selectedCat === '__hist__' ? 'text-accent' : 'text-muted'}
               />
               Recentes
             </span>
-            <span className={`text-[11px] tabular-nums ${selectedCat === '__hist__' ? 'text-accent-fg/85' : 'opacity-65'}`}>
+            <span className={`text-[11px] font-mono-meta ${selectedCat === '__hist__' ? 'text-accent' : 'opacity-65'}`}>
               {histCount}
             </span>
           </button>
 
-          <div className="my-2 h-px bg-white/10" />
+          <div className="my-2.5 h-px bg-white/[0.07]" />
 
           {categories.map((cat) => {
             const active = selectedCat === cat.id;
@@ -379,17 +385,17 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 type="button"
                 data-tv-active={active ? 'true' : undefined}
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[13px] transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] transition cursor-pointer ${
                   active
-                    ? 'bg-accent text-accent-fg font-bold shadow-[0_6px_18px_rgb(var(--accent-rgb)/0.26)]'
-                    : 'text-muted hover:text-ink hover:bg-white/[0.06] font-medium'
+                    ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.03] font-medium'
                 }`}
               >
                 <span className="truncate text-left flex items-center gap-1.5 min-w-0">
-                  {locked && <LockSimple size={13} weight="fill" className={active ? 'text-accent-fg shrink-0' : 'text-live shrink-0'} />}
+                  {locked && <LockSimple size={12} weight="fill" className="text-live shrink-0" />}
                   <span className="truncate">{cat.name}</span>
                 </span>
-                <span className={`text-[11px] tabular-nums ml-2 shrink-0 ${active ? 'text-accent-fg/85' : 'opacity-65'}`}>
+                <span className={`text-[11px] font-mono-meta ml-2 shrink-0 ${active ? 'text-accent' : 'opacity-65'}`}>
                   {cat.count}
                 </span>
               </button>
@@ -400,10 +406,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
       {/* MAIN LIVE WORKSPACE */}
       <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* TOP PLAYER & NOW PLAYING (compact on mobile so channels fit cleanly below) */}
-        <div className="shrink-0 md:p-4 border-b border-white/10 bg-surface flex flex-col lg:flex-row gap-2.5 lg:gap-5">
+        {/* TOP PLAYER & NOW PLAYING */}
+        <div className="shrink-0 md:p-5 border-b border-white/[0.07] bg-canvas flex flex-col lg:flex-row gap-3 lg:gap-6">
           <div
-            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[22vh] md:max-h-none md:rounded-[10px] overflow-hidden md:border border-white/10 bg-black shrink-0 relative group cursor-pointer"
+            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[22vh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/[0.09] bg-black shrink-0 relative group cursor-pointer"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
           >
             {activeChannel ? (
@@ -411,11 +417,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 <VideoSurface
                   src={activeChannel.streamUrl}
                   fallbackSrc={activeChannel.fallbackUrl}
+                  engine={playerEngine}
+                  bufferMode={bufferMode}
                   isLive={true}
                   muted={false}
                   autoPlay={prefs.autoPlayLastChannel}
                 />
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-canvas/85 border border-white/10 text-[10px] font-bold tracking-wider text-ink pointer-events-none">
+                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-canvas/85 border border-white/10 text-[10px] font-mono-meta font-semibold tracking-wider text-ink pointer-events-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-live" />
                   AO VIVO
                 </div>
@@ -507,19 +515,19 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenFullscreen(activeChannel, activeGroup?.variants)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-accent text-accent-fg text-xs font-bold cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent text-accent-fg text-xs font-bold hover:brightness-105 transition cursor-pointer"
                   >
-                    <Play size={14} weight="fill" />
+                    <Play size={13} weight="fill" />
                     Tela Cheia
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(activeChannel.id)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] text-xs font-medium bg-elevated border border-white/10 text-ink cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-surface border border-white/[0.1] text-ink hover:border-white/25 transition cursor-pointer"
                   >
                     <Heart
-                      size={14}
+                      size={13}
                       weight={favorites.has(activeChannel.id) ? 'fill' : 'regular'}
                       className={favorites.has(activeChannel.id) ? 'text-live' : ''}
                     />
@@ -529,9 +537,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onAddToMultiview(activeChannel)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-medium text-ink cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs font-medium text-ink hover:border-white/25 transition cursor-pointer"
                   >
-                    <Columns size={14} weight="regular" />
+                    <Columns size={13} weight="regular" />
                     Multi-Tela
                   </button>
 
@@ -539,10 +547,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     <button
                       type="button"
                       onClick={onRecallPrevious}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] bg-elevated border border-white/10 text-xs font-medium text-muted hover:text-ink cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs font-medium text-muted hover:text-ink hover:border-white/25 transition cursor-pointer"
                       title="Atalho: R"
                     >
-                      <ClockCounterClockwise size={14} weight="regular" />
+                      <ClockCounterClockwise size={13} weight="regular" />
                       <span className="max-w-28 truncate">{previousChannel.name}</span>
                     </button>
                   )}
@@ -554,13 +562,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           </div>
         </div>
 
-        {/* MOBILE CATEGORIES (< md) — Clean single row without giant counts */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* MOBILE CATEGORIES (< md) — Clean pill row */}
+        <div className="md:hidden shrink-0 px-3 py-2 bg-canvas border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+              selectedCat === '__all__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
             }`}
           >
             Todos
@@ -568,8 +576,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+              selectedCat === '__fav__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
             }`}
           >
             Favoritos
@@ -579,8 +587,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               key={cat.id}
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-[7px] text-xs font-medium cursor-pointer ${
-                selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+                selectedCat === cat.id ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
               }`}
             >
               {cat.name}
@@ -588,16 +596,16 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           ))}
         </div>
 
-        {/* DESKTOP / TV TOOLBAR (>= md only — clean single row, separated from EPG time ruler!) */}
-        <div className="hidden md:flex shrink-0 px-4 py-2 bg-canvas border-b border-white/[0.08] items-center justify-between gap-3">
+        {/* DESKTOP / TV TOOLBAR (>= md — Editorial pill controls) */}
+        <div className="hidden md:flex shrink-0 px-5 py-2.5 bg-canvas border-b border-white/[0.07] items-center justify-between gap-3">
           <div className="relative w-64 lg:w-72">
-            <MagnifyingGlass size={15} weight="regular" className="text-muted absolute left-2.5 top-2" />
+            <MagnifyingGlass size={14} weight="regular" className="text-muted absolute left-3.5 top-2.5" />
             <input
               type="text"
               value={channelQuery}
               onChange={(e) => setChannelQuery(e.target.value)}
               placeholder="Filtrar canal..."
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-[8px] bg-surface border border-white/10 text-xs text-ink placeholder-muted"
+              className="w-full pl-9 pr-3.5 py-1.5 rounded-full bg-surface border border-white/[0.09] text-xs text-ink placeholder-muted focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -605,26 +613,26 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             <button
               type="button"
               onClick={onToggleGroupDuplicates}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs font-medium border cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
                 groupDuplicates
-                  ? 'bg-elevated border-accent text-ink'
-                  : 'bg-surface border-white/10 text-muted'
+                  ? 'bg-white/[0.06] border-accent/50 text-ink'
+                  : 'bg-surface border-white/[0.09] text-muted hover:text-ink'
               }`}
             >
-              <Stack size={14} weight="regular" />
+              <Stack size={13} weight="regular" />
               <span className="hidden sm:inline">Agrupar sinais</span>
               {groupDuplicates && savedRowsCount > 0 && (
-                <span className="text-[11px] text-accent tabular-nums">-{savedRowsCount}</span>
+                <span className="text-[11px] font-mono-meta text-accent">-{savedRowsCount}</span>
               )}
             </button>
 
-            <div className="flex items-center rounded-[8px] bg-surface border border-white/10 p-0.5">
+            <div className="flex items-center rounded-full bg-surface border border-white/[0.09] p-0.5">
               <button
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'epg' })}
                 title="Guia EPG"
-                className={`px-2 py-1 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
-                  prefs.viewMode === 'epg' ? 'bg-elevated text-accent' : 'text-muted'
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition ${
+                  prefs.viewMode === 'epg' ? 'bg-accent text-accent-fg' : 'text-muted hover:text-ink'
                 }`}
               >
                 EPG
@@ -633,34 +641,34 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'compact' })}
                 title="Lista compacta"
-                className={`p-1.5 rounded-[6px] cursor-pointer ${
-                  prefs.viewMode === 'compact' ? 'bg-elevated text-accent' : 'text-muted'
+                className={`p-1.5 rounded-full cursor-pointer transition ${
+                  prefs.viewMode === 'compact' ? 'bg-accent text-accent-fg' : 'text-muted hover:text-ink'
                 }`}
               >
-                <ListBullets size={14} weight="regular" />
+                <ListBullets size={13} weight="regular" />
               </button>
               <button
                 type="button"
                 onClick={() => onUpdatePrefs({ viewMode: 'grid' })}
                 title="Grade de canais"
-                className={`p-1.5 rounded-[6px] cursor-pointer ${
-                  prefs.viewMode === 'grid' ? 'bg-elevated text-accent' : 'text-muted'
+                className={`p-1.5 rounded-full cursor-pointer transition ${
+                  prefs.viewMode === 'grid' ? 'bg-accent text-accent-fg' : 'text-muted hover:text-ink'
                 }`}
               >
-                <SquaresFour size={14} weight="regular" />
+                <SquaresFour size={13} weight="regular" />
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => setPrefsOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border text-xs font-medium cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${
                 prefsOpen
-                  ? 'bg-accent text-accent-fg border-transparent font-bold'
-                  : 'bg-surface border-white/10 text-muted hover:text-ink'
+                  ? 'bg-accent text-accent-fg border-transparent font-semibold'
+                  : 'bg-surface border-white/[0.09] text-muted hover:text-ink'
               }`}
             >
-              <SlidersHorizontal size={14} weight="regular" />
+              <SlidersHorizontal size={13} weight="regular" />
               <span className="hidden sm:inline">Opções</span>
             </button>
           </div>
@@ -943,11 +951,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           )}
 
           {groupedChannels.length > visibleLimit && (
-            <div className="p-4 text-center">
+            <div className="p-5 text-center">
               <button
                 type="button"
                 onClick={() => setVisibleLimit((n) => n + 100)}
-                className="px-5 py-2.5 rounded-[8px] bg-surface hover:bg-elevated border border-white/10 text-xs font-semibold text-ink cursor-pointer"
+                className="px-6 py-2.5 rounded-full bg-surface hover:bg-elevated border border-white/[0.1] text-xs font-medium text-ink transition cursor-pointer"
               >
                 Carregar mais canais ({groupedChannels.length - visibleLimit} restantes)
               </button>

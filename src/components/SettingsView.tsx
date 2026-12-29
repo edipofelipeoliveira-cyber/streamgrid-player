@@ -27,6 +27,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   MAX_PROFILES,
   PLAYER_BUFFER_PRESETS,
+  PLAYER_ENGINES,
   SKELETON_THEMES,
   type AccentId,
   type CategoryItem,
@@ -34,6 +35,7 @@ import {
   type MetadataSettings,
   type ParentalConfig,
   type PlayerBufferMode,
+  type PlayerEngineId,
   type PlaylistSource,
   type UserPreferences,
   type UserProfile,
@@ -1384,8 +1386,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* ============================================================== */}
           {tab === 'catalogs' && (
             <div>
-              <SectionLabel num="01" title="Player Interno & Buffer" />
+              <SectionLabel num="01" title="Player Interno & Motor de Vídeo" />
               <div className="divide-y divide-white/[0.07]">
+                <EditorialPillRow<PlayerEngineId>
+                  label="Motor de reprodução"
+                  hint={`${PLAYER_ENGINES[userPrefs.playerEngine].license} — ${PLAYER_ENGINES[userPrefs.playerEngine].description}`}
+                  value={userPrefs.playerEngine}
+                  options={(Object.keys(PLAYER_ENGINES) as PlayerEngineId[]).map((id) => ({
+                    value: id,
+                    label: PLAYER_ENGINES[id].shortLabel,
+                  }))}
+                  onChange={(playerEngine) =>
+                    onUpdateUserPrefs({ ...userPrefs, playerEngine })
+                  }
+                />
+
                 <EditorialPillRow
                   label="Perfil de buffer (antitravamento)"
                   hint={PLAYER_BUFFER_PRESETS[userPrefs.playerBufferMode].description}

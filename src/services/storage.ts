@@ -386,6 +386,10 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       parsed.sfxProfile === 'retro'
         ? parsed.sfxProfile
         : 'vistuno';
+    const playerEngine =
+      parsed.playerEngine === 'shaka' || parsed.playerEngine === 'external'
+        ? parsed.playerEngine
+        : 'hls_mpegts';
     const playerBufferMode =
       parsed.playerBufferMode === 'minimal' ||
       parsed.playerBufferMode === 'small' ||
@@ -402,6 +406,7 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       sfxEnabled,
       sfxVolume,
       sfxProfile,
+      playerEngine,
       playerBufferMode,
       showClock,
       showClockDate,

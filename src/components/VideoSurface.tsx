@@ -12,7 +12,22 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import { unwrapProxiedUrl } from '../config/proxy';
-import { PLAYER_BUFFER_PRESETS, type PlayerBufferMode } from '../types/media';
+import { PLAYER_BUFFER_PRESETS, type PlayerBufferMode, type PlayerEngineId } from '../types/media';
+
+interface ShakaPlayerLike {
+  attach: (el: HTMLMediaElement) => Promise<void>;
+  configure: (cfg: Record<string, unknown>) => void;
+  load: (uri: string) => Promise<void>;
+  destroy: () => Promise<void>;
+  getVariantTracks: () => Array<{ id: number; height?: number; bandwidth?: number; active?: boolean; language?: string }>;
+  selectVariantTrack: (track: unknown, clearBuffer?: boolean) => void;
+  getAudioLanguagesAndRoles: () => Array<{ language: string; role: string }>;
+  selectAudioLanguage: (lang: string, role?: string) => void;
+  getTextTracks: () => Array<{ id: number; label?: string; language?: string; active?: boolean }>;
+  selectTextTrack: (track: unknown) => void;
+  setTextTrackVisibility: (visible: boolean) => void;
+  addEventListener: (event: string, listener: (ev: unknown) => void) => void;
+}
 
 export interface MediaTrackOption {
   id: number;
@@ -35,6 +50,7 @@ interface VideoSurfaceProps {
   selectedAudioTrack?: number;
   selectedSubtitleTrack?: number;
   selectedQualityLevel?: number;
+  engine?: Exclude<PlayerEngineId, 'external'>;
   bufferMode?: PlayerBufferMode;
   hideBuiltInMuteButton?: boolean;
   className?: string;
@@ -71,6 +87,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   selectedAudioTrack,
   selectedSubtitleTrack,
   selectedQualityLevel = -1,
+  engine = 'hls_mpegts',
   bufferMode = 'normal',
   hideBuiltInMuteButton = false,
   className = '',
@@ -87,6 +104,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   const internalRef = useRef<HTMLVideoElement | null>(null);
   const videoRef = videoRefExternal || internalRef;
   const hlsRef = useRef<Hls | null>(null);
+  const shakaRef = useRef<ShakaPlayerLike | null>(null);
   const appliedInitialSeekRef = useRef(false);
 
   const [activeUrl, setActiveUrl] = useState(src);
@@ -122,26 +140,58 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     }
   }, [playbackRate, isLive, videoRef]);
 
-  // Apply HLS buffer preset dynamically without interrupting active playback
+  // Apply HLS / Shaka buffer preset dynamically without interrupting active playback
   useEffect(() => {
-    const h = hlsRef.current;
-    if (!h) return;
     const preset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
-    h.config.maxBufferLength = preset.hlsMaxBufferLength;
-    h.config.maxMaxBufferLength = preset.hlsMaxMaxBufferLength;
-    h.config.backBufferLength = isLive ? preset.hlsBackBufferLength : Math.max(preset.hlsBackBufferLength, 60);
-    h.config.liveSyncDurationCount = preset.hlsLiveSyncCount;
+    const h = hlsRef.current;
+    if (h) {
+      h.config.maxBufferLength = preset.hlsMaxBufferLength;
+      h.config.maxMaxBufferLength = preset.hlsMaxMaxBufferLength;
+      h.config.backBufferLength = isLive ? preset.hlsBackBufferLength : Math.max(preset.hlsBackBufferLength, 60);
+      h.config.liveSyncDurationCount = preset.hlsLiveSyncCount;
+    }
+    const sh = shakaRef.current;
+    if (sh) {
+      try {
+        sh.configure({
+          streaming: {
+            bufferingGoal: preset.hlsMaxBufferLength,
+            rebufferingGoal: Math.min(8, Math.max(2, Math.round(preset.hlsMaxBufferLength / 6))),
+            bufferBehind: isLive ? preset.hlsBackBufferLength : Math.max(preset.hlsBackBufferLength, 60),
+          },
+        });
+      } catch {
+        // ignore
+      }
+    }
   }, [bufferMode, isLive]);
 
   useEffect(() => {
     if (hlsRef.current && typeof selectedAudioTrack === 'number' && selectedAudioTrack >= 0) {
       hlsRef.current.audioTrack = selectedAudioTrack;
+    } else if (shakaRef.current && typeof selectedAudioTrack === 'number' && selectedAudioTrack >= 0) {
+      const langs = shakaRef.current.getAudioLanguagesAndRoles();
+      const picked = langs[selectedAudioTrack];
+      if (picked) {
+        shakaRef.current.selectAudioLanguage(picked.language, picked.role);
+      }
     }
   }, [selectedAudioTrack]);
 
   useEffect(() => {
     if (hlsRef.current && typeof selectedSubtitleTrack === 'number') {
       hlsRef.current.subtitleTrack = selectedSubtitleTrack;
+    } else if (shakaRef.current && typeof selectedSubtitleTrack === 'number') {
+      if (selectedSubtitleTrack < 0) {
+        shakaRef.current.setTextTrackVisibility(false);
+      } else {
+        const tracks = shakaRef.current.getTextTracks();
+        const picked = tracks[selectedSubtitleTrack];
+        if (picked) {
+          shakaRef.current.selectTextTrack(picked);
+          shakaRef.current.setTextTrackVisibility(true);
+        }
+      }
     } else if (videoRef.current?.textTracks) {
       const tracks = videoRef.current.textTracks;
       for (let i = 0; i < tracks.length; i++) {
@@ -153,6 +203,17 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
   useEffect(() => {
     if (hlsRef.current && typeof selectedQualityLevel === 'number') {
       hlsRef.current.currentLevel = selectedQualityLevel;
+    } else if (shakaRef.current && typeof selectedQualityLevel === 'number') {
+      if (selectedQualityLevel < 0) {
+        shakaRef.current.configure({ abr: { enabled: true } });
+      } else {
+        const variants = shakaRef.current.getVariantTracks();
+        const picked = variants[selectedQualityLevel];
+        if (picked) {
+          shakaRef.current.configure({ abr: { enabled: false } });
+          shakaRef.current.selectVariantTrack(picked, true);
+        }
+      }
     }
   }, [selectedQualityLevel]);
 
@@ -161,6 +222,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     if (!video || !activeUrl) return;
 
     let hls: Hls | null = null;
+    let shakaPlayer: ShakaPlayerLike | null = null;
     let tsPlayer: mpegts.Player | null = null;
     let reconnectTimer: number | null = null;
     let cancelled = false;
@@ -254,6 +316,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
 
     const innerUrl = unwrapProxiedUrl(activeUrl).toLowerCase();
     const isHls = innerUrl.includes('.m3u8') || activeUrl.toLowerCase().includes('.m3u8');
+    const isDash = innerUrl.includes('.mpd') || activeUrl.toLowerCase().includes('.mpd');
     const isTs = /\.ts(\?|$)/i.test(innerUrl);
     const isMkv = /\.mkv(\?|$)/i.test(innerUrl);
 
@@ -306,7 +369,110 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
 
     const bufferPreset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
 
-    if (isHls && Hls.isSupported()) {
+    const useShaka = (engine === 'shaka' && (isHls || isDash)) || isDash;
+
+    if (useShaka) {
+      (async () => {
+        try {
+          const shakaMod = (await import('shaka-player')) as unknown as {
+            default?: {
+              polyfill: { installAll: () => void };
+              Player: {
+                isBrowserSupported: () => boolean;
+                new (): ShakaPlayerLike;
+              };
+            };
+            polyfill?: { installAll: () => void };
+            Player?: {
+              isBrowserSupported: () => boolean;
+              new (): ShakaPlayerLike;
+            };
+          };
+          const shaka = shakaMod.default || shakaMod;
+          if (cancelled || !shaka.Player || !shaka.polyfill) return;
+          shaka.polyfill.installAll();
+          if (!shaka.Player.isBrowserSupported()) {
+            video.src = activeUrl;
+            video.load();
+            startPlayback();
+            return;
+          }
+
+          const player = new shaka.Player();
+          shakaPlayer = player;
+          shakaRef.current = player;
+          await player.attach(video);
+          if (cancelled) {
+            await player.destroy();
+            return;
+          }
+
+          player.configure({
+            streaming: {
+              bufferingGoal: bufferPreset.hlsMaxBufferLength,
+              rebufferingGoal: Math.min(8, Math.max(2, Math.round(bufferPreset.hlsMaxBufferLength / 6))),
+              bufferBehind: isLive
+                ? bufferPreset.hlsBackBufferLength
+                : Math.max(bufferPreset.hlsBackBufferLength, 60),
+              lowLatencyMode: isLive && bufferPreset.hlsLowLatency,
+              retryParameters: { maxAttempts: 3, baseDelay: 1200, backoffFactor: 2 },
+            },
+            abr: { enabled: true },
+          });
+
+          const emitShakaTracks = () => {
+            if (cancelled) return;
+            if (onTracksChanged) {
+              const audio = player.getAudioLanguagesAndRoles().map((a, idx) => ({
+                id: idx,
+                label: a.language ? `${a.language.toUpperCase()}${a.role ? ` (${a.role})` : ''}` : `Áudio ${idx + 1}`,
+              }));
+              const subs = player.getTextTracks().map((t, idx) => ({
+                id: idx,
+                label: t.label || t.language || `Legenda ${idx + 1}`,
+              }));
+              onTracksChanged(audio, subs);
+            }
+            if (onQualityLevelsChanged) {
+              const variants = player.getVariantTracks();
+              let activeIdx = -1;
+              const levels: MediaTrackOption[] = variants.map((v, idx) => {
+                if (v.active) activeIdx = idx;
+                const h = v.height || 0;
+                const resLabel =
+                  h >= 2160 ? '2160p (4K)' : h >= 1080 ? '1080p (Full HD)' : h >= 720 ? '720p (HD)' : h > 0 ? `${h}p` : `Nível ${idx + 1}`;
+                const mbps = v.bandwidth ? ` • ${(v.bandwidth / 1_000_000).toFixed(1)} Mbps` : '';
+                return { id: idx, label: `${resLabel}${mbps}` };
+              });
+              onQualityLevelsChanged(levels, activeIdx);
+            }
+          };
+
+          player.addEventListener('trackschanged', emitShakaTracks);
+          player.addEventListener('adaptation', emitShakaTracks);
+          player.addEventListener('error', () => {
+            void diagnoseAndShowError(
+              'Falha ao carregar fluxo no Shaka Player.',
+              'Tente alternar o motor para HLS.js + MPEG-TS em Mais opções → Motor ou usar "Rodar em externo".'
+            );
+          });
+
+          await player.load(activeUrl);
+          if (cancelled) return;
+          setLoading(false);
+          setReconnectAttempt(0);
+          emitShakaTracks();
+          startPlayback();
+        } catch {
+          if (!cancelled) {
+            void diagnoseAndShowError(
+              'Não foi possível iniciar o fluxo no Shaka Player.',
+              'Tente trocar o motor para HLS.js + MPEG-TS ou abrir no reprodutor externo.'
+            );
+          }
+        }
+      })();
+    } else if (isHls && Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
         lowLatencyMode: isLive && bufferPreset.hlsLowLatency,
@@ -428,7 +594,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
     };
 
     const handleError = () => {
-      if (!hls && !tsPlayer) {
+      if (!hls && !tsPlayer && !shakaPlayer) {
         const mediaCode = video.error?.code;
         if (isMkv || mediaCode === 3 || mediaCode === 4) {
           void diagnoseAndShowError(
@@ -500,6 +666,10 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
         hls.destroy();
         hlsRef.current = null;
       }
+      if (shakaPlayer) {
+        shakaRef.current = null;
+        shakaPlayer.destroy().catch(() => {});
+      }
       if (tsPlayer) {
         try {
           tsPlayer.pause();
@@ -514,7 +684,7 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       video.load();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeUrl, retryTick]);
+  }, [activeUrl, retryTick, engine]);
 
   const handleCopyLink = async (e: React.MouseEvent) => {
     e.stopPropagation();

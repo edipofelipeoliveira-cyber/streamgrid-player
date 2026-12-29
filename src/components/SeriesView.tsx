@@ -550,23 +550,23 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             : 'w-0 opacity-0 border-r-0 p-0 pointer-events-none'
         }`}
       >
-        <div className="flex-1 overflow-y-auto no-scrollbar space-y-1 pr-1 min-w-[216px]">
+        <div className="flex-1 overflow-y-auto no-scrollbar space-y-0.5 pr-1 min-w-[216px]">
           <button
             type="button"
             data-focusable="true"
             data-tv-active={selectedCat === '__fav__' ? 'true' : undefined}
             onClick={() => selectCategoryAndExplore('__fav__')}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] transition cursor-pointer ${
               selectedCat === '__fav__'
-                ? 'bg-accent text-accent-fg font-bold'
-                : 'text-ink/80 hover:text-ink hover:bg-surface'
+                ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/[0.03]'
             }`}
           >
             <span className="flex items-center gap-2.5 truncate">
-              <Heart size={15} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
+              <Heart size={14} weight="fill" className={selectedCat === '__fav__' ? 'text-accent' : 'text-live'} />
               <span>Minha lista</span>
             </span>
-            <span className="text-xs font-mono-meta opacity-80">{favCount}</span>
+            <span className={`text-xs font-mono-meta ${selectedCat === '__fav__' ? 'text-accent' : 'opacity-65'}`}>{favCount}</span>
           </button>
 
           {histCount > 0 && (
@@ -575,17 +575,17 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               data-focusable="true"
               data-tv-active={selectedCat === '__hist__' ? 'true' : undefined}
               onClick={() => selectCategoryAndExplore('__hist__')}
-              className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
+              className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] transition cursor-pointer ${
                 selectedCat === '__hist__'
-                  ? 'bg-accent text-accent-fg font-bold'
-                  : 'text-ink/80 hover:text-ink hover:bg-surface'
+                  ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                  : 'text-muted hover:text-ink hover:bg-white/[0.03]'
               }`}
             >
               <span className="flex items-center gap-2.5 truncate">
-                <ClockCounterClockwise size={15} weight="regular" />
+                <ClockCounterClockwise size={14} weight="regular" className={selectedCat === '__hist__' ? 'text-accent' : ''} />
                 <span>Histórico</span>
               </span>
-              <span className="text-xs font-mono-meta opacity-80">{histCount}</span>
+              <span className={`text-xs font-mono-meta ${selectedCat === '__hist__' ? 'text-accent' : 'opacity-65'}`}>{histCount}</span>
             </button>
           )}
 
@@ -594,17 +594,17 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             data-focusable="true"
             data-tv-active={selectedCat === '__all__' ? 'true' : undefined}
             onClick={() => selectCategoryAndExplore('__all__')}
-            className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
+            className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] transition cursor-pointer ${
               selectedCat === '__all__'
-                ? 'bg-accent text-accent-fg font-bold'
-                : 'text-ink/80 hover:text-ink hover:bg-surface'
+                ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                : 'text-muted hover:text-ink hover:bg-white/[0.03]'
             }`}
           >
             <span className="truncate">Todas as séries</span>
-            <span className="text-xs font-mono-meta opacity-80">{series.length}</span>
+            <span className={`text-xs font-mono-meta ${selectedCat === '__all__' ? 'text-accent' : 'opacity-65'}`}>{series.length}</span>
           </button>
 
-          <div className="my-2 h-px bg-white/[0.06]" />
+          <div className="my-2.5 h-px bg-white/[0.07]" />
 
           {categories.map((cat) => {
             const locked =
@@ -619,23 +619,23 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 data-focusable="true"
                 data-tv-active={active ? 'true' : undefined}
                 onClick={() => handleSelectCategory(cat.id, cat.name)}
-                className={`tv-compact-focus w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-[14px] cursor-pointer ${
+                className={`tv-compact-focus w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] transition cursor-pointer ${
                   active
-                    ? 'bg-accent text-accent-fg font-bold'
-                    : 'text-ink/75 hover:text-ink hover:bg-surface'
+                    ? 'bg-white/[0.06] text-ink font-semibold border-l-2 border-accent'
+                    : 'text-muted hover:text-ink hover:bg-white/[0.03]'
                 }`}
               >
                 <span className="truncate text-left flex items-center gap-2 min-w-0">
                   {locked && (
                     <LockSimple
-                      size={13}
+                      size={12}
                       weight="fill"
-                      className={active ? 'text-accent-fg shrink-0' : 'text-live shrink-0'}
+                      className="text-live shrink-0"
                     />
                   )}
                   <span className="truncate">{cat.name}</span>
                 </span>
-                <span className="text-xs font-mono-meta opacity-75 ml-2 shrink-0">{cat.count}</span>
+                <span className={`text-xs font-mono-meta ml-2 shrink-0 ${active ? 'text-accent' : 'opacity-65'}`}>{cat.count}</span>
               </button>
             );
           })}
@@ -645,12 +645,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Grid */}
       <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* MOBILE CATEGORY PILLS (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-surface border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="md:hidden shrink-0 px-3 py-2 bg-canvas border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+              selectedCat === '__all__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
             }`}
           >
             Todas
@@ -658,11 +658,11 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-[8px] text-xs font-semibold cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-accent text-accent-fg' : 'bg-elevated text-muted'
+            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+              selectedCat === '__fav__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
             }`}
           >
-            <Heart size={11} weight="fill" className="text-live" />
+            <Heart size={11} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
             Minha lista
           </button>
           {categories.map((cat) => (
@@ -670,8 +670,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               key={cat.id}
               type="button"
               onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-[8px] text-xs font-medium cursor-pointer ${
-                selectedCat === cat.id ? 'bg-accent text-accent-fg font-semibold' : 'bg-elevated text-muted'
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+                selectedCat === cat.id ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
               }`}
             >
               {cat.name}
@@ -892,7 +892,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => setVisibleLimit((n) => n + 60)}
-                className="px-6 py-3 rounded-[10px] bg-surface hover:bg-elevated border border-white/10 text-sm font-semibold text-ink cursor-pointer"
+                className="px-6 py-2.5 rounded-full bg-surface hover:bg-elevated border border-white/[0.1] text-xs font-medium text-ink transition cursor-pointer"
               >
                 Carregar mais séries ({filteredSeries.length - visibleLimit} restantes)
               </button>

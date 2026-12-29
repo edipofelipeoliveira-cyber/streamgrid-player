@@ -88,6 +88,7 @@ import {
   DEMO_PLAYLIST_ID,
 } from './services/demoCatalog';
 import { applyProxy, fetchM3uCatalog, parseXmltvContent } from './services/m3uParser';
+import { unwrapProxiedUrl } from './config/proxy';
 import {
   fetchXtreamCatalog,
   fetchXtreamFullXmltvEpg,
@@ -1218,10 +1219,20 @@ export default function App() {
     });
   };
 
+  const launchPlaybackTarget = (target: PlaybackTarget) => {
+    if (userPrefs.playerEngine === 'external') {
+      const directUrl = unwrapProxiedUrl(target.streamUrl);
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      showToast(`Abrindo "${target.title}" no reprodutor externo...`);
+      return;
+    }
+    setFullscreenTarget(target);
+  };
+
   const handleOpenLiveFullscreen = (ch: LiveChannel, variants?: GroupedLiveVariant[]) => {
     handleSelectChannel(ch);
     if (variants) setFullscreenVariants(variants);
-    setFullscreenTarget({
+    launchPlaybackTarget({
       id: ch.id,
       mediaType: 'live',
       playlistId: ch.playlistId,
@@ -1247,7 +1258,7 @@ export default function App() {
       progressSec: restart ? 0 : saved?.progressSec,
       durationSec: saved?.durationSec,
     });
-    setFullscreenTarget({
+    launchPlaybackTarget({
       id: movie.id,
       mediaType: 'movie',
       playlistId: movie.playlistId,
@@ -1273,7 +1284,7 @@ export default function App() {
       progressSec: saved?.progressSec,
       durationSec: saved?.durationSec,
     });
-    setFullscreenTarget({
+    launchPlaybackTarget({
       id: ep.id,
       mediaType: 'series',
       playlistId: seriesItem.playlistId,
@@ -2319,6 +2330,8 @@ export default function App() {
               });
             }}
             prefs={userPrefs.live}
+            playerEngine={userPrefs.playerEngine === 'shaka' ? 'shaka' : 'hls_mpegts'}
+            bufferMode={userPrefs.playerBufferMode}
             onUpdatePrefs={(patch) =>
               updateUserPrefs({ ...userPrefs, live: { ...userPrefs.live, ...patch } })
             }
@@ -2713,6 +2726,10 @@ export default function App() {
           bufferMode={userPrefs.playerBufferMode}
           onChangeBufferMode={(playerBufferMode) =>
             updateUserPrefs({ ...userPrefs, playerBufferMode })
+          }
+          playerEngine={userPrefs.playerEngine}
+          onChangePlayerEngine={(playerEngine) =>
+            updateUserPrefs({ ...userPrefs, playerEngine })
           }
           isFavorite={favoritesSet.has(fullscreenTarget.id)}
           onToggleFavorite={() => toggleFavorite(fullscreenTarget.id)}
