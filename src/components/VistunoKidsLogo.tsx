@@ -9,14 +9,31 @@ interface VistunoKidsLogoProps {
  * (`public/vistuno-kids-mark.png`) paired with clean playful typography.
  */
 export const VistunoKidsLogo: React.FC<VistunoKidsLogoProps> = ({ size = 'md' }) => {
+  const [customLogoFailed, setCustomLogoFailed] = useState(false);
   const [markFailed, setMarkFailed] = useState(false);
   const envBase = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || './';
-  const kidsMarkUrl = `${envBase.replace(/\/+$/, '')}/vistuno-kids-mark.png`;
+  const base = envBase.replace(/\/+$/, '');
+  const customKidsLogoUrl = `${base}/kids/logo-kids-custom.png`;
+  const kidsMarkUrl = `${base}/vistuno-kids-mark.png`;
   const uid = React.useId();
 
+  const customImgHeight = size === 'sm' ? 'h-8' : size === 'lg' ? 'h-20 sm:h-24' : 'h-10 sm:h-11';
   const imgHeight = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-16 sm:h-20' : 'h-9 sm:h-10';
   const iconDim = size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-16 h-16' : 'w-9 h-9';
   const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-3xl sm:text-4xl' : 'text-xl';
+
+  if (!customLogoFailed) {
+    return (
+      <div className="inline-flex items-center select-none">
+        <img
+          src={customKidsLogoUrl}
+          alt="VISTUNO KIDS"
+          onError={() => setCustomLogoFailed(true)}
+          className={`${customImgHeight} w-auto object-contain shrink-0 drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]`}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="inline-flex items-center gap-2.5 sm:gap-3 select-none">

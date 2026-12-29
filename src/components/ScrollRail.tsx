@@ -4,6 +4,7 @@ import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 interface ScrollRailProps {
   title: string;
   subtitle?: string;
+  badge?: React.ReactNode;
   actionLabel?: string;
   onAction?: () => void;
   hideControls?: boolean;
@@ -13,6 +14,7 @@ interface ScrollRailProps {
 export const ScrollRail: React.FC<ScrollRailProps> = ({
   title,
   subtitle,
+  badge,
   actionLabel,
   onAction,
   hideControls = false,
@@ -31,9 +33,12 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
     <section className="relative group/rail">
       <div className="flex items-end justify-between gap-4 mb-3.5">
         <div className="min-w-0">
-          <h2 className="font-display text-[19px] sm:text-[22px] font-bold leading-[1.18] tracking-[-0.02em] text-ink truncate">
-            {title}
-          </h2>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="font-display text-[19px] sm:text-[22px] font-bold leading-[1.18] tracking-[-0.02em] text-ink truncate">
+              {title}
+            </h2>
+            {badge && <div className="shrink-0 flex items-center">{badge}</div>}
+          </div>
           {subtitle && <p className="text-[13px] text-muted mt-0.5 truncate">{subtitle}</p>}
         </div>
 

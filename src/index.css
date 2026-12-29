@@ -275,33 +275,90 @@ p {
   background-color: var(--bg-canvas);
 }
 
-/* Dedicated safe Kids Universe backdrop — Clean solid deep midnight navy matching VISTUNO KIDS 3D logo (zero AI neon blobs) */
+/* Dedicated safe Kids Universe backdrop — Supports custom illustrated backgrounds with luminous dark-TV readability */
 .kids-universe-bg {
-  background-color: #0e1535;
+  background-color: #0c122e;
 }
 
-/* Kids TV/Desktop Focus Contract — Single clean crisp focus ring on borderless posters */
+/* Kids TV/Desktop 120fps Focus Contract — Ultra-snappy GPU-only transform & clean focus ring */
 .kids-card[data-focusable] {
   outline: 2px solid transparent;
-  outline-offset: 4px;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), outline-color 140ms ease, box-shadow 200ms ease;
+  outline-offset: 3px;
+  transform: translateZ(0);
+  transition:
+    transform 110ms cubic-bezier(0.2, 0, 0, 1),
+    outline-color 90ms ease;
 }
 
 .kids-card[data-focusable][data-focused="true"],
 .kids-card[data-focusable]:focus-visible {
-  transform: scale(1.04);
+  transform: translateZ(0) scale(1.04);
   outline: 2.5px solid #25dcc3;
-  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55);
   z-index: 4;
 }
 
 @media (hover: hover) {
   .kids-card[data-focusable]:hover {
-    transform: scale(1.035);
+    transform: translateZ(0) scale(1.035);
     outline: 2.5px solid #25dcc3;
-    box-shadow: 0 20px 38px rgba(0, 0, 0, 0.58);
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.55);
     z-index: 4;
   }
+}
+
+/* Kids Fixed Top Nav Focus — Crisp rounded pill focus with zero clipping */
+.kids-nav-btn[data-focusable] {
+  outline: none !important;
+  box-shadow: none !important;
+  transform: translateZ(0);
+  transition:
+    transform 110ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 110ms ease,
+    color 110ms ease;
+}
+
+.kids-nav-btn[data-focusable][data-focused="true"],
+.kids-nav-btn[data-focusable]:focus-visible,
+.kids-nav-btn[data-focusable]:hover {
+  outline: none !important;
+  transform: translateZ(0) scale(1.04) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(37, 220, 195, 0.9), 0 8px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Kids PIN Keypad Focus */
+.kids-pin-key[data-focusable] {
+  outline: none !important;
+  transform: translateZ(0);
+  transition:
+    transform 100ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.kids-pin-key[data-focusable][data-focused="true"],
+.kids-pin-key[data-focusable]:focus-visible,
+.kids-pin-key[data-focusable]:hover {
+  outline: none !important;
+  transform: translateZ(0) scale(1.05) !important;
+  box-shadow: inset 0 0 0 2px #25dcc3 !important;
+  background-color: rgba(37, 220, 195, 0.18) !important;
+}
+
+/* Subtle gentle float for alpha-transparent Kids mascots */
+@keyframes kidsMascotFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.kids-mascot-float {
+  animation: kidsMascotFloat 4.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 /* Soft horizontal edge fade for scrollable category tabs */

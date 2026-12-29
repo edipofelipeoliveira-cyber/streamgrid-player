@@ -545,7 +545,7 @@ export default function App() {
       setMobileDrawerOpen(false);
       return;
     }
-    if (kidsLocked) return;
+    if (kidsLocked || (nav === 'kids' && Boolean(parentalPin))) return;
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
       setNavDir('back');
@@ -566,6 +566,7 @@ export default function App() {
     editingPlaylist,
     mobileDrawerOpen,
     kidsLocked,
+    parentalPin,
     navHistory,
     nav,
   ]);

@@ -337,7 +337,78 @@ const SAFE_KIDS_CATEGORY_REGEX =
  * Verified dedicated Kids Live TV channel names.
  */
 const SAFE_KIDS_CHANNEL_REGEX =
-  /\b(gloob|gloobinho|discovery kids|cartoon network|cartoonito|boomerang|nick jr|nickjr|nickelodeon|disney junior|disney jr|disney channel|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ra tim bum|ratimbum|tooncast|dreamworks|lulli|kidsa)\b/i;
+  /\b(gloob|gloobinho|discovery kids|cartoon network|cartoonito|boomerang|nick jr|nickjr|nickelodeon|disney junior|disney jr|disney channel|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ra tim bum|ratimbum|tooncast|dreamworks|lulli|kidsa|novo tempo kids|kids novo tempo|nt kids|smilinguido)\b/i;
+
+/**
+ * Dedicated Biblical Kids Cartoons detector (categories & unmistakable kid-friendly franchises).
+ * ALWAYS paired with `isBlockedForKids()` so adult/violent biblical epics can NEVER leak in.
+ */
+const SAFE_BIBLICAL_KIDS_CATEGORY_REGEX =
+  /\b(desenhos? biblicos?|biblico infantil|biblicos? infantis|infantil biblico|kids biblico|biblia infantil|historias da biblia|gospel infantil|evangelico infantil|cristao infantil|cristaos infantis)\b/i;
+
+const BIBLICAL_KIDS_TITLE_REGEX = new RegExp(
+  '\\b(' +
+    [
+      'superbook',
+      'superlivro',
+      'midinho',
+      'smilinguido',
+      '3 palavrinhas',
+      'tres palavrinhas',
+      'turma do cristaozinho',
+      'cristaozinho',
+      'criancas diante do trono',
+      'turminha da graca',
+      'turminha querubim',
+      'os vegetais',
+      'veggietales',
+      'veggie tales',
+      'arca de noe',
+      'noah s ark',
+      'noahs ark',
+      'principe do egito',
+      'prince of egypt',
+      'jose o rei dos sonhos',
+      'jose do egito',
+      'davi e golias',
+      'david and goliath',
+      'jonas e a baleia',
+      'jonas um filme dos vegetais',
+      'daniel na cova dos leoes',
+      'a estrela de belem',
+      'estrela de belem',
+      'o pequeno principe de belem',
+      'historias da biblia',
+      'biblia infantil',
+      'biblia para criancas',
+      'desenho biblico',
+      'desenhos biblicos',
+      'pequenos herois da biblia',
+      'herois da fe infantil',
+      'amiguinhos de deus',
+      'turma da biblia',
+      'jesus para criancas',
+      'parabolas de jesus',
+      'moises e os dez mandamentos infantil',
+      'o rei dos reis animacao',
+      'a criacao do mundo infantil',
+      'ester a rainha',
+      'mig e meg',
+      'bento e toto',
+      'reino kids',
+      'nt kids',
+      'novo tempo kids',
+      'patati patata gospel',
+      'aline barros e cia',
+      'radical kids',
+      'minha vida e uma viagem',
+    ].join('|') +
+    ')\\b',
+  'i'
+);
+
+const BIBLICAL_KIDS_HINT_IN_KIDS_CATALOG_REGEX =
+  /\b(biblia|biblico|biblica|biblicos|biblicas|noe|moises|davi|golias|jonas|daniel|ester|abraao|salomao|jesus|belem|evangelico|gospel|cristao|cristaozinho|salmos|parabolas|anjo|anjos|criacao|milagres|arca)\b/i;
 
 /**
  * EXCLUSIVELY 100% unambiguous multi-word preschool/child titles.
@@ -396,8 +467,32 @@ export function isBlockedForKids(
 export function isVerifiedKidsCategory(categoryName: string): boolean {
   const normCat = normalizeText(categoryName);
   if (!normCat) return false;
+  if (SAFE_BIBLICAL_KIDS_CATEGORY_REGEX.test(normCat)) return true;
   if (UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
   return SAFE_KIDS_CATEGORY_REGEX.test(normCat);
+}
+
+/**
+ * Identifies kid-safe Biblical cartoons.
+ * - Strictly requires passing `isBlockedForKids()` (blocks horror, gore, passion violence, adult drama).
+ * - Matches either dedicated Biblical Kids categories, unmistakable biblical cartoon franchises,
+ *   OR biblical cues inside an already-verified Kids item.
+ */
+export function isBiblicalKidsItem(
+  name: string,
+  categoryName: string,
+  extraMeta?: string,
+  alreadyVerifiedKids = false
+): boolean {
+  if (isBlockedForKids(name, categoryName, extraMeta)) return false;
+  const normCat = normalizeText(categoryName);
+  const normName = normalizeText(name);
+  const normAll = normalizeText(`${name} ${categoryName} ${extraMeta || ''}`);
+
+  if (SAFE_BIBLICAL_KIDS_CATEGORY_REGEX.test(normCat)) return true;
+  if (BIBLICAL_KIDS_TITLE_REGEX.test(normName)) return true;
+  if (alreadyVerifiedKids && BIBLICAL_KIDS_HINT_IN_KIDS_CATALOG_REGEX.test(normAll)) return true;
+  return false;
 }
 
 export function isKidsChannel(ch: LiveChannel): boolean {
@@ -412,11 +507,13 @@ export function isKidsChannel(ch: LiveChannel): boolean {
 
 export function isKidsMovieStrict(m: VodItem): boolean {
   if (isBlockedForKids(m.name, m.categoryName, m.plot)) return false;
+  if (isBiblicalKidsItem(m.name, m.categoryName, m.plot, false)) return true;
   return isVerifiedKidsCategory(m.categoryName);
 }
 
 export function isKidsSeriesStrict(s: SeriesItem): boolean {
   if (isBlockedForKids(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`)) return false;
+  if (isBiblicalKidsItem(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`, false)) return true;
   return isVerifiedKidsCategory(s.categoryName);
 }
 
@@ -454,9 +551,23 @@ export function filterKidsCatalog(
     kidsSeries = series.filter(isPreschoolFallbackSeries);
   }
 
+  // Dedicated Biblical Cartoons subset (strictly verified within safe Kids catalog)
+  const biblicalMovies = kidsMovies.filter((m) =>
+    isBiblicalKidsItem(m.name, m.categoryName, m.plot, true)
+  );
+  const biblicalSeries = kidsSeries.filter((s) =>
+    isBiblicalKidsItem(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`, true)
+  );
+  const biblicalChannels = kidsChannels.filter((c) =>
+    isBiblicalKidsItem(c.name, c.categoryName, undefined, true)
+  );
+
   return {
     kidsChannels,
     kidsMovies,
     kidsSeries,
+    biblicalChannels,
+    biblicalMovies,
+    biblicalSeries,
   };
 }
