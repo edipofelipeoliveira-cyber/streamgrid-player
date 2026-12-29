@@ -1500,95 +1500,71 @@ export default function App() {
             }}
           />
 
-          {/* TV / Desktop Joyful Character Constellation around the VISTUNO KIDS 3D Logo */}
-          <div className="hidden sm:block absolute inset-0 max-w-6xl mx-auto pointer-events-none" aria-hidden="true">
-            <div className="absolute top-[11%] left-[10%] lg:left-[14%] -rotate-6">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.owl)}
-                alt=""
-                style={{ animationDelay: '90ms' }}
-                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
-              />
-            </div>
-            <div className="absolute top-1/2 -translate-y-1/2 left-[4%] lg:left-[7%] -rotate-3">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
-                alt=""
-                style={{ animationDelay: '160ms' }}
-                className="vistuno-kids-portal-char w-28 md:w-36 lg:w-44 h-auto drop-shadow-[0_18px_32px_rgba(0,0,0,0.6)]"
-              />
-            </div>
-            <div className="absolute bottom-[9%] left-[13%] lg:left-[17%] rotate-3">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.bunny)}
-                alt=""
-                style={{ animationDelay: '240ms' }}
-                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
-              />
-            </div>
-
-            <div className="absolute top-[11%] right-[10%] lg:right-[14%] rotate-6">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.astroBear)}
-                alt=""
-                style={{ animationDelay: '130ms' }}
-                className="vistuno-kids-portal-char w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
-              />
-            </div>
-            <div className="absolute top-1/2 -translate-y-1/2 right-[4%] lg:right-[7%] rotate-3">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
-                alt=""
-                style={{ animationDelay: '200ms' }}
-                className="vistuno-kids-portal-char w-28 md:w-36 lg:w-44 h-auto drop-shadow-[0_18px_32px_rgba(0,0,0,0.6)]"
-              />
-            </div>
-            <div className="absolute bottom-[9%] right-[12%] lg:right-[16%] -rotate-3">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
-                alt=""
-                style={{ animationDelay: '280ms' }}
-                className="vistuno-kids-portal-char w-28 md:w-32 lg:w-36 h-auto drop-shadow-[0_16px_28px_rgba(0,0,0,0.55)]"
-              />
-            </div>
-          </div>
-
-          {/* Center Logo + Loading Bar */}
-          <div className="relative z-10 flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in">
-            {/* Compact character line-up for mobile screens */}
-            <div className="flex sm:hidden items-end justify-center gap-3 mb-1" aria-hidden="true">
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
-                alt=""
-                style={{ animationDelay: '100ms' }}
-                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
-              />
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
-                alt=""
-                style={{ animationDelay: '180ms' }}
-                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
-              />
-              <img
-                src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
-                alt=""
-                style={{ animationDelay: '260ms' }}
-                className="vistuno-kids-portal-char w-16 h-auto drop-shadow-lg"
-              />
-            </div>
-
+          {/* Center Logo + Grounded Cast Pedestal (all 6 buddies standing together as a cohesive Pixar cast!) */}
+          <div className="relative z-10 flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in max-w-4xl w-full">
             <div className="vistuno-kids-bob">
               <VistunoKidsLogo size="lg" />
             </div>
-            <p className="font-display text-sm sm:text-base font-semibold tracking-wide text-white/90 drop-shadow">
-              Abrindo ambiente infantil seguro...
+
+            {/* Cohesive Grounded Character Cast on a Luminous World Stage */}
+            <div className="relative flex items-end justify-center pt-2 px-2 w-full" aria-hidden="true">
+              {/* Soft glowing stage aura beneath the cast's feet so they look lit by the scene */}
+              <div
+                className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[92%] sm:w-[78%] h-14 rounded-full blur-2xl opacity-75"
+                style={{ background: activeKidsPortalBg.barGradient }}
+              />
+              <div
+                className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-[84%] sm:w-[68%] h-[2px] rounded-full opacity-75"
+                style={{ background: activeKidsPortalBg.barGradient }}
+              />
+
+              <div className="relative z-10 flex items-end justify-center -space-x-2 sm:-space-x-1 md:space-x-1 pb-2">
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.owl)}
+                  alt=""
+                  style={{ animationDelay: '90ms' }}
+                  className="vistuno-kids-portal-char hidden sm:block w-16 md:w-20 lg:w-24 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
+                />
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.bunny)}
+                  alt=""
+                  style={{ animationDelay: '150ms' }}
+                  className="vistuno-kids-portal-char w-16 sm:w-20 md:w-24 lg:w-26 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
+                />
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
+                  alt=""
+                  style={{ animationDelay: '210ms' }}
+                  className="vistuno-kids-portal-char w-20 sm:w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_26px_rgba(0,0,0,0.62)]"
+                />
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
+                  alt=""
+                  style={{ animationDelay: '260ms' }}
+                  className="vistuno-kids-portal-char w-20 sm:w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_26px_rgba(0,0,0,0.62)]"
+                />
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
+                  alt=""
+                  style={{ animationDelay: '310ms' }}
+                  className="vistuno-kids-portal-char w-18 sm:w-22 md:w-26 lg:w-28 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
+                />
+                <img
+                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.astroBear)}
+                  alt=""
+                  style={{ animationDelay: '360ms' }}
+                  className="vistuno-kids-portal-char hidden sm:block w-16 md:w-20 lg:w-24 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
+                />
+              </div>
+            </div>
+
+            <p className="font-display text-sm sm:text-base font-bold tracking-wide text-white/95 drop-shadow">
+              Abrindo {activeKidsPortalBg.label}...
             </p>
-            <div className="w-48 h-1.5 rounded-full bg-white/15 overflow-hidden shadow-inner">
+            <div className="w-52 h-1.5 rounded-full bg-white/15 overflow-hidden shadow-inner">
               <div
                 className="w-full h-full rounded-full vistuno-kids-portal-bar-in"
-                style={{
-                  background: 'linear-gradient(90deg, #25DCC3 0%, #38BDF8 50%, #FFE14D 100%)',
-                }}
+                style={{ background: activeKidsPortalBg.barGradient }}
               />
             </div>
           </div>

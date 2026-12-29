@@ -1,4 +1,5 @@
 import type { LiveChannel, SeriesItem, VodItem } from '../types/media';
+import type { KidsFilterLevel } from '../config/kidsThemeAssets';
 import { normalizeText } from './dedupe';
 
 /**
@@ -505,16 +506,245 @@ export function isKidsChannel(ch: LiveChannel): boolean {
   return SAFE_KIDS_CHANNEL_REGEX.test(normName);
 }
 
-export function isKidsMovieStrict(m: VodItem): boolean {
+/**
+ * Categories accepted in MODERADO level (safe Animation, Family, Pixar/Disney/DreamWorks)
+ */
+const MODERATE_SAFE_CATEGORY_REGEX =
+  /\b(infantil|infantis|kids|crianca|criancas|desenhos?|animac[ao]o|animacoes|animation|familia|family|infantojuvenil|pixar|dreamworks|illumination|disney junior|disney jr|disney|gloob|gloobinho|discovery kids|nick jr|nickjr|cartoon network|cartoonito|boomerang|baby tv|babytv|zoo moo|zoomoo|tv ra tim bum|ratimbum|tooncast)\b/i;
+
+const MODERATE_UNSAFE_CATEGORY_REGEX =
+  /\b(adulto|adultos|adult|xxx|terror|horror|suspense|thriller|crime|policial|acao|action|guerra|war|drama|romance|faroeste|western|documentario|esporte|esportes|sports|futebol|ufc|lutas|noticias|news|jornalismo|novela|novelas|dorama|doramas|reality|religioso|religiao|stand up|premiere|combate|animes|anime)\b/i;
+
+/**
+ * Categories accepted in LEVE (Amplo Seguro) level — broad family-safe adventures, fantasy, comedies & hubs
+ * (ALWAYS still filtered by `isBlockedForKids()` so adult/+18/horror/crime/gore/mature anime NEVER slip in!)
+ */
+const BROAD_SAFE_CATEGORY_REGEX =
+  /\b(infantil|infantis|kids|crianca|criancas|desenhos?|animac[ao]o|animacoes|animation|familia|family|infantojuvenil|aventura|adventure|fantasia|fantasy|comedia|comedy|musical|disney|pixar|dreamworks|illumination|nickelodeon|cartoon|gloob|discovery kids|super heroi|herois|marvel|dc)\b/i;
+
+const BROAD_UNSAFE_CATEGORY_REGEX =
+  /\b(adulto|adultos|adult|xxx|terror|horror|suspense|thriller|crime|policial|guerra|war|drama|romance|faroeste|western|esporte|esportes|sports|futebol|ufc|lutas|noticias|news|jornalismo|novela|novelas|dorama|doramas|reality|stand up|premiere|combate|animes|anime)\b/i;
+
+/**
+ * Well-known family-safe animation & kids franchises allowed in MODERADO & LEVE even if placed inside
+ * generic provider folders like "Lançamentos", "Netflix", "Disney+", "Cinema", etc.
+ */
+const TRUSTED_FAMILY_FRANCHISES_REGEX = new RegExp(
+  '\\b(' +
+    [
+      'toy story',
+      'procurando nemo',
+      'procurando dory',
+      'monstros s a',
+      'monstros sa',
+      'universidade monstros',
+      'os incriveis',
+      'ratatouille',
+      'wall e',
+      'up altas aventuras',
+      'divertida mente',
+      'viva a vida e uma festa',
+      'zootopia',
+      'frozen',
+      'moana',
+      'encanto',
+      'enrolados',
+      'detona ralph',
+      'wifi ralph',
+      'operacao big hero',
+      'elementos',
+      'wish o poder dos desejos',
+      'luca',
+      'soul',
+      'red crescer e uma fera',
+      'shrek',
+      'gato de botas',
+      'madagascar',
+      'os pinguins de madagascar',
+      'kung fu panda',
+      'como treinar o seu dragao',
+      'trolls',
+      'os croods',
+      'o poderoso chefinho',
+      'meu malvado favorito',
+      'minions',
+      'pets a vida secreta dos bichos',
+      'sing quem canta',
+      'a era do gelo',
+      'rio 2',
+      'rei leao',
+      'o rei leao',
+      'aladdin',
+      'a bela e a fera',
+      'a pequena sereia',
+      'tarzan',
+      'mulan',
+      'hercules',
+      'lilo e stitch',
+      'stitch',
+      'pinocchio',
+      'pinoquio',
+      'peter pan',
+      'dumbo',
+      'bambi',
+      '101 dalmatas',
+      'aristogatas',
+      'sonic',
+      'super mario',
+      'mario bros',
+      'pokemon',
+      'pikachu',
+      'garfield',
+      'scooby doo',
+      'tom e jerry',
+      'looney tunes',
+      'pernalonga',
+      'pica pau',
+      'smurfs',
+      'os smurfs',
+      'barbie',
+      'hot wheels',
+      'lego movie',
+      'uma aventura lego',
+      'hotel transilvania',
+      'ta chovendo hamburguer',
+      'robo selvagem',
+      'o robo selvagem',
+      'meu amigo totoro',
+      'ponyo',
+      'o servico de entregas da kiki',
+      'chaves',
+      'chapolin',
+      'sitio do picapau amarelo',
+      'castelo ra tim bum',
+      'detetives do predio azul',
+      'carrossel',
+      'chiquititas',
+      'turma da monica',
+      'peppa pig',
+      'patrulha canina',
+      'paw patrol',
+      'galinha pintadinha',
+      'mundo bita',
+      'bolofofos',
+      'bob esponja',
+      'spongebob',
+      'bluey',
+      'cocomelon',
+      'masha e o urso',
+      'pocoyo',
+      'show da luna',
+      'peixonauta',
+      'miraculous',
+      'ladybug',
+      'ben 10',
+      'jovens titas em acao',
+      'hora de aventura',
+      'o incrivel mundo de gumball',
+      'gumball',
+      'steven universo',
+      'gravity falls',
+      'phineas e ferb',
+      'ursos sem curso',
+      'irmao do jorel',
+      'alvin e os esquilos',
+      'paddington',
+      'o pequeno principe',
+      'a fantastica fabrica de chocolate',
+      'wonka',
+      'matilda',
+      'jumanji',
+      'narnia',
+      'harry potter',
+      'percy jackson',
+      'homem aranha no aranhaverso',
+      'aranhaverso',
+    ].join('|') +
+    ')\\b',
+  'i'
+);
+
+export function isKidsMovieByLevel(m: VodItem, level: KidsFilterLevel): boolean {
   if (isBlockedForKids(m.name, m.categoryName, m.plot)) return false;
   if (isBiblicalKidsItem(m.name, m.categoryName, m.plot, false)) return true;
-  return isVerifiedKidsCategory(m.categoryName);
+
+  if (level === 'rigoroso') {
+    return isVerifiedKidsCategory(m.categoryName);
+  }
+
+  const normCat = normalizeText(m.categoryName);
+  const normName = normalizeText(m.name);
+
+  if (level === 'moderado') {
+    if (isVerifiedKidsCategory(m.categoryName)) return true;
+    if (!MODERATE_UNSAFE_CATEGORY_REGEX.test(normCat) && MODERATE_SAFE_CATEGORY_REGEX.test(normCat)) {
+      return true;
+    }
+    if (!MODERATE_UNSAFE_CATEGORY_REGEX.test(normCat) && TRUSTED_FAMILY_FRANCHISES_REGEX.test(normName)) {
+      return true;
+    }
+    return false;
+  }
+
+  // level === 'leve' (Amplo Seguro)
+  if (isVerifiedKidsCategory(m.categoryName)) return true;
+  if (BROAD_UNSAFE_CATEGORY_REGEX.test(normCat)) return false;
+  if (BROAD_SAFE_CATEGORY_REGEX.test(normCat)) return true;
+  if (TRUSTED_FAMILY_FRANCHISES_REGEX.test(normName)) return true;
+  // Also allow movies whose plot/title signals clean family/animation cues
+  const normPlot = normalizeText(m.plot || '');
+  if (/\b(animacao|infantil|criancas|desenho animado|familia|magico|magica|aventura divertida)\b/i.test(normPlot)) {
+    return true;
+  }
+  return false;
+}
+
+export function isKidsSeriesByLevel(s: SeriesItem, level: KidsFilterLevel): boolean {
+  const extra = `${s.genre || ''} ${s.plot || ''}`;
+  if (isBlockedForKids(s.name, s.categoryName, extra)) return false;
+  if (isBiblicalKidsItem(s.name, s.categoryName, extra, false)) return true;
+
+  if (level === 'rigoroso') {
+    return isVerifiedKidsCategory(s.categoryName);
+  }
+
+  const normCat = normalizeText(s.categoryName);
+  const normGenre = normalizeText(s.genre || '');
+  const normName = normalizeText(s.name);
+
+  if (level === 'moderado') {
+    if (isVerifiedKidsCategory(s.categoryName)) return true;
+    if (
+      !MODERATE_UNSAFE_CATEGORY_REGEX.test(normCat) &&
+      !MODERATE_UNSAFE_CATEGORY_REGEX.test(normGenre) &&
+      (MODERATE_SAFE_CATEGORY_REGEX.test(normCat) || MODERATE_SAFE_CATEGORY_REGEX.test(normGenre))
+    ) {
+      return true;
+    }
+    if (!MODERATE_UNSAFE_CATEGORY_REGEX.test(normCat) && TRUSTED_FAMILY_FRANCHISES_REGEX.test(normName)) {
+      return true;
+    }
+    return false;
+  }
+
+  // level === 'leve' (Amplo Seguro)
+  if (isVerifiedKidsCategory(s.categoryName)) return true;
+  if (BROAD_UNSAFE_CATEGORY_REGEX.test(normCat) || BROAD_UNSAFE_CATEGORY_REGEX.test(normGenre)) {
+    return false;
+  }
+  if (BROAD_SAFE_CATEGORY_REGEX.test(normCat) || BROAD_SAFE_CATEGORY_REGEX.test(normGenre)) {
+    return true;
+  }
+  if (TRUSTED_FAMILY_FRANCHISES_REGEX.test(normName)) return true;
+  return false;
+}
+
+export function isKidsMovieStrict(m: VodItem): boolean {
+  return isKidsMovieByLevel(m, 'rigoroso');
 }
 
 export function isKidsSeriesStrict(s: SeriesItem): boolean {
-  if (isBlockedForKids(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`)) return false;
-  if (isBiblicalKidsItem(s.name, s.categoryName, `${s.genre || ''} ${s.plot || ''}`, false)) return true;
-  return isVerifiedKidsCategory(s.categoryName);
+  return isKidsSeriesByLevel(s, 'rigoroso');
 }
 
 function isPreschoolFallbackMovie(m: VodItem): boolean {
@@ -534,19 +764,20 @@ function isPreschoolFallbackSeries(s: SeriesItem): boolean {
 export function filterKidsCatalog(
   channels: LiveChannel[],
   movies: VodItem[],
-  series: SeriesItem[]
+  series: SeriesItem[],
+  level: KidsFilterLevel = 'moderado'
 ) {
   const kidsChannels = channels.filter(isKidsChannel);
 
-  // Strictly category-verified Kids movies first
-  let kidsMovies = movies.filter(isKidsMovieStrict);
-  // Only if the playlist has ZERO dedicated Kids movie folders, fall back to 100% unambiguous preschool titles
+  // Filter Kids movies according to selected safety level
+  let kidsMovies = movies.filter((m) => isKidsMovieByLevel(m, level));
+  // Emergency preschool fallback only if the playlist has ZERO Kids movie matches
   if (kidsMovies.length === 0) {
     kidsMovies = movies.filter(isPreschoolFallbackMovie);
   }
 
-  // Strictly category-verified Kids series first
-  let kidsSeries = series.filter(isKidsSeriesStrict);
+  // Filter Kids series according to selected safety level
+  let kidsSeries = series.filter((s) => isKidsSeriesByLevel(s, level));
   if (kidsSeries.length === 0) {
     kidsSeries = series.filter(isPreschoolFallbackSeries);
   }
@@ -570,4 +801,20 @@ export function filterKidsCatalog(
     biblicalMovies,
     biblicalSeries,
   };
+}
+
+export function getKidsCatalogCountsByLevel(
+  channels: LiveChannel[],
+  movies: VodItem[],
+  series: SeriesItem[]
+): Record<KidsFilterLevel, number> {
+  const chCount = channels.filter(isKidsChannel).length;
+  const levels: KidsFilterLevel[] = ['rigoroso', 'moderado', 'leve'];
+  const out: Record<KidsFilterLevel, number> = { rigoroso: 0, moderado: 0, leve: 0 };
+  for (const lvl of levels) {
+    const mCount = movies.filter((m) => isKidsMovieByLevel(m, lvl)).length;
+    const sCount = series.filter((s) => isKidsSeriesByLevel(s, lvl)).length;
+    out[lvl] = chCount + mCount + sCount;
+  }
+  return out;
 }
