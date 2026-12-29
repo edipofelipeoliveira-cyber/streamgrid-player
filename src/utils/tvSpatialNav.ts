@@ -54,7 +54,10 @@ function isElementVisible(el: HTMLElement): boolean {
   if (el.dataset.tvSkip === 'true') return false;
   const rect = el.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return false;
-  // Fast path: skip expensive getComputedStyle when element is clearly mounted & visible
+  // 120fps fast path: skip synchronous getComputedStyle() when element has an active layout box
+  if (el.offsetParent !== null) {
+    return true;
+  }
   const style = window.getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') {
     return false;
@@ -135,8 +138,9 @@ function setVisualFocus(
 
   if (scroll) {
     try {
+      // Instant frame-locked scroll on D-Pad prevents sluggish 350ms browser smooth-scroll fights at 120Hz
       el.scrollIntoView({
-        behavior: instantScroll ? 'auto' : 'smooth',
+        behavior: instantScroll ? 'auto' : 'auto',
         block: 'nearest',
         inline: 'nearest',
       });
@@ -398,11 +402,11 @@ export function initTvSpatialNavigation(): () => void {
       e.preventDefault();
       e.stopPropagation();
 
-      // Throttle rapid held-key repeats to ~10.5 steps/sec so scrolling stays instant & lag-free (zero frozen queue!)
+      // High-refresh 120Hz cadence (~18 steps/sec when held) — crisp, instant & zero queue lag!
       const isRepeat = Boolean(e.repeat);
       if (isRepeat) {
         const nowTs = performance.now();
-        if (nowTs - lastRepeatNavTs < 92) {
+        if (nowTs - lastRepeatNavTs < 55) {
           return;
         }
         lastRepeatNavTs = nowTs;

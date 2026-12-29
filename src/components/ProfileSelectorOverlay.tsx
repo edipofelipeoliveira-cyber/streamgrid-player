@@ -408,7 +408,7 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
             <div className="space-y-3">
               <p className="text-xs font-semibold text-ink">Escolha o personagem</p>
 
-              <div className="grid grid-cols-5 gap-3 sm:gap-3.5">
+              <div className="grid grid-cols-5 gap-3.5 sm:gap-4 pt-1">
                 {AVATAR_CATALOG.map((av) => {
                   const selected = avatarId === av.id;
                   return (
@@ -417,10 +417,10 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                       type="button"
                       data-focusable="true"
                       onClick={() => setAvatarId(av.id)}
-                      className="tv-avatar-btn group flex flex-col items-center gap-1.5 cursor-pointer focus:outline-none"
+                      className="tv-avatar-btn group flex flex-col items-center gap-2.5 cursor-pointer focus:outline-none"
                     >
                       <div
-                        className={`tv-avatar-frame relative w-full aspect-square rounded-[12px] overflow-hidden transition-all duration-150 group-hover:scale-[1.06] group-focus-visible:scale-[1.06] ${
+                        className={`tv-avatar-frame relative w-full aspect-square rounded-[12px] overflow-hidden transition-transform duration-120 group-hover:scale-[1.03] group-focus-visible:scale-[1.03] ${
                           selected
                             ? 'ring-[2.5px] ring-accent ring-offset-2 ring-offset-surface'
                             : 'ring-1 ring-white/10 group-hover:ring-2 group-hover:ring-accent/80 group-focus-visible:ring-2 group-focus-visible:ring-accent'

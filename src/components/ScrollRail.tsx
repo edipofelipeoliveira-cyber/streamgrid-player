@@ -6,6 +6,7 @@ interface ScrollRailProps {
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
+  hideControls?: boolean;
   children: React.ReactNode;
 }
 
@@ -14,6 +15,7 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
   subtitle,
   actionLabel,
   onAction,
+  hideControls = false,
   children,
 }) => {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -35,41 +37,46 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
           {subtitle && <p className="text-[13px] text-muted mt-0.5 truncate">{subtitle}</p>}
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {actionLabel && onAction && (
-            <button
-              type="button"
-              onClick={onAction}
-              className="group/act inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-ink transition-colors cursor-pointer"
-            >
-              <span>{actionLabel}</span>
-              <CaretRight
-                size={14}
-                weight="bold"
-                className="transition-transform duration-200 group-hover/act:translate-x-0.5 text-accent"
-              />
-            </button>
-          )}
+        {!hideControls && (
+          <div className="flex items-center gap-3 shrink-0">
+            {actionLabel && onAction && (
+              <button
+                type="button"
+                data-tv-skip="true"
+                onClick={onAction}
+                className="group/act inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-ink transition-colors cursor-pointer"
+              >
+                <span>{actionLabel}</span>
+                <CaretRight
+                  size={14}
+                  weight="bold"
+                  className="transition-transform duration-200 group-hover/act:translate-x-0.5 text-accent"
+                />
+              </button>
+            )}
 
-          <div className="hidden md:flex items-center gap-1.5 opacity-0 group-hover/rail:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-            <button
-              type="button"
-              onClick={() => scrollByDir(-1)}
-              aria-label={`Rolar ${title} para esquerda`}
-              className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center backdrop-blur-md transition cursor-pointer"
-            >
-              <CaretLeft size={15} weight="bold" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollByDir(1)}
-              aria-label={`Rolar ${title} para direita`}
-              className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center backdrop-blur-md transition cursor-pointer"
-            >
-              <CaretRight size={15} weight="bold" />
-            </button>
+            <div className="hidden md:flex items-center gap-1.5 opacity-0 group-hover/rail:opacity-100 transition-opacity duration-200">
+              <button
+                type="button"
+                data-tv-skip="true"
+                onClick={() => scrollByDir(-1)}
+                aria-label={`Rolar ${title} para esquerda`}
+                className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center transition cursor-pointer"
+              >
+                <CaretLeft size={15} weight="bold" />
+              </button>
+              <button
+                type="button"
+                data-tv-skip="true"
+                onClick={() => scrollByDir(1)}
+                aria-label={`Rolar ${title} para direita`}
+                className="w-8 h-8 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.08] text-ink flex items-center justify-center transition cursor-pointer"
+              >
+                <CaretRight size={15} weight="bold" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Generous padding + matching scroll-px-5 ensures snap-start keeps a 20px left buffer so the 1st card's scale + focus ring NEVER clip */}

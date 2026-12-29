@@ -1413,12 +1413,15 @@ export default function App() {
     });
   };
 
+  const [seriesReturnToHome, setSeriesReturnToHome] = useState(false);
+
   const handleOpenSeriesCard = useCallback(
     (seriesItem: SeriesItem) => {
+      setSeriesReturnToHome(nav === 'home');
       setPendingOpenSeries(seriesItem);
       navigateTo('series');
     },
-    [navigateTo]
+    [nav, navigateTo]
   );
 
   const handleOpenMovieGroupCard = useCallback(
@@ -2147,6 +2150,14 @@ export default function App() {
             onPlayEpisode={handlePlayEpisode}
             initialSeries={pendingOpenSeries}
             onConsumedInitialSeries={() => setPendingOpenSeries(null)}
+            onBackFromInitial={
+              seriesReturnToHome
+                ? () => {
+                    setSeriesReturnToHome(false);
+                    navigateTo('home');
+                  }
+                : undefined
+            }
           />
         ) : nav === 'multiview' && filteredCatalog ? (
           <MultiviewScreen

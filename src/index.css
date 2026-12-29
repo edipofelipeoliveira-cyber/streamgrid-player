@@ -337,7 +337,7 @@ p {
 [data-tv-nav="true"] input,
 [data-tv-nav="true"] select,
 [data-tv-nav="true"] a[href] {
-  transition: transform 200ms var(--ease-out), outline-color 140ms ease, box-shadow 200ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
+  transition: transform 110ms cubic-bezier(0.2, 0, 0, 1), outline-color 90ms ease, box-shadow 110ms ease, background-color 110ms ease, border-color 110ms ease;
   outline: 3px solid transparent;
   outline-offset: 3px;
 }
@@ -719,10 +719,10 @@ p {
 }
 
 .tv-avatar-btn[data-focused="true"] .tv-avatar-frame {
-  transform: scale(1.06);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.68);
-  outline: 3px solid var(--accent-primary);
-  outline-offset: 3px;
+  transform: scale(1.03);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58);
+  outline: 2.5px solid var(--accent-primary);
+  outline-offset: 1px;
 }
 
 /* Poster / media card surface (replaces glowing AI cards) */

@@ -442,34 +442,29 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               }}
             />
 
-            {/* Pinned Always-Visible Top Strip: Category Back Indicator + Mini Grid Size Menu */}
-            <div className="relative z-10 flex items-center justify-between gap-3 px-6 lg:px-8 pt-3.5">
+            {/* Pinned Minimalist Top Strip: Category Indicator + Inline P/M/G Size Switcher */}
+            <div className="relative z-10 flex items-center justify-between gap-3 px-6 lg:px-8 pt-3">
               <button
                 type="button"
                 data-tv-skip="true"
                 onClick={() => (categoriesOpen ? setCategoriesOpen(false) : reopenCategories())}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface/80 hover:bg-elevated border border-white/[0.09] text-xs font-semibold text-ink cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-transparent hover:bg-white/[0.07] text-[11px] font-medium text-ink/60 hover:text-ink cursor-pointer transition-colors"
                 title={categoriesOpen ? 'Recolher categorias' : 'Abrir categorias (← ou Voltar)'}
               >
                 <CaretLeft
-                  size={13}
+                  size={12}
                   weight="bold"
-                  className={`text-accent transition-transform duration-300 ${categoriesOpen ? 'rotate-180' : ''}`}
+                  className={`text-accent/90 transition-transform duration-300 ${categoriesOpen ? 'rotate-180' : ''}`}
                 />
-                <span>{categoriesOpen ? activeCategoryLabel : `Categorias • ${activeCategoryLabel}`}</span>
-                {!categoriesOpen && (
-                  <span className="text-[10px] font-mono-meta text-muted hidden lg:inline">
-                    (← ou Voltar)
-                  </span>
-                )}
+                <span>{categoriesOpen ? activeCategoryLabel : `Categorias · ${activeCategoryLabel}`}</span>
               </button>
 
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] text-muted font-mono-meta">
-                  {groupedMovies.length} filmes
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-muted/75 font-mono-meta">
+                  {groupedMovies.length}
                 </span>
                 <div
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-surface/80 border border-white/[0.09]"
+                  className="inline-flex items-center gap-1"
                   aria-label="Tamanho dos filmes"
                 >
                   {(
@@ -487,10 +482,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
                         data-focusable="true"
                         onClick={() => onUpdatePrefs({ density: opt.id })}
                         title={opt.title}
-                        className={`tv-pill-focus px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                        className={`tv-pill-focus w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition-colors ${
                           active
-                            ? 'bg-accent text-accent-fg'
-                            : 'text-muted hover:text-ink'
+                            ? 'text-accent bg-white/[0.08]'
+                            : 'text-ink/40 hover:text-ink'
                         }`}
                       >
                         {opt.label}

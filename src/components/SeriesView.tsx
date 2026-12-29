@@ -37,6 +37,7 @@ interface SeriesViewProps {
   onPlayEpisode: (seriesItem: SeriesItem, ep: SeriesEpisode) => void;
   initialSeries?: SeriesItem | null;
   onConsumedInitialSeries?: () => void;
+  onBackFromInitial?: () => void;
 }
 
 /**
@@ -60,6 +61,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   onPlayEpisode,
   initialSeries,
   onConsumedInitialSeries,
+  onBackFromInitial,
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('__all__');
   const [visibleLimit, setVisibleLimit] = useState(60);
@@ -211,6 +213,13 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSeries?.id]);
 
+  const closeActiveSeries = () => {
+    setActiveSeries(null);
+    if (onBackFromInitial) {
+      onBackFromInitial();
+    }
+  };
+
   useEffect(() => {
     const onOpenCategories = (ev: Event) => {
       if (!activeSeries && !categoriesOpen) {
@@ -221,7 +230,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     const onTvBack = (ev: Event) => {
       if (activeSeries) {
         ev.preventDefault();
-        setActiveSeries(null);
+        closeActiveSeries();
       } else if (!categoriesOpen) {
         ev.preventDefault();
         reopenCategories();
@@ -233,7 +242,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       window.removeEventListener('vistuno:open-categories', onOpenCategories);
       window.removeEventListener('vistuno:tv-back', onTvBack);
     };
-  }, [activeSeries, categoriesOpen]);
+  }, [activeSeries, categoriesOpen, onBackFromInitial]);
 
   const seasonNumbers = Object.keys(seasonsMap)
     .map(Number)
@@ -333,11 +342,11 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               <button
                 type="button"
                 data-focusable="true"
-                onClick={() => setActiveSeries(null)}
+                onClick={closeActiveSeries}
                 className="tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/80 hover:bg-elevated backdrop-blur-md border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 <ArrowLeft size={15} weight="bold" />
-                <span>Voltar às séries</span>
+                <span>{onBackFromInitial ? 'Voltar ao Início' : 'Voltar às séries'}</span>
               </button>
 
               <button
@@ -699,34 +708,29 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
               }}
             />
 
-            {/* Pinned Always-Visible Top Strip: Category Back Indicator + Mini Grid Size Menu */}
-            <div className="relative z-10 flex items-center justify-between gap-3 px-6 lg:px-8 pt-3.5">
+            {/* Pinned Minimalist Top Strip: Category Indicator + Inline P/M/G Size Switcher */}
+            <div className="relative z-10 flex items-center justify-between gap-3 px-6 lg:px-8 pt-3">
               <button
                 type="button"
                 data-tv-skip="true"
                 onClick={() => (categoriesOpen ? setCategoriesOpen(false) : reopenCategories())}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface/80 hover:bg-elevated border border-white/[0.09] text-xs font-semibold text-ink cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-transparent hover:bg-white/[0.07] text-[11px] font-medium text-ink/60 hover:text-ink cursor-pointer transition-colors"
                 title={categoriesOpen ? 'Recolher categorias' : 'Abrir categorias (← ou Voltar)'}
               >
                 <CaretLeft
-                  size={13}
+                  size={12}
                   weight="bold"
-                  className={`text-accent transition-transform duration-300 ${categoriesOpen ? 'rotate-180' : ''}`}
+                  className={`text-accent/90 transition-transform duration-300 ${categoriesOpen ? 'rotate-180' : ''}`}
                 />
-                <span>{categoriesOpen ? activeCategoryLabel : `Categorias • ${activeCategoryLabel}`}</span>
-                {!categoriesOpen && (
-                  <span className="text-[10px] font-mono-meta text-muted hidden lg:inline">
-                    (← ou Voltar)
-                  </span>
-                )}
+                <span>{categoriesOpen ? activeCategoryLabel : `Categorias · ${activeCategoryLabel}`}</span>
               </button>
 
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] text-muted font-mono-meta">
-                  {filteredSeries.length} séries
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-muted/75 font-mono-meta">
+                  {filteredSeries.length}
                 </span>
                 <div
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-surface/80 border border-white/[0.09]"
+                  className="inline-flex items-center gap-1"
                   aria-label="Tamanho das séries"
                 >
                   {(
@@ -744,10 +748,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                         data-focusable="true"
                         onClick={() => onUpdatePrefs({ density: opt.id })}
                         title={opt.title}
-                        className={`tv-pill-focus px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                        className={`tv-pill-focus w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition-colors ${
                           active
-                            ? 'bg-accent text-accent-fg'
-                            : 'text-muted hover:text-ink'
+                            ? 'text-accent bg-white/[0.08]'
+                            : 'text-ink/40 hover:text-ink'
                         }`}
                       >
                         {opt.label}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowDown,
@@ -45,6 +45,7 @@ import {
   upgradeKnownImageUrl,
 } from '../services/metadataEnricher';
 import { buildSmartGenreRails } from '../utils/homeRecommender';
+import { HERO_PROMO_SLIDES, resolvePromoImageUrl, type HeroPromoSlide } from '../config/heroPromos';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
 import { VistunoKidsLogo } from './VistunoKidsLogo';
@@ -77,7 +78,7 @@ interface HomeViewProps {
 interface HeroItem {
   id: string;
   itemId: string;
-  kind: 'movie' | 'series';
+  kind: 'movie' | 'series' | 'promo';
   title: string;
   rawTitle: string;
   categoryId: string;
@@ -90,8 +91,13 @@ interface HeroItem {
   tags: string[];
   movieGroup?: GroupedVod;
   seriesItem?: SeriesItem;
+  promoSlide?: HeroPromoSlide;
   score: number;
 }
+
+// Preserves exact scroll position & focused card across Movie detail overlays and Series navigation returns
+let savedHomeScrollTop = 0;
+let savedHomeCardKey: string | null = null;
 
 const SECTION_META: Record<HomeSectionId, { label: string; toggleKey: keyof HomePreferences }> = {
   top10: { label: 'Top 10 Destaques VISTUNO', toggleKey: 'showTop10' },
@@ -217,13 +223,68 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailMovie, setDetailMovie] = useState<GroupedVod | null>(null);
   const [enrichedMap, setEnrichedMap] = useState<Record<string, EnrichedMetadataRecord>>({});
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const rememberHomeAnchor = (cardKey?: string) => {
+    if (scrollContainerRef.current) {
+      savedHomeScrollTop = scrollContainerRef.current.scrollTop;
+    }
+    if (cardKey) {
+      savedHomeCardKey = cardKey;
+    }
+  };
+
+  const restoreHomeAnchor = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (savedHomeScrollTop > 0) {
+      container.scrollTop = savedHomeScrollTop;
+    }
+    if (savedHomeCardKey) {
+      const targetKey = savedHomeCardKey;
+      window.requestAnimationFrame(() => {
+        if (scrollContainerRef.current && savedHomeScrollTop > 0) {
+          scrollContainerRef.current.scrollTop = savedHomeScrollTop;
+        }
+        const el = scrollContainerRef.current?.querySelector<HTMLElement>(
+          `[data-home-card-key="${CSS.escape(targetKey)}"]`
+        );
+        if (el) {
+          el.focus({ preventScroll: true });
+        }
+      });
+    }
+  };
+
+  // Restore exact Home scroll & card when returning from a Series opened on Home
+  useEffect(() => {
+    if (savedHomeScrollTop > 0 || savedHomeCardKey) {
+      restoreHomeAnchor();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openMovieFromHome = (g: GroupedVod, cardKey: string) => {
+    rememberHomeAnchor(cardKey);
+    setDetailMovie(g);
+  };
+
+  const closeMovieDetailToHome = () => {
+    setDetailMovie(null);
+    window.requestAnimationFrame(() => restoreHomeAnchor());
+  };
+
+  const openSeriesFromHome = (s: SeriesItem, cardKey: string) => {
+    rememberHomeAnchor(cardKey);
+    onOpenSeries(s);
+  };
 
   // TV hardware Back closes Home overlays (movie details or sections drawer) before navigating back
   useEffect(() => {
     const onTvBack = (ev: Event) => {
       if (detailMovie) {
         ev.preventDefault();
-        setDetailMovie(null);
+        closeMovieDetailToHome();
       } else if (customizeOpen) {
         ev.preventDefault();
         setCustomizeOpen(false);
@@ -231,6 +292,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
     window.addEventListener('vistuno:tv-back', onTvBack);
     return () => window.removeEventListener('vistuno:tv-back', onTvBack);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailMovie, customizeOpen]);
 
   const groupedMovies = useMemo(() => groupVodItems(movies, groupDuplicates), [movies, groupDuplicates]);
@@ -323,14 +385,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
     const chosen: HeroItem[] = [];
     const catCount = new Map<string, number>();
+    const activePromos = HERO_PROMO_SLIDES.filter((p) => p.enabled);
+    const maxMediaSlots = Math.max(8, 12 - activePromos.length);
     for (const item of pool) {
-      if (chosen.length >= 12) break;
+      if (chosen.length >= maxMediaSlots) break;
       const c = catCount.get(item.categoryId) || 0;
       if (c >= 2 && pool.length > 16) continue;
       chosen.push(item);
       catCount.set(item.categoryId, c + 1);
     }
-    return chosen.length > 0 ? chosen : pool.slice(0, 12);
+    const baseSlides = chosen.length > 0 ? chosen : pool.slice(0, maxMediaSlots);
+    const mergedSlides = [...baseSlides];
+
+    // Insert pre-configured Hero Promo / Announcement banners (e.g. VISTUNO KIDS) at their target slot
+    for (const promo of activePromos) {
+      const promoItem: HeroItem = {
+        id: promo.id,
+        itemId: promo.id,
+        kind: 'promo',
+        title: promo.title,
+        rawTitle: promo.title,
+        categoryId: '__promo__',
+        categoryName: promo.badge,
+        plot: promo.subtitle,
+        backdrop: resolvePromoImageUrl(promo.imageFile),
+        tags: [promo.badge],
+        promoSlide: promo,
+        score: 999,
+      };
+      const idx = Math.min(promo.positionIndex, mergedSlides.length);
+      mergedSlides.splice(idx, 0, promoItem);
+    }
+
+    return mergedSlides.slice(0, 12);
   }, [safeMovies, safeSeries, homePrefs.heroSource, effectiveSeed]);
 
   useEffect(() => {
@@ -361,6 +448,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     (async () => {
       for (const slide of orderedSlides) {
         if (cancelled) break;
+        if (slide.kind === 'promo') continue;
         const rec = await resolveEnrichedMetadata({
           itemKey: slide.id,
           itemId: slide.itemId,
@@ -702,9 +790,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={`top10-${g.groupKey}`}
                 type="button"
                 data-focusable="true"
-                onClick={() => {
-                  setDetailMovie(g);
-                }}
+                data-home-card-key={`top10-${g.groupKey}`}
+                onClick={() => openMovieFromHome(g, `top10-${g.groupKey}`)}
                 className="group snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[12px] pr-1"
               >
                 <div className="-mr-4 sm:-mr-5 z-10 pb-5 pointer-events-none">
@@ -752,9 +839,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={`recent-${g.groupKey}`}
                 type="button"
                 data-focusable="true"
-                onClick={() => {
-                  setDetailMovie(g);
-                }}
+                data-home-card-key={`recent-${g.groupKey}`}
+                onClick={() => openMovieFromHome(g, `recent-${g.groupKey}`)}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
                 <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
@@ -800,7 +886,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={s.id}
                 type="button"
                 data-focusable="true"
-                onClick={() => onOpenSeries(s)}
+                data-home-card-key={`series-${s.id}`}
+                onClick={() => openSeriesFromHome(s, `series-${s.id}`)}
                 className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
                 <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
@@ -835,19 +922,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <ScrollRail
                 key={`smart-genre-${rail.id}`}
                 title={rail.title}
-                actionLabel={rail.reasonTag}
-                onAction={() => onNavigate('movies')}
+                hideControls={true}
               >
-                {rail.items.map((item) => (
+                {rail.items.map((item) => {
+                  const cardKey = `${rail.id}-${item.id}`;
+                  return (
                   <button
-                    key={`${rail.id}-${item.id}`}
+                    key={cardKey}
                     type="button"
                     data-focusable="true"
+                    data-home-card-key={cardKey}
                     onClick={() => {
                       if (item.kind === 'movie' && item.movieGroup) {
-                        setDetailMovie(item.movieGroup);
+                        openMovieFromHome(item.movieGroup, cardKey);
                       } else if (item.seriesItem) {
-                        onOpenSeries(item.seriesItem);
+                        openSeriesFromHome(item.seriesItem, cardKey);
                       }
                     }}
                     className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
@@ -895,7 +984,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       </p>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </ScrollRail>
             ))}
           </div>
@@ -975,7 +1065,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div data-tv-zone="content" className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">
+    <div
+      ref={scrollContainerRef}
+      data-tv-zone="content"
+      className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
+    >
       {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE (No top recommendation bar — pure TV Cinema stage!) */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
@@ -1056,6 +1150,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             )}
           </>
+        ) : activeHero?.promoSlide ? (
+          <div
+            className="absolute inset-0"
+            style={{ background: activeHero.promoSlide.fallbackGradient }}
+          />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-surface via-canvas to-canvas" />
         )}
@@ -1101,7 +1200,66 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="relative z-10 w-full px-4 sm:px-10 lg:px-14 pb-6 sm:pb-12 pt-5 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
           <div key={activeHero?.id || 'empty'} className="max-w-xl lg:max-w-2xl">
-            {activeHero ? (
+            {activeHero?.kind === 'promo' && activeHero.promoSlide ? (
+              <>
+                {activeHero.promoSlide.isKidsPromo ? (
+                  <div className="vistuno-hero-item vistuno-hero-item-1 mb-3">
+                    <VistunoKidsLogo size="md" />
+                  </div>
+                ) : (
+                  <span className="vistuno-hero-item vistuno-hero-item-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[11px] font-bold uppercase tracking-wider mb-3">
+                    {activeHero.promoSlide.badge}
+                  </span>
+                )}
+
+                <h1
+                  className="vistuno-hero-item vistuno-hero-item-2 font-display font-bold text-ink tracking-[-0.03em] leading-[1.06] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
+                  style={{ fontSize: 'clamp(1.75rem, 3.8vw, 3.25rem)' }}
+                >
+                  {activeHero.promoSlide.title}
+                </h1>
+
+                <p className="vistuno-hero-item vistuno-hero-item-3 mt-3 text-[14px] sm:text-[16px] leading-[1.52] text-ink/90 line-clamp-2 max-w-xl drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+                  {activeHero.promoSlide.subtitle}
+                </p>
+
+                <div className="vistuno-hero-item vistuno-hero-item-4 mt-5 sm:mt-7 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    data-tv-autofocus="true"
+                    onClick={() => {
+                      const act = activeHero.promoSlide!.primaryAction;
+                      if (typeof act === 'string') {
+                        onNavigate(act);
+                      } else if (act.externalUrl) {
+                        window.open(act.externalUrl, '_blank', 'noopener,noreferrer');
+                      }
+                    }}
+                    className="vistuno-btn-primary inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-[10px] bg-accent text-accent-fg text-[14px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
+                  >
+                    {activeHero.promoSlide.isKidsPromo ? (
+                      <Smiley size={18} weight="fill" />
+                    ) : (
+                      <Play size={16} weight="fill" />
+                    )}
+                    {activeHero.promoSlide.primaryCtaLabel}
+                  </button>
+
+                  {activeHero.promoSlide.secondaryCtaLabel && activeHero.promoSlide.secondaryAction && (
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={() => onNavigate(activeHero.promoSlide!.secondaryAction!)}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-[10px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] text-[13px] sm:text-[15px] font-semibold text-ink transition cursor-pointer"
+                    >
+                      <LockSimple size={15} weight="regular" />
+                      {activeHero.promoSlide.secondaryCtaLabel}
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : activeHero ? (
               <>
                 <h1
                   className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
@@ -1429,7 +1587,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onPlayMovie(movie, label, restart);
             setDetailMovie(null);
           }}
-          onClose={() => setDetailMovie(null)}
+          onClose={closeMovieDetailToHome}
         />
       )}
     </div>
