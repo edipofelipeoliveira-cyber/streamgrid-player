@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   BookmarkSimple,
   CircleNotch,
   FilmSlate,
@@ -8,7 +7,6 @@ import {
   Gear,
   HardDrives,
   House,
-  List,
   LockOpen,
   LockSimple,
   MagnifyingGlass,
@@ -25,7 +23,9 @@ import {
 } from '@phosphor-icons/react';
 import {
   MAX_PROFILES,
+  PLAYER_BUFFER_PRESETS,
   SKELETON_THEMES,
+  TV_SCALE_ROOT_PX,
   type AccentId,
   type CustomThemePalette,
   type GroupedLiveVariant,
@@ -88,7 +88,12 @@ import {
   DEMO_PLAYLIST_ID,
 } from './services/demoCatalog';
 import { applyProxy, fetchM3uCatalog, parseXmltvContent } from './services/m3uParser';
-import { unwrapProxiedUrl } from './config/proxy';
+import {
+  isNativeAndroidTvPlayerAvailable,
+  launchExternalPlayerUrl,
+  launchNativeExoPlayer,
+  type NativePlayerCloseDetail,
+} from './services/nativePlayer';
 import {
   fetchXtreamCatalog,
   fetchXtreamFullXmltvEpg,
@@ -145,18 +150,6 @@ const RAIL_PRIMARY_ITEMS: { id: NavSection; label: string; shortLabel: string; i
   ...(FEATURE_FLAGS.multiview ? [{ id: 'multiview' as NavSection, label: 'Multi-Tela', shortLabel: 'Multi', icon: SquaresFour }] : []),
 ];
 
-const ALL_NAV_LABELS: Record<NavSection, string> = {
-  home: 'Início',
-  live: 'TV ao Vivo',
-  movies: 'Filmes',
-  series: 'Séries',
-  kids: 'Infantil',
-  mylist: 'Minha Lista',
-  multiview: 'Multi-Tela',
-  search: 'Busca',
-  settings: 'Configurações',
-};
-
 const ALL_NAV_ORDER: NavSection[] = [
   'search',
   'home',
@@ -168,10 +161,6 @@ const ALL_NAV_ORDER: NavSection[] = [
   'multiview',
   'settings',
 ];
-
-const MOBILE_BOTTOM_NAV: NavSection[] = FEATURE_FLAGS.kids
-  ? ['home', 'live', 'movies', 'series', 'kids']
-  : ['home', 'live', 'movies', 'series', 'mylist'];
 
 const SETTINGS_SUB_ITEMS: { id: SettingsTab; label: string; icon: PhosphorIcon }[] = [
   { id: 'appearance', label: 'Perfil & Visual', icon: Palette },
@@ -233,8 +222,9 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
   const [settingsDir, setSettingsDir] = useState<'fwd' | 'back'>('fwd');
   const [navHistory, setNavHistory] = useState<NavSection[]>([]);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const lastProgressPersistRef = useRef<Map<string, number>>(new Map());
+  const activeNativePlayIdRef = useRef<string | null>(null);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
   const [kidsPortal, setKidsPortal] = useState<'entering' | 'exiting' | null>(null);
   const kidsPortalTimersRef = useRef<number[]>([]);
@@ -386,7 +376,6 @@ export default function App() {
       if (locked) {
         setNav('kids');
         setNavHistory([]);
-        setMobileDrawerOpen(false);
         showToast('Modo Infantil travado com PIN.');
       } else {
         showToast('Trava Infantil desativada.');
@@ -422,7 +411,6 @@ export default function App() {
       setPendingOpenMovie(null);
       setPendingOpenSeries(null);
       setNavHistory([]);
-      setMobileDrawerOpen(false);
       setNav(nextKidsLocked || prof.isKids ? 'kids' : 'home');
       setShowProfileGate(false);
       setProfileGateDismissable(true);
@@ -548,7 +536,6 @@ export default function App() {
       if (next === 'kids' && !FEATURE_FLAGS.kids) return;
       if (next === 'multiview' && !FEATURE_FLAGS.multiview) return;
       if (FEATURE_FLAGS.kids && kidsLocked && next !== 'kids') return;
-      setMobileDrawerOpen(false);
       if (next === nav) return;
 
       // Enforce non-billing access matrix (Guest / Limited vs Free 5-Day Trial Account)
@@ -643,10 +630,6 @@ export default function App() {
       setEditingPlaylist(null);
       return;
     }
-    if (mobileDrawerOpen) {
-      setMobileDrawerOpen(false);
-      return;
-    }
     if (kidsLocked || (nav === 'kids' && Boolean(parentalPin))) return;
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
@@ -666,7 +649,6 @@ export default function App() {
     fullscreenTarget,
     showAddModal,
     editingPlaylist,
-    mobileDrawerOpen,
     kidsLocked,
     parentalPin,
     navHistory,
@@ -743,6 +725,12 @@ export default function App() {
     );
   }, [userPrefs.pageTransitionDurationMs]);
 
+  // Apply 4K Smart TV root scale (vector-sharp rem scaling calibrated for 960x540 Android TV WebView)
+  useEffect(() => {
+    const px = TV_SCALE_ROOT_PX[userPrefs.tvScale || 'standard'] || 12.5;
+    document.documentElement.style.fontSize = `${px}px`;
+  }, [userPrefs.tvScale]);
+
   // Sync per-profile UI SFX settings & attach global tactile navigation audio listeners
   useEffect(() => {
     configureSfx(userPrefs.sfxEnabled, userPrefs.sfxVolume, userPrefs.sfxProfile);
@@ -788,8 +776,6 @@ export default function App() {
       if (e.key === '/') {
         e.preventDefault();
         navigateTo('search');
-      } else if (e.key === 'Escape' && mobileDrawerOpen) {
-        setMobileDrawerOpen(false);
       } else if ((e.key === 'r' || e.key === 'R') && previousChannel) {
         e.preventDefault();
         handleSelectChannel(previousChannel);
@@ -801,7 +787,7 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullscreenTarget, showAddModal, pinRequest, kidsLocked, mobileDrawerOpen, previousChannel, navigateTo]);
+  }, [fullscreenTarget, showAddModal, pinRequest, kidsLocked, previousChannel, navigateTo]);
 
   const favoritesSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const historyIdsSet = useMemo(() => new Set(history.map((h) => h.id)), [history]);
@@ -873,8 +859,13 @@ export default function App() {
   );
 
   const updateHistoryProgress = useCallback(
-    (id: string, progressSec: number, durationSec: number) => {
+    (id: string, progressSec: number, durationSec: number, force = false) => {
       if (progressSec < 3 || durationSec < 10) return;
+      // Throttle synchronous localStorage writes + top-level React re-renders to 1x every 15s (prevents WebView video stutter!)
+      const nowTs = Date.now();
+      const lastTs = lastProgressPersistRef.current.get(id) || 0;
+      if (!force && nowTs - lastTs < 15_000) return;
+      lastProgressPersistRef.current.set(id, nowTs);
       setHistory((prev) => {
         const idx = prev.findIndex((h) => h.id === id);
         if (idx === -1) return prev;
@@ -886,6 +877,23 @@ export default function App() {
     },
     [activeProfileId]
   );
+
+  // Sync final playback position when Android TV Native Media3 ExoPlayer returns to MainActivity
+  useEffect(() => {
+    const onNativeClosed = (ev: Event) => {
+      const detail = (ev as CustomEvent<NativePlayerCloseDetail>).detail;
+      const playId = activeNativePlayIdRef.current;
+      activeNativePlayIdRef.current = null;
+      if (detail?.error) {
+        showToast(detail.error);
+      }
+      if (playId && detail && detail.positionSec > 3 && detail.durationSec > 10) {
+        updateHistoryProgress(playId, detail.positionSec, detail.durationSec, true);
+      }
+    };
+    window.addEventListener('vistuno:native-player-closed', onNativeClosed);
+    return () => window.removeEventListener('vistuno:native-player-closed', onNativeClosed);
+  }, [updateHistoryProgress, showToast]);
 
   const recordKidsHistory = useCallback(
     (entry: Omit<WatchHistoryEntry, 'watchedAt'>) => {
@@ -1219,10 +1227,24 @@ export default function App() {
 
   const launchPlaybackTarget = (target: PlaybackTarget) => {
     if (userPrefs.playerEngine === 'external') {
-      const directUrl = unwrapProxiedUrl(target.streamUrl);
-      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      launchExternalPlayerUrl(target.streamUrl, target.title);
       showToast(`Abrindo "${target.title}" no reprodutor externo...`);
       return;
+    }
+    if (userPrefs.playerEngine === 'native_exoplayer' && isNativeAndroidTvPlayerAvailable()) {
+      const preset = PLAYER_BUFFER_PRESETS[userPrefs.playerBufferMode] || PLAYER_BUFFER_PRESETS.normal;
+      activeNativePlayIdRef.current = target.id;
+      const launched = launchNativeExoPlayer({
+        streamUrl: target.streamUrl,
+        fallbackUrl: target.fallbackUrl,
+        title: target.title,
+        subtitle: target.subtitle,
+        isLive: target.mediaType === 'live',
+        initialTimeSec: target.initialTimeSec || 0,
+        bufferSec: preset.hlsMaxBufferLength,
+      });
+      if (launched) return;
+      activeNativePlayIdRef.current = null;
     }
     setFullscreenTarget(target);
   };
@@ -1596,8 +1618,6 @@ export default function App() {
     [filteredCatalog, groupDuplicates, navigateTo]
   );
 
-  const canGoBack = nav !== 'home';
-
   if (playlists.length === 0) {
     return (
       <PlaylistModal
@@ -1625,83 +1645,14 @@ export default function App() {
 
   return (
     <>
-        <div
-          className={`fixed inset-0 w-full h-full overflow-hidden flex flex-col ${
-            isTopNav ? '' : 'md:flex-row'
-          } bg-canvas text-ink`}
-        >
-      {/* MOBILE TOP BAR (< md) — Ultra-clean, compact, zero clutter */}
-      <header className="md:hidden shrink-0 pt-safe bg-surface border-b border-white/10 z-30">
-        <div className="h-12 px-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {canGoBack ? (
-              <button
-                type="button"
-                onClick={handleGoBack}
-                aria-label="Voltar"
-                className="w-8 h-8 rounded-[8px] bg-elevated border border-white/10 text-ink flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <ArrowLeft size={16} weight="bold" />
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Abrir menu"
-              className="w-8 h-8 rounded-[8px] text-ink hover:bg-white/5 flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              <List size={20} weight="bold" />
-            </button>
-
-            <div className="min-w-0 pl-0.5">
-              {nav === 'home' ? (
-                <VistunoLogo size="sm" />
-              ) : (
-                <p className="font-display text-[14px] font-bold text-ink truncate">{ALL_NAV_LABELS[nav]}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {userPrefs.showClock && (
-              <ClockWidget showDate={false} locale={appLocale} compact />
-            )}
-            <button
-              type="button"
-              onClick={() => navigateTo('search')}
-              aria-label="Buscar"
-              className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
-                nav === 'search' ? 'bg-accent text-accent-fg' : 'text-ink hover:bg-white/5'
-              }`}
-            >
-              <MagnifyingGlass size={19} weight="regular" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setProfileGateDismissable(true);
-                setShowProfileGate(true);
-              }}
-              aria-label={`Trocar perfil (${profileName})`}
-              title={`Perfil: ${profileName}`}
-              className="rounded-[7px] cursor-pointer shrink-0"
-            >
-              <ProfileAvatar
-                avatarId={activeProfile?.avatarId}
-                customImageUrl={activeProfile?.customAvatarDataUrl}
-                name={profileName}
-                size="xs"
-              />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* DESKTOP / SMART TV UNIFIED FLOATING DOCK — Auto-shrinks to icons when inactive & expands smoothly on focus/hover */}
+      <div
+        className={`fixed inset-0 w-full h-full overflow-hidden flex ${
+          isTopNav ? 'flex-col' : 'flex-row'
+        } bg-canvas text-ink`}
+      >
+      {/* SMART TV UNIFIED FLOATING DOCK (100% TV-Exclusive — always active even on 960x540 Android TV viewports) */}
       {isTopNav ? (
-        <div data-tv-zone="nav" className="hidden md:flex shrink-0 w-full px-4 pt-3 pb-1 z-20 justify-center">
+        <div data-tv-zone="nav" className="flex shrink-0 w-full px-4 pt-2.5 pb-1 z-20 justify-center">
           <header
             data-expanded={nav === 'settings' ? 'true' : undefined}
             className="tv-top-dock mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-[22px] overflow-hidden select-none"
@@ -1875,7 +1826,7 @@ export default function App() {
         <aside
           data-tv-zone="nav"
           data-expanded={nav === 'settings' ? 'true' : undefined}
-          className="tv-side-shell hidden md:flex shrink-0 my-3 ml-2 rounded-[20px] overflow-hidden z-20 select-none"
+          className="tv-side-shell flex shrink-0 my-2.5 ml-2 rounded-[18px] overflow-hidden z-20 select-none"
         >
           {/* Primary Google TV Expanding Side Navigation Rail (borderless icons when idle, elevated floating drawer on focus/hover!) */}
           <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2">
@@ -2075,9 +2026,9 @@ export default function App() {
         </aside>
       )}
 
-      {/* MINIMALIST LIVE CLOCK (Top-Right — Time always visible, Date optional or revealed on hover) */}
+      {/* MINIMALIST LIVE CLOCK (Top-Right — Always visible on TV) */}
       {userPrefs.showClock && !fullscreenTarget && (
-        <div className="hidden md:flex fixed top-3.5 right-5 z-20 pointer-events-auto">
+        <div className="flex fixed top-3 right-5 z-20 pointer-events-auto">
           <ClockWidget showDate={userPrefs.showClockDate} locale={appLocale} />
         </div>
       )}
@@ -2125,7 +2076,7 @@ export default function App() {
             onPlayMovie={handlePlayMovie}
             onOpenSeries={handleOpenSeriesCard}
             onPlayHistoryEntry={(entry) =>
-              setFullscreenTarget({
+              launchPlaybackTarget({
                 id: entry.id,
                 mediaType: entry.mediaType,
                 playlistId: entry.playlistId,
@@ -2254,7 +2205,7 @@ export default function App() {
             onOpenMovie={handleOpenSingleMovieCard}
             onOpenSeries={handleOpenSeriesCard}
             onPlayHistoryEntry={(entry) =>
-              setFullscreenTarget({
+              launchPlaybackTarget({
                 id: entry.id,
                 mediaType: entry.mediaType,
                 playlistId: entry.playlistId,
@@ -2362,125 +2313,6 @@ export default function App() {
         </div>
       </main>
 
-      {/* MOBILE SLIDE-OUT DRAWER (< md) */}
-      {mobileDrawerOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-50 bg-black/75 flex"
-          onClick={() => setMobileDrawerOpen(false)}
-        >
-          <aside
-            onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] h-full bg-surface border-r border-white/10 flex flex-col justify-between pt-safe pb-safe shadow-2xl"
-          >
-            <div className="flex flex-col min-h-0 flex-1">
-              <div className="px-4 py-4 border-b border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <VistunoLogo size="sm" />
-                  <button
-                    type="button"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    aria-label="Fechar menu"
-                    className="w-9 h-9 rounded-[8px] bg-elevated text-ink flex items-center justify-center cursor-pointer"
-                  >
-                    <X size={18} weight="bold" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileDrawerOpen(false);
-                    setProfileGateDismissable(true);
-                    setShowProfileGate(true);
-                  }}
-                  className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-[10px] bg-canvas border border-white/10 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <ProfileAvatar
-                      avatarId={activeProfile?.avatarId}
-                      customImageUrl={activeProfile?.customAvatarDataUrl}
-                      name={profileName}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-ink truncate">{profileName}</p>
-                      <p className="text-[10px] text-muted">{profiles.length}/{MAX_PROFILES} perfis</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-[6px] bg-elevated text-[10px] font-semibold text-accent shrink-0">
-                    Trocar
-                  </span>
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-3 space-y-1">
-                {[...RAIL_PRIMARY_ITEMS, { id: 'settings' as NavSection, label: 'Configurações', shortLabel: 'Ajustes', icon: Gear }].map(
-                  (item) => {
-                    const Icon = item.icon;
-                    const active = nav === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => navigateTo(item.id)}
-                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[8px] text-sm font-semibold transition cursor-pointer ${
-                          active
-                            ? 'bg-elevated text-ink border-l-2 border-accent'
-                            : 'text-muted hover:text-ink hover:bg-white/5'
-                        }`}
-                      >
-                        <Icon size={20} weight={active ? 'fill' : 'regular'} className="shrink-0" />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-            </div>
-
-            <div className="p-3 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileDrawerOpen(false);
-                  setShowAddModal(true);
-                }}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[8px] bg-accent text-accent-fg text-sm font-bold cursor-pointer"
-              >
-                <Plus size={17} weight="bold" />
-                <span>Nova Lista</span>
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* MOBILE BOTTOM NAVIGATION (< md) */}
-      <nav className="md:hidden shrink-0 bg-surface border-t border-white/10 pb-safe z-30">
-        <div className="grid grid-cols-5 px-1.5 pt-1.5 pb-1">
-          {MOBILE_BOTTOM_NAV.map((id) => {
-            const item = RAIL_PRIMARY_ITEMS.find((n) => n.id === id)!;
-            const Icon = item.icon;
-            const active = nav === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigateTo(id)}
-                className={`flex flex-col items-center justify-center gap-1 py-1 rounded-[8px] transition cursor-pointer ${
-                  active ? 'text-accent' : 'text-muted'
-                }`}
-              >
-                <Icon size={21} weight={active ? 'fill' : 'regular'} />
-                <span className={`text-[10px] leading-none ${active ? 'font-bold text-ink' : 'font-medium'}`}>
-                  {item.shortLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-
       {/* Add / Edit Playlist Modal */}
       {(showAddModal || editingPlaylist) && (
         <PlaylistModal
@@ -2572,7 +2404,7 @@ export default function App() {
             } else {
               const entry = history.find((h) => h.id === contextMenuPayload.id);
               if (entry) {
-                setFullscreenTarget({
+                launchPlaybackTarget({
                   id: entry.id,
                   mediaType: entry.mediaType,
                   playlistId: entry.playlistId,
@@ -2627,8 +2459,8 @@ export default function App() {
                 }
               : undefined
           }
-          className={`fixed z-[90] pointer-events-none w-[168px] px-2.5 py-1.5 rounded-full bg-canvas/95 backdrop-blur-md border border-accent/60 shadow-[0_10px_28px_rgba(0,0,0,0.75)] flex flex-col gap-1 ${
-            holdProgress.rect ? '' : 'bottom-20 md:bottom-8 left-1/2 -translate-x-1/2'
+          className={`fixed z-[90] pointer-events-none w-[168px] px-2.5 py-1.5 rounded-full bg-canvas/95 border border-accent/60 shadow-[0_10px_28px_rgba(0,0,0,0.75)] flex flex-col gap-1 ${
+            holdProgress.rect ? '' : 'bottom-8 left-1/2 -translate-x-1/2'
           }`}
         >
           <span className="text-[10px] font-bold text-ink text-center leading-none">
@@ -2646,7 +2478,7 @@ export default function App() {
 
       {/* Clean Toast */}
       {toast && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-6 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/15 text-xs font-semibold text-ink shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-[8px] bg-surface border border-white/15 text-xs font-semibold text-ink shadow-2xl whitespace-nowrap max-w-[90vw] truncate">
           {toast}
         </div>
       )}

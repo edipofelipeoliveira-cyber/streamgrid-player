@@ -52,7 +52,7 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({
       onMouseLeave={() => setHovered(false)}
       title={`${dateStr} · ${timeStr}`}
       aria-label={`Agora são ${timeStr}, ${dateStr}`}
-      className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-surface/75 backdrop-blur-xl px-3.5 h-9 text-ink select-none transition-all duration-300 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-surface/95 px-3 h-8 text-ink select-none transition-colors duration-200"
     >
       <span
         className={`overflow-hidden whitespace-nowrap font-sans text-[11px] font-medium capitalize text-muted transition-all duration-300 ${

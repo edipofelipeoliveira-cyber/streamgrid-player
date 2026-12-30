@@ -37,9 +37,11 @@ import {
   type PlayerBufferMode,
   type PlayerEngineId,
   type PlaylistSource,
+  type TvScalePreset,
   type UserPreferences,
   type UserProfile,
 } from '../types/media';
+import { isNativeAndroidTvPlayerAvailable } from '../services/nativePlayer';
 import { ProfileAvatar } from './ProfileAvatar';
 import { clearMetadataCache, getMetadataCacheCount, testUserTmdbKey } from '../services/metadataEnricher';
 import {
@@ -443,54 +445,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div data-tv-zone="content" className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas text-ink">
-      {/* MOBILE CLEAN UNDERLINE TAB BAR (< md) */}
-      <div className="md:hidden shrink-0 border-b border-white/[0.08] px-4">
-        <div className="flex items-center gap-5 overflow-x-auto no-scrollbar">
-          {navItems.map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`relative shrink-0 py-3 text-xs font-medium transition cursor-pointer ${
-                  active ? 'text-ink' : 'text-muted hover:text-ink'
-                }`}
-              >
-                {item.shortLabel}
-                <span
-                  className={`absolute left-0 right-0 bottom-0 h-[2px] bg-accent transition-transform duration-300 origin-left ${
-                    active ? 'scale-x-100' : 'scale-x-0'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* EDITORIAL ARCHITECTURAL VIEWPORT (Zero Nested Box-in-Box Clutter) */}
-      <div className="flex-1 overflow-y-auto px-5 sm:px-10 py-7 sm:py-10">
+      {/* EDITORIAL ARCHITECTURAL VIEWPORT (100% Smart TV 10-Foot Layout — Zero Mobile Chrome) */}
+      <div className="flex-1 overflow-y-auto px-8 py-8">
         <div key={tab} className={`max-w-3xl mx-auto pb-16 ${panelTransitionClass}`}>
           {/* Clean Editorial Page Header */}
-          <header className="flex items-end justify-between gap-4 pb-6 border-b border-white/[0.08]">
+          <header className="flex items-end justify-between gap-4 pb-5 border-b border-white/[0.08]">
             <div className="min-w-0 space-y-1">
-              <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.035em] text-ink leading-tight">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.035em] text-ink leading-tight">
                 {activeNavMeta.label}
               </h1>
               <p className="text-xs sm:text-[13px] text-muted leading-relaxed">
                 {activeNavMeta.description}
               </p>
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="md:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-accent text-accent-fg text-xs font-bold cursor-pointer shrink-0"
-            >
-              <Plus size={13} weight="bold" />
-              Lista
-            </button>
           </header>
 
           {/* ============================================================== */}
@@ -565,6 +532,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     { value: 'top', label: 'Topo' },
                   ]}
                   onChange={(navLayout) => onUpdateUserPrefs({ ...userPrefs, navLayout })}
+                />
+
+                {/* 4K TV Interface Scale */}
+                <EditorialPillRow<TvScalePreset>
+                  label="Escala da interface (TV 4K)"
+                  hint="Ajusta o tamanho geral de menus, capas e textos na tela da TV sem perder nitidez."
+                  value={userPrefs.tvScale || 'standard'}
+                  options={[
+                    { value: 'compact', label: 'Compacta (70%)' },
+                    { value: 'standard', label: 'Padrão 4K (78%)' },
+                    { value: 'comfortable', label: 'Confortável (88%)' },
+                  ]}
+                  onChange={(tvScale) => onUpdateUserPrefs({ ...userPrefs, tvScale })}
                 />
               </div>
 
@@ -1395,7 +1375,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="divide-y divide-white/[0.07]">
                 <EditorialPillRow<PlayerEngineId>
                   label="Motor de reprodução"
-                  hint={`${PLAYER_ENGINES[userPrefs.playerEngine].license} — ${PLAYER_ENGINES[userPrefs.playerEngine].description}`}
+                  hint={
+                    userPrefs.playerEngine === 'native_exoplayer' && !isNativeAndroidTvPlayerAvailable()
+                      ? `${PLAYER_ENGINES.native_exoplayer.license} — Ativo automaticamente no APK Android TV (nesta prévia Web usa HLS.js como fallback).`
+                      : `${PLAYER_ENGINES[userPrefs.playerEngine].license} — ${PLAYER_ENGINES[userPrefs.playerEngine].description}`
+                  }
                   value={userPrefs.playerEngine}
                   options={(Object.keys(PLAYER_ENGINES) as PlayerEngineId[]).map((id) => ({
                     value: id,

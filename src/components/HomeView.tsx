@@ -656,7 +656,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     historyId: entry.id,
                   })}
                   onClick={() => onPlayHistoryEntry(entry)}
-                  className="snap-start w-48 sm:w-72 shrink-0 text-left cursor-pointer rounded-[10px] group"
+                  className="snap-start w-56 shrink-0 text-left cursor-pointer rounded-[10px] group"
                 >
                   <div className="vistuno-poster-frame aspect-video w-full rounded-[12px] bg-surface relative overflow-hidden">
                     {entry.poster ? (
@@ -722,7 +722,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     liveChannel: primary,
                   })}
                   onClick={() => onPlayChannel(primary)}
-                  className="snap-start w-56 sm:w-64 shrink-0 rounded-[10px] bg-surface border border-white/10 p-4 text-left cursor-pointer flex items-center gap-3"
+                  className="snap-start w-56 shrink-0 rounded-[10px] bg-surface border border-white/10 p-3.5 text-left cursor-pointer flex items-center gap-3"
                 >
                   <div className="w-11 h-11 rounded-[8px] bg-canvas border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                     {g.logo ? (
@@ -771,11 +771,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     liveChannel: primary,
                   })}
                   onClick={() => onPlayChannel(primary)}
-                  className="vistuno-card-surface group snap-start w-60 sm:w-64 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-4 text-left cursor-pointer flex flex-col justify-between gap-3"
+                  className="vistuno-card-surface group snap-start w-56 shrink-0 rounded-[14px] bg-surface hover:bg-elevated border border-white/[0.07] p-3.5 text-left cursor-pointer flex flex-col justify-between gap-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-live font-mono-meta">
-                      <span className="w-1.5 h-1.5 rounded-full bg-live animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-live" />
                       AO VIVO
                     </span>
                     {g.variants.length > 1 && (
@@ -835,7 +835,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="-mr-4 sm:-mr-5 z-10 pb-5 pointer-events-none">
                   <Top10Rank rank={idx + 1} />
                 </div>
-                <div className="w-28 sm:w-36">
+                <div className="w-32">
                   <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                     {g.poster ? (
                       <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
@@ -845,12 +845,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       </div>
                     )}
                     {g.variants.length > 1 && (
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                         {g.variants.length}x
                       </span>
                     )}
                     {g.rating && parseFloat(g.rating) > 0 && (
-                      <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                      <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                         <Star size={9} weight="fill" className="text-amber-400" />
                         {parseFloat(g.rating).toFixed(1)}
                       </span>
@@ -890,7 +890,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   onOpenDetails: () => openMovieFromHome(g, `recent-${g.groupKey}`),
                 })}
                 onClick={() => openMovieFromHome(g, `recent-${g.groupKey}`)}
-                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
+                className="group snap-start w-36 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
                 <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                   {g.poster ? (
@@ -901,12 +901,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   )}
                   {g.variants.length > 1 && (
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                       {g.variants.length}x
                     </span>
                   )}
                   {g.rating && parseFloat(g.rating) > 0 && (
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                       <Star size={9} weight="fill" className="text-amber-400" />
                       {parseFloat(g.rating).toFixed(1)}
                     </span>
@@ -947,7 +947,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   seriesItem: s,
                 })}
                 onClick={() => openSeriesFromHome(s, `series-${s.id}`)}
-                className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
+                className="group snap-start w-36 shrink-0 text-left cursor-pointer rounded-[12px]"
               >
                 <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                   {s.poster ? (
@@ -958,7 +958,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   )}
                   {s.rating && parseFloat(s.rating) > 0 && (
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                       <Star size={9} weight="fill" className="text-amber-400" />
                       {parseFloat(s.rating).toFixed(1)}
                     </span>
@@ -976,7 +976,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       case 'collections':
         if (!homePrefs.showCollections || smartGenreRails.length === 0) return null;
         return (
-          <div key={sectionId} className="space-y-10 sm:space-y-12">
+          <div key={sectionId} className="space-y-8">
             {smartGenreRails.map((rail) => (
               <ScrollRail
                 key={`smart-genre-${rail.id}`}
@@ -1015,7 +1015,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         openSeriesFromHome(item.seriesItem, cardKey);
                       }
                     }}
-                    className="group snap-start w-28 sm:w-44 shrink-0 text-left cursor-pointer rounded-[12px]"
+                    className="group snap-start w-36 shrink-0 text-left cursor-pointer rounded-[12px]"
                   >
                     <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
                       {item.poster ? (
@@ -1036,16 +1036,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         </div>
                       )}
                       {item.kind === 'series' ? (
-                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[9px] font-bold uppercase tracking-wider text-ink font-mono-meta">
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[9px] font-bold uppercase tracking-wider text-ink font-mono-meta">
                           Série
                         </span>
                       ) : item.variantsCount && item.variantsCount > 1 ? (
-                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
                           {item.variantsCount}x
                         </span>
                       ) : null}
                       {item.rating && parseFloat(item.rating) > 0 && (
-                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/85 backdrop-blur-sm border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
                           <Star size={9} weight="fill" className="text-amber-400" />
                           {parseFloat(item.rating).toFixed(1)}
                         </span>
@@ -1083,11 +1083,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
       data-tv-zone="content"
       className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
     >
-      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE (No top recommendation bar — pure TV Cinema stage!) */}
+      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Calibrated 4K Smart TV proportions (leaves Top 10 peeking cleanly!) */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
         onMouseLeave={() => setHeroPaused(false)}
-        className="relative w-full min-h-[300px] sm:min-h-[470px] lg:min-h-[540px] flex items-end overflow-hidden group/hero"
+        className="relative w-full h-[54vh] min-h-[280px] max-h-[460px] flex items-end overflow-hidden group/hero"
       >
         {/* Ultra-minimalist "Seções" ghost button in top-right of Hero */}
         <button
@@ -1139,8 +1139,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
               className={
                 isHeroPortraitArt
-                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-50 blur-2xl scale-115 brightness-[1.12] saturate-[1.12] transition-opacity duration-700'
-                  : 'absolute inset-0 w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.14] contrast-[1.04] saturate-[1.08] vistuno-hero-kenburns'
+                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-25 scale-105 brightness-[1.08]'
+                  : 'absolute inset-0 w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.12] contrast-[1.03] saturate-[1.06] vistuno-hero-kenburns'
               }
               style={
                 !isHeroPortraitArt
@@ -1339,7 +1339,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       data-focusable="true"
                       onClick={() => onToggleFavorite(activeHeroFavId)}
-                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-[10px] bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/[0.14] text-[13px] sm:text-[15px] font-semibold text-ink transition cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.14] text-[13px] sm:text-[15px] font-semibold text-ink transition cursor-pointer"
                     >
                       {heroIsFav ? (
                         <Heart size={15} weight="fill" className="text-live" />
@@ -1430,8 +1430,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* DYNAMICALLY ORDERED RAILS — Generous editorial spacing rhythm */}
-      <div className="px-5 sm:px-10 lg:px-14 pt-6 pb-16 space-y-10 sm:space-y-12">
+      {/* DYNAMICALLY ORDERED RAILS — Tight 4K TV editorial spacing rhythm */}
+      <div className="px-6 sm:px-10 pt-5 pb-12 space-y-8">
         {homePrefs.sectionOrder.map((secId) => renderSection(secId))}
 
         {/* Manual Recommendations Refresh Footer (in addition to automatic 24h cycle) */}
@@ -1472,7 +1472,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end p-2.5 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/80 flex justify-end p-3 sm:p-4"
             onClick={() => setCustomizeOpen(false)}
           >
             <div

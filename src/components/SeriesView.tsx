@@ -344,7 +344,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={closeActiveSeries}
-                className="tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/80 hover:bg-elevated backdrop-blur-md border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
+                className="tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface/95 hover:bg-elevated border border-white/12 text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 <ArrowLeft size={15} weight="bold" />
                 <span>{onBackFromInitial ? 'Voltar ao Início' : 'Voltar às séries'}</span>
@@ -354,10 +354,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 type="button"
                 data-focusable="true"
                 onClick={() => onToggleFavorite(activeSeries.id)}
-                className={`tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`tv-compact-focus inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
                   isFav
                     ? 'bg-accent/20 border-accent text-accent'
-                    : 'bg-surface/80 hover:bg-elevated border-white/12 text-ink'
+                    : 'bg-surface/95 hover:bg-elevated border-white/12 text-ink'
                 }`}
               >
                 <BookmarkSimple size={15} weight={isFav ? 'fill' : 'regular'} />
@@ -493,7 +493,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                         <Play size={22} weight="fill" className="text-accent" />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-[6px] bg-black/80 backdrop-blur-sm text-white text-[10px] font-bold font-mono-meta">
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-[6px] bg-black/85 text-white text-[10px] font-bold font-mono-meta">
                         E{String(ep.episodeNum).padStart(2, '0')}
                       </span>
                       <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
@@ -539,14 +539,14 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* LEFT 10-FOOT CATEGORIES ZONE — Auto-collapses when exploring series, reopens on Back or Left! */}
+      {/* LEFT 10-FOOT TV CATEGORIES ZONE — Auto-collapses when exploring series, reopens on Back or Left! */}
       <aside
         ref={categoriesRef}
         data-tv-zone={categoriesOpen ? 'categories' : undefined}
         aria-hidden={!categoriesOpen}
-        className={`hidden md:flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           categoriesOpen
-            ? 'w-60 lg:w-64 opacity-100 border-r border-white/[0.06] py-4 px-3'
+            ? 'w-56 opacity-100 border-r border-white/[0.06] py-3.5 px-2.5'
             : 'w-0 opacity-0 border-r-0 p-0 pointer-events-none'
         }`}
       >
@@ -644,44 +644,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
       {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Grid */}
       <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* MOBILE CATEGORY PILLS (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-canvas border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            Todas
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            <Heart size={11} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
-            Minha lista
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-                selectedCat === cat.id ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-
-        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — richer, brighter + always-visible Category & Density bar!) */}
+        {/* TOP LIVE CINEMA PREVIEW STAGE (100% TV-calibrated rem height!) */}
         {activePreview && (
-          <section className="hidden md:flex shrink-0 relative h-[248px] lg:h-[282px] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">
+          <section className="flex shrink-0 relative h-[14.5rem] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">
             {previewBackdrop && !previewLocked && (
               <img
                 src={previewBackdrop}
@@ -801,13 +766,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
           onFocusCapture={() => {
             if (categoriesOpen) setCategoriesOpen(false);
           }}
-          className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-8 py-4"
+          className="flex-1 overflow-y-auto px-6 py-4"
         >
-          <div className="md:hidden flex items-center justify-between gap-3 mb-3">
-            <h1 className="font-display text-base font-bold text-ink truncate">{activeCategoryLabel}</h1>
-            <span className="text-xs text-muted font-mono-meta shrink-0">{filteredSeries.length} títulos</span>
-          </div>
-
           {filteredSeries.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
               <MonitorPlay size={38} weight="regular" className="mb-3 opacity-40" />
@@ -817,10 +777,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             <div
               className={`grid pb-10 ${
                 prefs.density === 'large'
-                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+                  ? 'grid-cols-5 gap-4'
                   : prefs.density === 'comfortable'
-                    ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5'
-                    : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-3'
+                    ? 'grid-cols-6 gap-3.5'
+                    : 'grid-cols-7 xl:grid-cols-8 gap-3'
               }`}
             >
               {filteredSeries.slice(0, visibleLimit).map((item, idx) => {

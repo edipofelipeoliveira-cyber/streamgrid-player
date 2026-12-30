@@ -387,9 +387,16 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
         ? parsed.sfxProfile
         : 'vistuno';
     const playerEngine =
-      parsed.playerEngine === 'shaka' || parsed.playerEngine === 'external'
+      parsed.playerEngine === 'native_exoplayer' ||
+      parsed.playerEngine === 'hls_mpegts' ||
+      parsed.playerEngine === 'shaka' ||
+      parsed.playerEngine === 'external'
         ? parsed.playerEngine
-        : 'hls_mpegts';
+        : 'native_exoplayer';
+    const tvScale =
+      parsed.tvScale === 'compact' || parsed.tvScale === 'comfortable'
+        ? parsed.tvScale
+        : 'standard';
     const playerBufferMode =
       parsed.playerBufferMode === 'minimal' ||
       parsed.playerBufferMode === 'small' ||
@@ -401,6 +408,7 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
     const showClockDate = typeof parsed.showClockDate === 'boolean' ? parsed.showClockDate : false;
     return {
       navLayout: parsed.navLayout === 'top' ? 'top' : 'side',
+      tvScale,
       pageTransition,
       pageTransitionDurationMs,
       sfxEnabled,

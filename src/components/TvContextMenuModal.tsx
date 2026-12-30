@@ -135,7 +135,7 @@ export const TvContextMenuModal: React.FC<TvContextMenuModalProps> = ({
           top: `${pos.top}px`,
           opacity: pos.ready ? 1 : 0,
         }}
-        className="vistuno-popover-in fixed w-[228px] rounded-[14px] bg-surface/96 backdrop-blur-xl border border-white/16 shadow-[0_18px_46px_rgba(0,0,0,0.72)] overflow-hidden text-ink p-1.5"
+        className="vistuno-popover-in fixed w-[224px] rounded-[14px] bg-surface border border-white/16 shadow-[0_14px_34px_rgba(0,0,0,0.72)] overflow-hidden text-ink p-1.5"
       >
         {/* Ultra-compact 1-line title header so user knows the exact card */}
         <div className="px-2.5 py-1.5 mb-1 border-b border-white/[0.08]">

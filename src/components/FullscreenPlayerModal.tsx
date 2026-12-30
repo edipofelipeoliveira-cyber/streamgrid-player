@@ -33,6 +33,11 @@ import {
   type PlayerEngineId,
 } from '../types/media';
 import { unwrapProxiedUrl } from '../config/proxy';
+import {
+  isNativeAndroidTvPlayerAvailable,
+  launchExternalPlayerUrl,
+  launchNativeExoPlayer,
+} from '../services/nativePlayer';
 import { VideoSurface, type AspectMode, type MediaTrackOption } from './VideoSurface';
 
 interface FullscreenPlayerModalProps {
@@ -132,6 +137,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   const revealHud = useCallback(
     (keepTray = false) => {
       setShowHud(true);
+      const v = videoRef.current;
+      if (v && Number.isFinite(v.currentTime)) {
+        setCurrentTime(v.currentTime);
+        if (Number.isFinite(v.duration) && v.duration > 0) {
+          setDuration(v.duration);
+        }
+      }
       if (!keepTray) {
         // Keep current tray state if already open
       }
@@ -471,7 +483,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     } catch {
       // ignore
     }
-    window.open(rawUrl, '_blank', 'noopener,noreferrer');
+    launchExternalPlayerUrl(rawUrl, target.title);
     flashSeek('Abrindo no player externo...');
   };
 
@@ -496,7 +508,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
       {/* Center Feedback Badge (Seek / Play / Pause / Audio Output) */}
       {seekBadge && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
-          <div className="px-5 py-2.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 font-display text-base sm:text-lg font-bold text-white shadow-2xl">
+          <div className="px-5 py-2.5 rounded-full bg-black/85 border border-white/15 font-display text-base sm:text-lg font-bold text-white shadow-xl">
             {seekBadge}
           </div>
         </div>
@@ -536,8 +548,12 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             setBufferedEnd(meta.bufferedEnd);
           }}
           onTimeUpdate={(sec, dur) => {
-            if (!isScrubbing) setCurrentTime(sec);
-            if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+            if (!isScrubbing && (showHud || showMoreTray)) {
+              setCurrentTime(sec);
+            }
+            if (Number.isFinite(dur) && dur > 0 && Math.abs(dur - duration) > 1) {
+              setDuration(dur);
+            }
             onProgress?.(sec, dur);
           }}
           onFatalError={() => {
@@ -1000,6 +1016,28 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                               return;
                             }
                             onChangePlayerEngine?.(engId);
+                            if (engId === 'native_exoplayer' && isNativeAndroidTvPlayerAvailable()) {
+                              try {
+                                videoRef.current?.pause();
+                              } catch {
+                                // ignore
+                              }
+                              const preset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
+                              if (
+                                launchNativeExoPlayer({
+                                  streamUrl: target.streamUrl,
+                                  fallbackUrl: target.fallbackUrl,
+                                  title: target.title,
+                                  subtitle: target.subtitle,
+                                  isLive: target.mediaType === 'live',
+                                  initialTimeSec: currentTime,
+                                  bufferSec: preset.hlsMaxBufferLength,
+                                })
+                              ) {
+                                onClose();
+                                return;
+                              }
+                            }
                             flashSeek(`Motor: ${meta.shortLabel}`);
                           }}
                           className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${

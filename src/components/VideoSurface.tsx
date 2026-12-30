@@ -50,7 +50,7 @@ interface VideoSurfaceProps {
   selectedAudioTrack?: number;
   selectedSubtitleTrack?: number;
   selectedQualityLevel?: number;
-  engine?: Exclude<PlayerEngineId, 'external'>;
+  engine?: Exclude<PlayerEngineId, 'external' | 'native_exoplayer'>;
   bufferMode?: PlayerBufferMode;
   hideBuiltInMuteButton?: boolean;
   className?: string;
@@ -612,17 +612,24 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       }
     };
 
+    let lastTimeEmitTs = 0;
     const handleTimeUpdate = () => {
-      if (onTimeUpdate && video.duration && Number.isFinite(video.duration)) {
-        onTimeUpdate(video.currentTime, video.duration);
-      }
+      if (!onTimeUpdate || !video.duration || !Number.isFinite(video.duration)) return;
+      const nowTs = performance.now();
+      if (nowTs - lastTimeEmitTs < 950) return;
+      lastTimeEmitTs = nowTs;
+      onTimeUpdate(video.currentTime, video.duration);
     };
 
     video.addEventListener('loadedmetadata', handleLoadedMetadata);
     video.addEventListener('playing', handlePlaying);
     video.addEventListener('waiting', handleWaiting);
-    const reportVideoMeta = () => {
+    let lastMetaEmitTs = 0;
+    const reportVideoMeta = (force = false) => {
       if (!onVideoMeta) return;
+      const nowTs = performance.now();
+      if (!force && nowTs - lastMetaEmitTs < 1800) return;
+      lastMetaEmitTs = nowTs;
       let bufferedEnd = 0;
       try {
         if (video.buffered && video.buffered.length > 0) {
@@ -638,8 +645,8 @@ export const VideoSurface: React.FC<VideoSurfaceProps> = ({
       });
     };
 
-    const handleProgress = () => reportVideoMeta();
-    const handleResize = () => reportVideoMeta();
+    const handleProgress = () => reportVideoMeta(false);
+    const handleResize = () => reportVideoMeta(true);
 
     video.addEventListener('canplay', handleCanPlay);
     video.addEventListener('ended', handleEnded);

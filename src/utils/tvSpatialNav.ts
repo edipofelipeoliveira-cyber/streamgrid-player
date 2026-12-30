@@ -247,9 +247,11 @@ function findNextCandidate(
   let best: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
 
+  const vh = window.innerHeight || 720;
   for (const cand of candidates) {
     if (cand === current) continue;
     const r = cand.getBoundingClientRect();
+    if (r.bottom < -380 || r.top > vh + 380) continue;
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
 
@@ -782,10 +784,31 @@ export function initTvSpatialNavigation(): () => void {
   };
 
   // Track modal open/close transitions so closing a modal restores focus to the exact trigger card!
+  // Optimized for Android TV WebView: skip full DOM scans when focus is already valid and no modal element mutated.
   let rafId = 0;
   let lastScope: HTMLElement = document.body;
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((mutations) => {
     if (rafId) return;
+    const active = document.activeElement as HTMLElement | null;
+    const hasValidFocus =
+      Boolean(active && active !== document.body && active.isConnected && lastScope.contains(active));
+    if (hasValidFocus && lastScope === document.body) {
+      let maybeModalChange = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (m.addedNodes.length > 0 || m.removedNodes.length > 0) {
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            const node = m.addedNodes[j];
+            if (node instanceof HTMLElement && (node.dataset?.tvScope === 'modal' || node.getAttribute('role') === 'dialog' || node.querySelector?.('[data-tv-scope="modal"], [role="dialog"]'))) {
+              maybeModalChange = true;
+              break;
+            }
+          }
+          if (maybeModalChange) break;
+        }
+      }
+      if (!maybeModalChange) return;
+    }
     rafId = window.requestAnimationFrame(() => {
       rafId = 0;
       const scope = getActiveScope();

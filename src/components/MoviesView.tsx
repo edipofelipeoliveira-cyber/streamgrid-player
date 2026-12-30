@@ -273,14 +273,14 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* LEFT 10-FOOT CATEGORIES ZONE — Auto-collapses smoothly when user explores movies, reopens on Back or Left! */}
+      {/* LEFT 10-FOOT TV CATEGORIES ZONE — Auto-collapses smoothly when user explores movies, reopens on Back or Left! */}
       <aside
         ref={categoriesRef}
         data-tv-zone={categoriesOpen ? 'categories' : undefined}
         aria-hidden={!categoriesOpen}
-        className={`hidden md:flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           categoriesOpen
-            ? 'w-60 lg:w-64 opacity-100 border-r border-white/[0.06] py-4 px-3'
+            ? 'w-56 opacity-100 border-r border-white/[0.06] py-3.5 px-2.5'
             : 'w-0 opacity-0 border-r-0 p-0 pointer-events-none'
         }`}
       >
@@ -378,44 +378,9 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
 
       {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Poster Grid */}
       <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* MOBILE CATEGORY PILLS (< md) */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-canvas border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            Todos
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            <Heart size={11} weight="fill" className={selectedCat === '__fav__' ? 'text-accent-fg' : 'text-live'} />
-            Minha lista
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-                selectedCat === cat.id ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-
-        {/* TOP LIVE CINEMA PREVIEW STAGE (TV / Desktop >= md — richer, brighter + always-visible Category & Density bar!) */}
+        {/* TOP LIVE CINEMA PREVIEW STAGE (100% TV-calibrated rem height so grid has generous breathing room!) */}
         {activePreview && (
-          <section className="hidden md:flex shrink-0 relative h-[248px] lg:h-[282px] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">
+          <section className="flex shrink-0 relative h-[14.5rem] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">
             {previewBackdrop && !previewLocked && (
               <img
                 src={previewBackdrop}
@@ -556,13 +521,8 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
           onFocusCapture={() => {
             if (categoriesOpen) setCategoriesOpen(false);
           }}
-          className="flex-1 overflow-y-auto px-4 md:px-6 lg:px-8 py-4"
+          className="flex-1 overflow-y-auto px-6 py-4"
         >
-          <div className="md:hidden flex items-center justify-between gap-3 mb-3">
-            <h1 className="font-display text-base font-bold text-ink truncate">{activeCategoryLabel}</h1>
-            <span className="text-xs text-muted font-mono-meta shrink-0">{groupedMovies.length} títulos</span>
-          </div>
-
           {groupedMovies.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center text-muted text-center">
               <FilmSlate size={38} weight="regular" className="mb-3 opacity-40" />
@@ -572,10 +532,10 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
             <div
               className={`grid pb-10 ${
                 prefs.density === 'large'
-                  ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+                  ? 'grid-cols-5 gap-4'
                   : prefs.density === 'comfortable'
-                    ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5'
-                    : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-3'
+                    ? 'grid-cols-6 gap-3.5'
+                    : 'grid-cols-7 xl:grid-cols-8 gap-3'
               }`}
             >
               {groupedMovies.slice(0, visibleLimit).map((g, idx) => {

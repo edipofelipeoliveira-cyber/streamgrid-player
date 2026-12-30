@@ -46,7 +46,7 @@ interface LiveTvViewProps {
   groupDuplicates: boolean;
   onToggleGroupDuplicates: () => void;
   prefs: LivePreferences;
-  playerEngine?: Exclude<PlayerEngineId, 'external'>;
+  playerEngine?: Exclude<PlayerEngineId, 'external' | 'native_exoplayer'>;
   bufferMode?: PlayerBufferMode;
   onUpdatePrefs: (patch: Partial<LivePreferences>) => void;
   parentalConfig: ParentalConfig;
@@ -111,6 +111,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [playlistsOpen, setPlaylistsOpen] = useState(true);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [debouncedPreviewChannel, setDebouncedPreviewChannel] = useState<LiveChannel | null>(
+    () => selectedChannel
+  );
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30000);
@@ -184,6 +187,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
     return candidate;
   }, [selectedChannel, groupedChannels, channels, parentalConfig, parentalUnlocked]);
+
+  // Debounce inline Live TV preview stream by 380ms so rapid D-Pad scrolling never spawns multiple HLS/TS decoders
+  useEffect(() => {
+    if (!activeChannel) {
+      setDebouncedPreviewChannel(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedPreviewChannel(activeChannel);
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [activeChannel?.id, activeChannel]);
 
   const activeGroup = useMemo(() => {
     if (!activeChannel) return null;
@@ -270,10 +285,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
-      {/* DESKTOP / TV LEFT CATEGORIES (>= md) — Editorial architectural list */}
+      {/* 10-FOOT TV LEFT CATEGORIES — Editorial architectural list */}
       <aside
         data-tv-zone="categories"
-        className="hidden md:flex w-56 lg:w-60 shrink-0 bg-canvas border-r border-white/[0.07] flex-col min-h-0"
+        className="flex w-52 shrink-0 bg-canvas border-r border-white/[0.07] flex-col min-h-0"
       >
         <div className="p-3 border-b border-white/[0.07]">
           <button
@@ -408,16 +423,16 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       {/* MAIN LIVE WORKSPACE */}
       <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* TOP PLAYER & NOW PLAYING */}
-        <div className="shrink-0 md:p-5 border-b border-white/[0.07] bg-canvas flex flex-col lg:flex-row gap-3 lg:gap-6">
+        <div className="shrink-0 p-4 border-b border-white/[0.07] bg-canvas flex flex-row gap-5">
           <div
-            className="w-full lg:w-[390px] xl:w-[440px] aspect-video max-h-[22vh] md:max-h-none md:rounded-2xl overflow-hidden md:border border-white/[0.09] bg-black shrink-0 relative group cursor-pointer"
+            className="w-[21rem] aspect-video rounded-2xl overflow-hidden border border-white/[0.09] bg-black shrink-0 relative group cursor-pointer"
             onClick={() => activeChannel && onOpenFullscreen(activeChannel, activeGroup?.variants)}
           >
-            {activeChannel ? (
+            {debouncedPreviewChannel ? (
               <>
                 <VideoSurface
-                  src={activeChannel.streamUrl}
-                  fallbackSrc={activeChannel.fallbackUrl}
+                  src={debouncedPreviewChannel.streamUrl}
+                  fallbackSrc={debouncedPreviewChannel.fallbackUrl}
                   engine={playerEngine}
                   bufferMode={bufferMode}
                   isLive={true}
@@ -432,9 +447,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onOpenFullscreen(activeChannel, activeGroup?.variants);
+                    if (activeChannel) onOpenFullscreen(activeChannel, activeGroup?.variants);
                   }}
-                  className="absolute top-2.5 right-2.5 p-2 rounded-[8px] bg-canvas/80 hover:bg-canvas text-ink border border-white/10 md:opacity-0 md:group-hover:opacity-100 transition cursor-pointer"
+                  className="absolute top-2.5 right-2.5 p-2 rounded-[8px] bg-canvas/85 hover:bg-canvas text-ink border border-white/10 opacity-0 group-hover:opacity-100 transition cursor-pointer"
                   title="Tela cheia"
                 >
                   <ArrowsOutSimple size={16} weight="bold" />
@@ -443,12 +458,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-muted text-xs gap-2">
                 <Television size={28} weight="regular" className="opacity-50" />
-                <span>Selecione um canal abaixo</span>
+                <span>{activeChannel ? 'Carregando prévia...' : 'Selecione um canal abaixo'}</span>
               </div>
             )}
           </div>
 
-          <div className="px-3.5 pb-3 md:px-0 md:pb-0 flex-1 min-w-0 flex flex-col justify-between">
+          <div className="flex-1 min-w-0 flex flex-col justify-between">
             {activeChannel ? (
               <>
                 <div>
@@ -565,42 +580,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           </div>
         </div>
 
-        {/* MOBILE CATEGORIES (< md) — Clean pill row */}
-        <div className="md:hidden shrink-0 px-3 py-2 bg-canvas border-b border-white/[0.08] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__all__')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__all__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            Todos
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCat('__fav__')}
-            className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-              selectedCat === '__fav__' ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-            }`}
-          >
-            Favoritos
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => handleSelectCategory(cat.id, cat.name)}
-              className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-                selectedCat === cat.id ? 'bg-accent text-accent-fg border-transparent font-semibold' : 'bg-surface border-white/[0.08] text-muted'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-
-        {/* DESKTOP / TV TOOLBAR (>= md — Editorial pill controls) */}
-        <div className="hidden md:flex shrink-0 px-5 py-2.5 bg-canvas border-b border-white/[0.07] items-center justify-between gap-3">
+        {/* TV TOOLBAR — Editorial pill controls */}
+        <div className="flex shrink-0 px-4 py-2 bg-canvas border-b border-white/[0.07] items-center justify-between gap-3">
           <div className="relative w-64 lg:w-72">
             <MagnifyingGlass size={14} weight="regular" className="text-muted absolute left-3.5 top-2.5" />
             <input

@@ -319,7 +319,14 @@ export type PageTransitionDurationMs = 550 | 750 | 1000;
 export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
 export type SfxProfileId = 'vistuno' | 'cinema' | 'crystal' | 'retro';
 export type PlayerBufferMode = 'minimal' | 'small' | 'normal' | 'large' | 'xlarge';
-export type PlayerEngineId = 'hls_mpegts' | 'shaka' | 'external';
+export type PlayerEngineId = 'native_exoplayer' | 'hls_mpegts' | 'shaka' | 'external';
+export type TvScalePreset = 'compact' | 'standard' | 'comfortable';
+
+export const TV_SCALE_ROOT_PX: Record<TvScalePreset, number> = {
+  compact: 11.2,
+  standard: 12.5,
+  comfortable: 14,
+};
 
 export interface PlayerEngineMeta {
   id: PlayerEngineId;
@@ -330,26 +337,33 @@ export interface PlayerEngineMeta {
 }
 
 export const PLAYER_ENGINES: Record<PlayerEngineId, PlayerEngineMeta> = {
+  native_exoplayer: {
+    id: 'native_exoplayer',
+    label: 'ExoPlayer Nativo 4K (Hardware TV)',
+    shortLabel: 'ExoPlayer 4K',
+    license: 'Open Source · AndroidX Media3 (Apache 2.0)',
+    description: 'Player nativo acelerado por hardware da Smart TV (SurfaceView + MediaCodec). Máxima fluidez em 4K, H.265/HEVC, MKV, HLS e MPEG-TS sem travamentos.',
+  },
   hls_mpegts: {
     id: 'hls_mpegts',
-    label: 'HLS.js + MPEG-TS (Padrão)',
+    label: 'HLS.js + MPEG-TS (WebView)',
     shortLabel: 'HLS.js / TS',
     license: 'Open Source · Apache 2.0',
-    description: 'Motor padrão otimizado para IPTV ao vivo (.m3u8 e .ts) com zapping rápido e buffer ajustável.',
+    description: 'Motor integrado na WebView otimizado para IPTV (.m3u8 e .ts) e prévia no navegador com buffer ajustável.',
   },
   shaka: {
     id: 'shaka',
     label: 'Shaka Player (Google)',
     shortLabel: 'Shaka (Google)',
     license: 'Open Source · Apache 2.0',
-    description: 'Motor oficial de código aberto do Google com ABR avançado, excelente estabilidade em HLS, DASH e VOD 4K.',
+    description: 'Motor oficial de código aberto do Google com ABR avançado, excelente estabilidade em HLS, DASH e VOD.',
   },
   external: {
     id: 'external',
     label: 'Reprodutor Externo',
     shortLabel: 'Externo',
     license: 'App externo do aparelho',
-    description: 'Abre filmes, séries e canais em tela cheia diretamente no player externo (VLC, MX Player, Nova ou navegador).',
+    description: 'Abre filmes, séries e canais diretamente em players instalados na TV (VLC, MX Player, Nova ou Kodi).',
   },
 };
 
@@ -443,6 +457,7 @@ export const PLAYER_BUFFER_PRESETS: Record<PlayerBufferMode, PlayerBufferPreset>
 
 export interface UserPreferences {
   navLayout: 'side' | 'top';
+  tvScale: TvScalePreset;
   pageTransition: PageTransitionStyle;
   pageTransitionDurationMs: PageTransitionDurationMs;
   sfxEnabled: boolean;
@@ -460,12 +475,13 @@ export interface UserPreferences {
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   navLayout: 'side',
+  tvScale: 'standard',
   pageTransition: 'slide',
   pageTransitionDurationMs: 550,
   sfxEnabled: true,
   sfxVolume: 'medium',
   sfxProfile: 'vistuno',
-  playerEngine: 'hls_mpegts',
+  playerEngine: 'native_exoplayer',
   playerBufferMode: 'normal',
   showClock: true,
   showClockDate: false,
