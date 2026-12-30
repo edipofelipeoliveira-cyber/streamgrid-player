@@ -509,6 +509,19 @@ export function initTvSpatialNavigation(): () => void {
       const currentZone = scope === document.body ? getZoneOf(anchor) : null;
       const horizontalRail = getHorizontalRail(anchor);
 
+      // Infinite-loop Hero Carousel Pager: Left/Right cycles slides endlessly without ever jumping down!
+      const heroPager = anchor.closest<HTMLElement>('[data-tv-hero-pager="true"]');
+      if (heroPager && (dir === 'right' || dir === 'left')) {
+        playSfx('focus');
+        heroPager.dispatchEvent(
+          new CustomEvent('vistuno:hero-step', {
+            bubbles: true,
+            detail: { dir: dir === 'right' ? 'next' : 'prev' },
+          })
+        );
+        return;
+      }
+
       // Detect whether the navigation dock is horizontal (Top Dock) or vertical (Side Rail)
       const navContainer = scope === document.body ? getZoneContainer(scope, 'nav') : null;
       const navRect = navContainer?.getBoundingClientRect();

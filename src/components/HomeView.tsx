@@ -207,6 +207,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     promoGradient?: string;
   } | null>(null);
   const prevHeroTimerRef = useRef<number | null>(null);
+  const heroPagerRef = useRef<HTMLDivElement | null>(null);
   const lastHeroArtRef = useRef<{
     id: string;
     artUrl?: string;
@@ -537,6 +538,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
     },
     [heroSlides.length, safeHeroIdx]
   );
+
+  useEffect(() => {
+    const pagerEl = heroPagerRef.current;
+    if (!pagerEl) return;
+    const onHeroStep = (ev: Event) => {
+      const dir = (ev as CustomEvent<{ dir?: 'next' | 'prev' }>).detail?.dir;
+      if (dir === 'next') {
+        goToHeroSlide(safeHeroIdx + 1, 'next');
+      } else if (dir === 'prev') {
+        goToHeroSlide(safeHeroIdx - 1, 'prev');
+      }
+    };
+    pagerEl.addEventListener('vistuno:hero-step', onHeroStep);
+    return () => pagerEl.removeEventListener('vistuno:hero-step', onHeroStep);
+  }, [goToHeroSlide, safeHeroIdx]);
 
   // Auto-rotate carousel at configured interval (default 15s, pauses on hover/modal)
   useEffect(() => {
@@ -1498,11 +1514,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {heroExternalCredit && (
                 <span className="text-[10px] font-mono-meta text-muted/75">{heroExternalCredit}</span>
               )}
-              {/* Sleek Apple TV+ Hero Progress Capsule — zero oval ring distortion, instant crossfade on focus/click */}
+              {/* Sleek Apple TV+ Infinite-Loop Hero Pager — single focusable capsule, ←/→ loops forever without jumping down, ZERO giant oval ring! */}
               <div
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/45 border border-white/[0.08]"
+                ref={heroPagerRef}
                 role="tablist"
-                aria-label="Destaques da Hero"
+                tabIndex={0}
+                data-focusable="true"
+                data-tv-hero-pager="true"
+                aria-label="Destaques da Hero — use esquerda e direita para trocar em loop"
+                onFocus={() => setHeroPaused(true)}
+                onBlur={() => setHeroPaused(false)}
+                onClick={() => {
+                  const cta = document.querySelector<HTMLElement>('[data-tv-autofocus="true"]');
+                  cta?.focus({ preventScroll: true });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/45 border border-white/[0.1] transition-colors duration-200 cursor-pointer"
               >
                 {heroSlides.map((slide, idx) => {
                   const isActive = idx === safeHeroIdx;
@@ -1511,17 +1537,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       key={slide.id}
                       type="button"
                       role="tab"
+                      tabIndex={-1}
+                      data-tv-skip="true"
                       aria-selected={isActive}
-                      data-focusable="true"
-                      onFocus={() => goToHeroSlide(idx)}
-                      onClick={() => goToHeroSlide(idx)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goToHeroSlide(idx);
+                      }}
                       aria-label={`Destaque ${idx + 1}: ${slide.title}`}
                       title={slide.title}
-                      className="tv-hero-dot relative py-1 px-0.5 flex items-center cursor-pointer"
+                      className="tv-hero-dot relative py-0.5 flex items-center cursor-pointer"
                     >
                       <span
-                        className={`tv-hero-dot-bar block h-[4px] rounded-full overflow-hidden transition-[width,height,background-color] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          isActive ? 'w-11 bg-white/30' : 'w-3 bg-white/25 hover:bg-white/50'
+                        className={`tv-hero-dot-bar block h-[3.5px] rounded-full overflow-hidden transition-[width,background-color] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isActive ? 'w-10 bg-white/30' : 'w-2.5 bg-white/25 hover:bg-white/50'
                         }`}
                       >
                         {isActive && (

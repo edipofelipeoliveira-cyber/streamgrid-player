@@ -699,23 +699,35 @@ html {
   outline-offset: 2px !important;
 }
 
-/* Hero Direct Progress-Bar Dots Focus Contract: sleek Apple TV+ capsule — ZERO distorted oval outline */
-[data-tv-nav="true"] .tv-hero-dot[data-focused="true"],
-[data-tv-nav="true"] .tv-hero-dot:focus-visible,
-.tv-hero-dot[data-focused="true"],
+/* Hero Infinite-Loop Pager Capsule: sleek thin border ONLY — ZERO giant oval/white button ring! */
+[data-tv-hero-pager="true"],
+[data-tv-hero-pager="true"]:focus,
+[data-tv-hero-pager="true"]:focus-visible,
+[data-tv-hero-pager="true"][data-focused="true"],
+[data-tv-nav="true"] [data-tv-hero-pager="true"][data-focused="true"],
+[data-tv-nav="true"] [data-tv-hero-pager="true"]:focus-visible {
+  transform: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+[data-tv-hero-pager="true"][data-focused="true"],
+[data-tv-hero-pager="true"]:focus-visible,
+[data-tv-nav="true"] [data-tv-hero-pager="true"][data-focused="true"] {
+  border-color: rgb(var(--accent-primary-rgb, 20 227 194) / 0.72) !important;
+  background-color: rgba(8, 9, 12, 0.78) !important;
+}
+
+/* Never show giant browser/focus outline on individual hero dot bars */
+.tv-hero-dot,
+.tv-hero-dot:focus,
 .tv-hero-dot:focus-visible,
+.tv-hero-dot[data-focused="true"],
 .tv-hero-dot:hover {
   transform: none !important;
   outline: none !important;
   box-shadow: none !important;
   background-color: transparent !important;
-}
-
-.tv-hero-dot[data-focused="true"] .tv-hero-dot-bar,
-.tv-hero-dot:focus-visible .tv-hero-dot-bar {
-  height: 6px;
-  background-color: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 0 1.5px var(--accent-primary);
 }
 
 /* Pill / Season / Inline Controls Focus Contract: Inset crisp accent ring on BOTH focus & hover — NEVER clipped */
@@ -1324,10 +1336,10 @@ html {
   padding-top: env(safe-area-inset-top);
 }
 
-button:focus-visible,
+button:focus-visible:not(.tv-hero-dot):not([data-tv-hero-pager="true"]),
 input:focus-visible,
 select:focus-visible,
-[tabindex]:focus-visible {
+[tabindex]:focus-visible:not([data-tv-hero-pager="true"]) {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
