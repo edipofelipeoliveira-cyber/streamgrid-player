@@ -418,9 +418,9 @@ p {
   outline-offset: 3px;
 }
 
-/* 4K Android TV calibrated root scale (960x540 logical viewport -> 12.5px default = crisp ~78% scale) */
+/* 4K Android TV calibrated root scale (960x540 logical viewport -> 10.8px default = sleek ~68% 4K TV density) */
 html {
-  font-size: 12.5px;
+  font-size: 10.8px;
 }
 
 /* Pure GPU layout containment on TV rails & poster frames for tear-free 60-120fps scrolling */
@@ -699,16 +699,23 @@ html {
   outline-offset: 2px !important;
 }
 
-/* Hero Direct Progress-Bar Dots Focus Contract: ultra-clean minimal bar lift without bulky outline box */
+/* Hero Direct Progress-Bar Dots Focus Contract: sleek Apple TV+ capsule — ZERO distorted oval outline */
 [data-tv-nav="true"] .tv-hero-dot[data-focused="true"],
 [data-tv-nav="true"] .tv-hero-dot:focus-visible,
 .tv-hero-dot[data-focused="true"],
 .tv-hero-dot:focus-visible,
 .tv-hero-dot:hover {
-  transform: scaleY(2.1) !important;
+  transform: none !important;
   outline: none !important;
-  box-shadow: 0 0 12px rgb(var(--accent-primary-rgb, 37 220 195) / 0.75) !important;
-  background-color: rgba(255, 255, 255, 0.55) !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}
+
+.tv-hero-dot[data-focused="true"] .tv-hero-dot-bar,
+.tv-hero-dot:focus-visible .tv-hero-dot-bar {
+  height: 6px;
+  background-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 1.5px var(--accent-primary);
 }
 
 /* Pill / Season / Inline Controls Focus Contract: Inset crisp accent ring on BOTH focus & hover — NEVER clipped */
@@ -1010,20 +1017,66 @@ html {
   }
 }
 
-/* Static zero-repaint Hero framing on Android TV GPU (disabling continuous 4K Ken Burns prevents dropped frames) */
+/* Hero Cinema Crossfade Backdrop & Directional Editorial Reveal (Zero hard flash, pure GPU!) */
+@keyframes vistunoHeroBgFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vistunoHeroSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vistunoHeroSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vistuno-hero-bg-in {
+  animation: vistunoHeroBgFadeIn 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vistuno-hero-dir-next .vistuno-hero-item {
+  animation: vistunoHeroSlideNext 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vistuno-hero-dir-prev .vistuno-hero-item {
+  animation: vistunoHeroSlidePrev 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Static zero-repaint Hero framing on Android TV GPU */
 .vistuno-hero-kenburns {
-  transform: scale(1.01);
+  transform: scale(1.005);
 }
 
 .vistuno-hero-item {
-  animation: vistunoHeroStagger 620ms var(--ease-out) both;
+  animation: vistunoHeroSlideNext 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vistuno-hero-item-1 { animation-delay: 0ms; }
-.vistuno-hero-item-2 { animation-delay: 55ms; }
-.vistuno-hero-item-3 { animation-delay: 115ms; }
-.vistuno-hero-item-4 { animation-delay: 170ms; }
-.vistuno-hero-item-5 { animation-delay: 225ms; }
+.vistuno-hero-item-2 { animation-delay: 45ms; }
+.vistuno-hero-item-3 { animation-delay: 90ms; }
+.vistuno-hero-item-4 { animation-delay: 135ms; }
+.vistuno-hero-item-5 { animation-delay: 180ms; }
 
 .vistuno-modal-in {
   animation: vistunoModalIn 320ms var(--ease-out) both;

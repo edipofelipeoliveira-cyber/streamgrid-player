@@ -540,9 +540,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   hint="Ajusta o tamanho geral de menus, capas e textos na tela da TV sem perder nitidez."
                   value={userPrefs.tvScale || 'standard'}
                   options={[
-                    { value: 'compact', label: 'Compacta (70%)' },
-                    { value: 'standard', label: 'Padrão 4K (78%)' },
-                    { value: 'comfortable', label: 'Confortável (88%)' },
+                    { value: 'compact', label: 'Ultra-compacta (62%)' },
+                    { value: 'standard', label: 'Padrão 4K (68%)' },
+                    { value: 'comfortable', label: 'Confortável (76%)' },
                   ]}
                   onChange={(tvScale) => onUpdateUserPrefs({ ...userPrefs, tvScale })}
                 />

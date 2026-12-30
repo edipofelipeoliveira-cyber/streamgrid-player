@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowDown,
@@ -199,6 +199,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [refreshPulse, setRefreshPulse] = useState(false);
   const [heroIdx, setHeroIdx] = useState(0);
+  const [heroDir, setHeroDir] = useState<'next' | 'prev'>('next');
+  const [prevHeroLayer, setPrevHeroLayer] = useState<{
+    id: string;
+    artUrl?: string;
+    isPortrait: boolean;
+    promoGradient?: string;
+  } | null>(null);
+  const prevHeroTimerRef = useRef<number | null>(null);
+  const lastHeroArtRef = useRef<{
+    id: string;
+    artUrl?: string;
+    isPortrait: boolean;
+    promoGradient?: string;
+  } | null>(null);
   const [heroPaused, setHeroPaused] = useState(false);
 
   const effectiveSeed = dayKey + refreshNonce * 131;
@@ -509,7 +523,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
   }, [detailMovie, activePlaylist, metadataSettings]);
 
-  // Auto-rotate carousel at configured interval (default 12s, pauses on hover/modal)
+  const goToHeroSlide = useCallback(
+    (nextIndex: number, explicitDir?: 'next' | 'prev') => {
+      if (heroSlides.length <= 1) return;
+      const total = heroSlides.length;
+      const normalized = ((nextIndex % total) + total) % total;
+      if (normalized === safeHeroIdx) return;
+      const dir =
+        explicitDir ||
+        (normalized > safeHeroIdx || (safeHeroIdx === total - 1 && normalized === 0) ? 'next' : 'prev');
+      setHeroDir(dir);
+      setHeroIdx(normalized);
+    },
+    [heroSlides.length, safeHeroIdx]
+  );
+
+  // Auto-rotate carousel at configured interval (default 15s, pauses on hover/modal)
   useEffect(() => {
     if (
       homePrefs.carouselIntervalSec === 0 ||
@@ -521,6 +550,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       return;
     }
     const timer = window.setInterval(() => {
+      setHeroDir('next');
       setHeroIdx((curr) => (curr + 1) % heroSlides.length);
     }, homePrefs.carouselIntervalSec * 1000);
     return () => window.clearInterval(timer);
@@ -539,6 +569,47 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const upgradedHeroArtUrl = upgradeKnownImageUrl(rawHeroArtUrl, 'w1280');
   const heroArtUrl = heroUseRawArt ? rawHeroArtUrl : upgradedHeroArtUrl;
   const isHeroPortraitArt = heroImgRatio !== null && heroImgRatio < 1.2;
+
+  // Keep previous Hero backdrop visible underneath during 680ms crossfade (ZERO flash/cut!)
+  useEffect(() => {
+    if (!activeHero) return;
+    const prev = lastHeroArtRef.current;
+    if (prev && prev.id !== activeHero.id) {
+      setPrevHeroLayer(prev);
+      if (prevHeroTimerRef.current) window.clearTimeout(prevHeroTimerRef.current);
+      prevHeroTimerRef.current = window.setTimeout(() => {
+        setPrevHeroLayer(null);
+      }, 700);
+    }
+    lastHeroArtRef.current = {
+      id: activeHero.id,
+      artUrl: heroArtUrl,
+      isPortrait: isHeroPortraitArt,
+      promoGradient: activeHero.promoSlide?.fallbackGradient,
+    };
+  }, [activeHero?.id, heroArtUrl, isHeroPortraitArt, activeHero?.promoSlide?.fallbackGradient]);
+
+  useEffect(() => {
+    return () => {
+      if (prevHeroTimerRef.current) window.clearTimeout(prevHeroTimerRef.current);
+    };
+  }, []);
+
+  // Preload adjacent Hero slide artwork in browser cache so next/prev crossfade is instant
+  useEffect(() => {
+    if (heroSlides.length <= 1) return;
+    const nextSlide = heroSlides[(safeHeroIdx + 1) % heroSlides.length];
+    const prevSlide = heroSlides[(safeHeroIdx - 1 + heroSlides.length) % heroSlides.length];
+    [nextSlide, prevSlide].forEach((slide) => {
+      const rec = enrichedMap[slide.id];
+      const raw = rec?.backdrop || slide.backdrop || rec?.poster || slide.poster;
+      const upgraded = upgradeKnownImageUrl(raw, 'w1280') || raw;
+      if (upgraded) {
+        const img = new Image();
+        img.src = upgraded;
+      }
+    });
+  }, [safeHeroIdx, heroSlides, enrichedMap]);
   const heroPlot = activeHeroEnriched?.plot || activeHero?.plot;
   const heroYear = activeHero?.year || activeHeroEnriched?.year;
   const heroRating = activeHeroEnriched?.rating || activeHero?.rating;
@@ -1086,12 +1157,42 @@ export const HomeView: React.FC<HomeViewProps> = ({
         style={detailMovie ? { visibility: 'hidden' } : undefined}
         className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
       >
-      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Calibrated 4K Smart TV proportions (leaves Top 10 peeking cleanly!) */}
+      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Calibrated 4K Smart TV proportions + Crossfade */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
         onMouseLeave={() => setHeroPaused(false)}
-        className="relative w-full h-[54vh] min-h-[280px] max-h-[460px] flex items-end overflow-hidden group/hero"
+        className="relative w-full h-[48vh] min-h-[250px] max-h-[410px] flex items-end overflow-hidden group/hero"
       >
+        {/* Previous slide under-layer held smoothly during crossfade (eliminates blank frame/cut!) */}
+        {prevHeroLayer && (
+          <div className="absolute inset-0 z-0 pointer-events-none">
+            {prevHeroLayer.promoGradient && (
+              <div className="absolute inset-0" style={{ background: prevHeroLayer.promoGradient }} />
+            )}
+            {prevHeroLayer.artUrl && (
+              <img
+                src={prevHeroLayer.artUrl}
+                alt=""
+                aria-hidden="true"
+                className={
+                  prevHeroLayer.isPortrait
+                    ? 'absolute inset-0 w-full h-full object-cover object-center opacity-25 scale-105'
+                    : 'absolute inset-0 w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.12] contrast-[1.03] saturate-[1.06]'
+                }
+                style={
+                  !prevHeroLayer.isPortrait
+                    ? {
+                        maskImage:
+                          'linear-gradient(90deg, transparent 0%, black 16%, black 88%, transparent 100%)',
+                        WebkitMaskImage:
+                          'linear-gradient(90deg, transparent 0%, black 16%, black 88%, transparent 100%)',
+                      }
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        )}
         {/* Ultra-minimalist "Seções" ghost button in top-right of Hero */}
         <button
           type="button"
@@ -1142,8 +1243,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               }}
               className={
                 isHeroPortraitArt
-                  ? 'absolute inset-0 w-full h-full object-cover object-center opacity-25 scale-105 brightness-[1.08]'
-                  : 'absolute inset-0 w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.12] contrast-[1.03] saturate-[1.06] vistuno-hero-kenburns'
+                  ? 'absolute inset-0 z-[1] w-full h-full object-cover object-center opacity-25 scale-105 brightness-[1.08] vistuno-hero-bg-in'
+                  : 'absolute inset-0 z-[1] w-full h-full object-cover object-[66%_22%] opacity-100 brightness-[1.12] contrast-[1.03] saturate-[1.06] vistuno-hero-bg-in'
               }
               style={
                 !isHeroPortraitArt
@@ -1210,7 +1311,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               data-tv-skip="true"
-              onClick={() => setHeroIdx((c) => (c - 1 + heroSlides.length) % heroSlides.length)}
+              onClick={() => goToHeroSlide(safeHeroIdx - 1, 'prev')}
               aria-label="Destaque anterior"
               className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink items-center justify-center opacity-0 group-hover/hero:opacity-100 transition cursor-pointer"
             >
@@ -1219,7 +1320,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               data-tv-skip="true"
-              onClick={() => setHeroIdx((c) => (c + 1) % heroSlides.length)}
+              onClick={() => goToHeroSlide(safeHeroIdx + 1, 'next')}
               aria-label="Próximo destaque"
               className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-[8px] bg-surface/85 hover:bg-elevated border border-white/10 text-ink items-center justify-center opacity-0 group-hover/hero:opacity-100 transition cursor-pointer"
             >
@@ -1228,8 +1329,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </>
         )}
 
-        <div className="relative z-10 w-full px-4 sm:px-10 lg:px-14 pb-6 sm:pb-12 pt-5 sm:pt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
-          <div key={activeHero?.id || 'empty'} className="max-w-xl lg:max-w-2xl">
+        <div className="relative z-10 w-full px-6 sm:px-10 lg:px-14 pb-6 sm:pb-8 pt-5 flex flex-row items-end justify-between gap-6">
+          <div
+            key={activeHero?.id || 'empty'}
+            className={`max-w-xl lg:max-w-2xl ${
+              heroDir === 'prev' ? 'vistuno-hero-dir-prev' : 'vistuno-hero-dir-next'
+            }`}
+          >
             {activeHero?.kind === 'promo' && activeHero.promoSlide ? (
               <>
                 <span className="vistuno-hero-item vistuno-hero-item-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[11px] font-bold uppercase tracking-wider mb-3">
@@ -1286,8 +1392,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ) : activeHero ? (
               <>
                 <h1
-                  className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.03] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
-                  style={{ fontSize: 'clamp(1.85rem, 4.3vw, 3.7rem)' }}
+                  className="vistuno-hero-item vistuno-hero-item-1 font-display font-bold text-ink tracking-[-0.03em] leading-[1.04] drop-shadow-[0_3px_16px_rgba(0,0,0,0.85)]"
+                  style={{ fontSize: 'clamp(1.6rem, 3.4vw, 2.85rem)' }}
                 >
                   {activeHero.title}
                 </h1>
@@ -1392,8 +1498,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               {heroExternalCredit && (
                 <span className="text-[10px] font-mono-meta text-muted/75">{heroExternalCredit}</span>
               )}
-              {/* Direct D-Pad Navigable Progress Bars — focusing or clicking any bar jumps straight to that Hero slide! */}
-              <div className="flex items-center gap-2 py-1" role="tablist" aria-label="Destaques da Hero">
+              {/* Sleek Apple TV+ Hero Progress Capsule — zero oval ring distortion, instant crossfade on focus/click */}
+              <div
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/45 border border-white/[0.08]"
+                role="tablist"
+                aria-label="Destaques da Hero"
+              >
                 {heroSlides.map((slide, idx) => {
                   const isActive = idx === safeHeroIdx;
                   return (
@@ -1403,27 +1513,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       role="tab"
                       aria-selected={isActive}
                       data-focusable="true"
-                      onFocus={() => setHeroIdx(idx)}
-                      onClick={() => setHeroIdx(idx)}
+                      onFocus={() => goToHeroSlide(idx)}
+                      onClick={() => goToHeroSlide(idx)}
                       aria-label={`Destaque ${idx + 1}: ${slide.title}`}
                       title={slide.title}
-                      className={`tv-hero-dot relative h-[4px] rounded-full overflow-hidden transition-all duration-300 cursor-pointer ${
-                        isActive ? 'w-11 bg-white/30' : 'w-3.5 bg-white/22 hover:bg-white/45'
-                      }`}
+                      className="tv-hero-dot relative py-1 px-0.5 flex items-center cursor-pointer"
                     >
-                      {isActive && (
-                        <span
-                          key={`${safeHeroIdx}-${heroPaused ? 'p' : 'r'}-${homePrefs.carouselIntervalSec}`}
-                          style={
-                            {
-                              '--hero-duration': `${homePrefs.carouselIntervalSec || 15}s`,
-                            } as React.CSSProperties
-                          }
-                          className={`block h-full w-full bg-accent rounded-full ${
-                            heroPaused || homePrefs.carouselIntervalSec === 0 ? '' : 'hero-progress-fill'
-                          }`}
-                        />
-                      )}
+                      <span
+                        className={`tv-hero-dot-bar block h-[4px] rounded-full overflow-hidden transition-[width,height,background-color] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isActive ? 'w-11 bg-white/30' : 'w-3 bg-white/25 hover:bg-white/50'
+                        }`}
+                      >
+                        {isActive && (
+                          <span
+                            key={`${safeHeroIdx}-${heroPaused ? 'p' : 'r'}-${homePrefs.carouselIntervalSec}`}
+                            style={
+                              {
+                                '--hero-duration': `${homePrefs.carouselIntervalSec || 15}s`,
+                              } as React.CSSProperties
+                            }
+                            className={`block h-full w-full bg-accent rounded-full ${
+                              heroPaused || homePrefs.carouselIntervalSec === 0 ? '' : 'hero-progress-fill'
+                            }`}
+                          />
+                        )}
+                      </span>
                     </button>
                   );
                 })}

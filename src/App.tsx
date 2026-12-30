@@ -727,7 +727,7 @@ export default function App() {
 
   // Apply 4K Smart TV root scale (vector-sharp rem scaling calibrated for 960x540 Android TV WebView)
   useEffect(() => {
-    const px = TV_SCALE_ROOT_PX[userPrefs.tvScale || 'standard'] || 12.5;
+    const px = TV_SCALE_ROOT_PX[userPrefs.tvScale || 'standard'] || 10.8;
     document.documentElement.style.fontSize = `${px}px`;
   }, [userPrefs.tvScale]);
 

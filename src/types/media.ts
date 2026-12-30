@@ -323,9 +323,9 @@ export type PlayerEngineId = 'native_exoplayer' | 'vlc';
 export type TvScalePreset = 'compact' | 'standard' | 'comfortable';
 
 export const TV_SCALE_ROOT_PX: Record<TvScalePreset, number> = {
-  compact: 11.2,
-  standard: 12.5,
-  comfortable: 14,
+  compact: 9.8,
+  standard: 10.8,
+  comfortable: 12.2,
 };
 
 export interface PlayerEngineMeta {
