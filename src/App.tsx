@@ -101,14 +101,10 @@ import { configureSfx, playSfx } from './utils/sfxEngine';
 import { initTvSpatialNavigation } from './utils/tvSpatialNav';
 import { groupVodItems } from './utils/dedupe';
 import { VistunoLogo } from './components/VistunoLogo';
-import { VistunoKidsLogo } from './components/VistunoKidsLogo';
 import { ClockWidget } from './components/ClockWidget';
-import {
-  KIDS_BACKDROPS,
-  KIDS_CUSTOM_ASSETS,
-  loadKidsBackdropId,
-  resolveKidsAssetUrl,
-} from './config/kidsThemeAssets';
+import { FEATURE_FLAGS } from './config/featureFlags';
+// Kids & Multiview modules remain preserved in repo (KidsView.tsx, MultiviewScreen.tsx, VistunoKidsLogo.tsx, kidsThemeAssets.ts)
+// and are intentionally detached here via FEATURE_FLAGS so Vite excludes them from the active bundle.
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { ProfileSelectorOverlay } from './components/ProfileSelectorOverlay';
 import { PlaylistModal } from './components/PlaylistModal';
@@ -120,8 +116,6 @@ import { HomeView } from './components/HomeView';
 import { LiveTvView } from './components/LiveTvView';
 import { MoviesView } from './components/MoviesView';
 import { SeriesView } from './components/SeriesView';
-import { KidsView } from './components/KidsView';
-import { MultiviewScreen } from './components/MultiviewScreen';
 import { SearchView } from './components/SearchView';
 import { MyListView } from './components/MyListView';
 import { SettingsView, type SettingsTab } from './components/SettingsView';
@@ -147,8 +141,8 @@ const RAIL_PRIMARY_ITEMS: { id: NavSection; label: string; shortLabel: string; i
   { id: 'movies', label: 'Filmes', shortLabel: 'Filmes', icon: FilmSlate },
   { id: 'series', label: 'Séries', shortLabel: 'Séries', icon: MonitorPlay },
   { id: 'mylist', label: 'Minha Lista', shortLabel: 'Lista', icon: BookmarkSimple },
-  { id: 'kids', label: 'Infantil', shortLabel: 'Kids', icon: Smiley },
-  { id: 'multiview', label: 'Multi-Tela', shortLabel: 'Multi', icon: SquaresFour },
+  ...(FEATURE_FLAGS.kids ? [{ id: 'kids' as NavSection, label: 'Infantil', shortLabel: 'Kids', icon: Smiley }] : []),
+  ...(FEATURE_FLAGS.multiview ? [{ id: 'multiview' as NavSection, label: 'Multi-Tela', shortLabel: 'Multi', icon: SquaresFour }] : []),
 ];
 
 const ALL_NAV_LABELS: Record<NavSection, string> = {
@@ -175,7 +169,9 @@ const ALL_NAV_ORDER: NavSection[] = [
   'settings',
 ];
 
-const MOBILE_BOTTOM_NAV: NavSection[] = ['home', 'live', 'movies', 'series', 'kids'];
+const MOBILE_BOTTOM_NAV: NavSection[] = FEATURE_FLAGS.kids
+  ? ['home', 'live', 'movies', 'series', 'kids']
+  : ['home', 'live', 'movies', 'series', 'mylist'];
 
 const SETTINGS_SUB_ITEMS: { id: SettingsTab; label: string; icon: PhosphorIcon }[] = [
   { id: 'appearance', label: 'Perfil & Visual', icon: Palette },
@@ -231,7 +227,7 @@ export default function App() {
   const [metadataSettings, setMetadataSettingsState] = useState<MetadataSettings>(() => loadMetadataSettings());
 
   const [nav, setNav] = useState<NavSection>(() =>
-    loadKidsLocked(activeProfileId) || activeProfile?.isKids ? 'kids' : 'home'
+    FEATURE_FLAGS.kids && (loadKidsLocked(activeProfileId) || activeProfile?.isKids) ? 'kids' : 'home'
   );
   const [navDir, setNavDir] = useState<'fwd' | 'back'>('fwd');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('appearance');
@@ -549,7 +545,9 @@ export default function App() {
 
   const navigateTo = useCallback(
     (next: NavSection) => {
-      if (kidsLocked && next !== 'kids') return;
+      if (next === 'kids' && !FEATURE_FLAGS.kids) return;
+      if (next === 'multiview' && !FEATURE_FLAGS.multiview) return;
+      if (FEATURE_FLAGS.kids && kidsLocked && next !== 'kids') return;
       setMobileDrawerOpen(false);
       if (next === nav) return;
 
@@ -1611,190 +1609,22 @@ export default function App() {
     );
   }
 
-  const activeKidsPortalBg = (() => {
-    const id = loadKidsBackdropId();
-    return KIDS_BACKDROPS.find((b) => b.id === id) || KIDS_BACKDROPS[0];
-  })();
+  // Kids & Multiview runtime views detached via FEATURE_FLAGS (source files preserved in repo)
+  void kidsPortal;
+  void kidsHistory;
+  void kidsFavoriteIds;
+  void multiviewSlots;
+  void handleKidsPlayChannel;
+  void handleKidsPlayMovie;
+  void handleKidsPlayEpisode;
+  void updateKidsHistoryProgress;
+  void toggleKidsFavorite;
+  void handleSetKidsLocked;
 
-  const kidsPortalOverlay = kidsPortal ? (
-    <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 pointer-events-none overflow-hidden ${
-        kidsPortal === 'entering' ? 'vistuno-kids-portal-in' : 'vistuno-kids-portal-out'
-      }`}
-      style={{
-        backgroundColor: kidsPortal === 'entering' ? '#0b1230' : 'var(--bg-canvas)',
-        backgroundImage: kidsPortal === 'entering' ? activeKidsPortalBg.fallbackGradient : undefined,
-      }}
-    >
-      {kidsPortal === 'entering' ? (
-        <>
-          {/* Illustrated Kids World softly glowing behind the portal */}
-          <img
-            src={resolveKidsAssetUrl(activeKidsPortalBg.imagePath)}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-45"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 68% 62% at 50% 50%, rgba(11,18,48,0.42) 0%, rgba(11,18,48,0.82) 72%, rgba(8,13,36,0.96) 100%)',
-            }}
-          />
-
-          {/* Center Logo + Grounded Cast Pedestal (all 6 buddies standing together as a cohesive Pixar cast!) */}
-          <div className="relative z-10 flex flex-col items-center gap-5 text-center vistuno-kids-portal-logo-in max-w-4xl w-full">
-            <div className="vistuno-kids-bob">
-              <VistunoKidsLogo size="lg" />
-            </div>
-
-            {/* Cohesive Grounded Character Cast on a Luminous World Stage */}
-            <div className="relative flex items-end justify-center pt-2 px-2 w-full" aria-hidden="true">
-              {/* Soft glowing stage aura beneath the cast's feet so they look lit by the scene */}
-              <div
-                className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[92%] sm:w-[78%] h-14 rounded-full blur-2xl opacity-75"
-                style={{ background: activeKidsPortalBg.barGradient }}
-              />
-              <div
-                className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-[84%] sm:w-[68%] h-[2px] rounded-full opacity-75"
-                style={{ background: activeKidsPortalBg.barGradient }}
-              />
-
-              <div className="relative z-10 flex items-end justify-center -space-x-2 sm:-space-x-1 md:space-x-1 pb-2">
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.owl)}
-                  alt=""
-                  style={{ animationDelay: '90ms' }}
-                  className="vistuno-kids-portal-char hidden sm:block w-16 md:w-20 lg:w-24 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
-                />
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.bunny)}
-                  alt=""
-                  style={{ animationDelay: '150ms' }}
-                  className="vistuno-kids-portal-char w-16 sm:w-20 md:w-24 lg:w-26 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
-                />
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.fox)}
-                  alt=""
-                  style={{ animationDelay: '210ms' }}
-                  className="vistuno-kids-portal-char w-20 sm:w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_26px_rgba(0,0,0,0.62)]"
-                />
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.dragon)}
-                  alt=""
-                  style={{ animationDelay: '260ms' }}
-                  className="vistuno-kids-portal-char w-20 sm:w-24 md:w-28 lg:w-32 h-auto drop-shadow-[0_16px_26px_rgba(0,0,0,0.62)]"
-                />
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.doveLamb)}
-                  alt=""
-                  style={{ animationDelay: '310ms' }}
-                  className="vistuno-kids-portal-char w-18 sm:w-22 md:w-26 lg:w-28 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
-                />
-                <img
-                  src={resolveKidsAssetUrl(KIDS_CUSTOM_ASSETS.characters.astroBear)}
-                  alt=""
-                  style={{ animationDelay: '360ms' }}
-                  className="vistuno-kids-portal-char hidden sm:block w-16 md:w-20 lg:w-24 h-auto drop-shadow-[0_14px_22px_rgba(0,0,0,0.55)]"
-                />
-              </div>
-            </div>
-
-            <p className="font-display text-sm sm:text-base font-bold tracking-wide text-white/95 drop-shadow">
-              Abrindo {activeKidsPortalBg.label}...
-            </p>
-            <div className="w-52 h-1.5 rounded-full bg-white/15 overflow-hidden shadow-inner">
-              <div
-                className="w-full h-full rounded-full vistuno-kids-portal-bar-in"
-                style={{ background: activeKidsPortalBg.barGradient }}
-              />
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-col items-center gap-4 text-center vistuno-kids-portal-logo-out">
-          <VistunoLogo size="lg" />
-          <p className="text-xs sm:text-sm font-semibold text-muted tracking-wide">Voltando ao VISTUNO...</p>
-          <div className="w-36 h-1 rounded-full bg-white/10 overflow-hidden">
-            <div className="w-full h-full rounded-full bg-accent vistuno-kids-portal-bar-out" />
-          </div>
-        </div>
-      )}
-    </div>
-  ) : null;
-
-  // STANDALONE FULLSCREEN VISTUNO KIDS APP (Rendered in unified root tree so kidsPortalOverlay NEVER remounts/glitches!)
-  const isStandaloneKids = Boolean((nav === 'kids' || kidsLocked) && catalog && filteredCatalog);
-  const kidsFavSet = isStandaloneKids ? new Set(kidsFavoriteIds) : null;
   const isTopNav = userPrefs.navLayout === 'top';
 
   return (
     <>
-      {isStandaloneKids && catalog && filteredCatalog && kidsFavSet ? (
-        <div className="fixed inset-0 w-full h-full overflow-hidden flex flex-col bg-[#0e1535]">
-          <KidsView
-            channels={filteredCatalog.liveChannels}
-            movies={filteredCatalog.vodItems}
-            series={filteredCatalog.seriesItems}
-            kidsHistory={kidsHistory}
-            groupDuplicates={groupDuplicates}
-            parentalPin={parentalPin}
-            kidsLocked={kidsLocked}
-            isKidsProfile={Boolean(activeProfile?.isKids)}
-            onSaveParentalPin={handleSaveParentalPin}
-            onSetKidsLocked={handleSetKidsLocked}
-            onExitKids={() => {
-              triggerKidsTransition('exiting', () => {
-                setNav('home');
-              });
-            }}
-            onSwitchProfile={() => {
-              triggerKidsTransition('exiting', () => {
-                setNav('home');
-                setProfileGateDismissable(false);
-                setShowProfileGate(true);
-              });
-            }}
-            onPlayChannel={handleKidsPlayChannel}
-            onPlayMovie={handleKidsPlayMovie}
-            onLoadSeasons={handleLoadSeriesSeasons}
-            onPlayEpisode={handleKidsPlayEpisode}
-            onPlayHistoryEntry={(entry) =>
-              setFullscreenTarget({
-                id: entry.id,
-                mediaType: entry.mediaType,
-                playlistId: entry.playlistId,
-                title: entry.title,
-                subtitle: entry.subtitle,
-                poster: entry.poster,
-                streamUrl: entry.streamUrl,
-                fallbackUrl: entry.fallbackUrl,
-                initialTimeSec: entry.progressSec || 0,
-              })
-            }
-          />
-
-          {fullscreenTarget && (
-            <FullscreenPlayerModal
-              target={fullscreenTarget}
-              liveChannels={[]}
-              channelVariants={[]}
-              previousChannel={null}
-              isFavorite={kidsFavSet.has(fullscreenTarget.id)}
-              onToggleFavorite={() => toggleKidsFavorite(fullscreenTarget.id)}
-              onProgress={(sec, dur) => updateKidsHistoryProgress(fullscreenTarget.id, sec, dur)}
-              onClose={() => setFullscreenTarget(null)}
-            />
-          )}
-
-          {toast && (
-            <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-[12px] bg-[#141c44] border border-white/12 text-xs font-semibold text-white shadow-2xl">
-              {toast}
-            </div>
-          )}
-        </div>
-      ) : (
         <div
           className={`fixed inset-0 w-full h-full overflow-hidden flex flex-col ${
             isTopNav ? '' : 'md:flex-row'
@@ -2401,25 +2231,6 @@ export default function App() {
                 : undefined
             }
           />
-        ) : nav === 'multiview' && filteredCatalog ? (
-          <MultiviewScreen
-            channels={filteredCatalog.liveChannels}
-            slots={multiviewSlots}
-            onUpdateSlot={(slotId, ch) =>
-              setMultiviewSlots((prev) => prev.map((s) => (s.slotId === slotId ? { ...s, channel: ch } : s)))
-            }
-            onAddSlot={() =>
-              setMultiviewSlots((prev) => {
-                if (prev.length >= 4) return prev;
-                const nextId = Math.max(0, ...prev.map((s) => s.slotId)) + 1;
-                return [...prev, { slotId: nextId, channel: null }];
-              })
-            }
-            onRemoveSlot={(slotId) =>
-              setMultiviewSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.slotId !== slotId) : prev))
-            }
-            onOpenFullscreen={handleOpenLiveFullscreen}
-          />
         ) : nav === 'search' && filteredCatalog ? (
           <SearchView
             profileId={activeProfileId}
@@ -2787,7 +2598,7 @@ export default function App() {
             );
           }}
           onAddToMultiview={
-            contextMenuPayload.kind === 'live' && contextMenuPayload.liveChannel
+            FEATURE_FLAGS.multiview && contextMenuPayload.kind === 'live' && contextMenuPayload.liveChannel
               ? () => handleAddToMultiview(contextMenuPayload.liveChannel!)
               : undefined
           }
@@ -2840,7 +2651,6 @@ export default function App() {
         </div>
       )}
     </div>
-      )}
 
       {/* Mandatory Terms of Use & Optional Free Account (5-Day Trial / 2FA) Modal */}
       {onboardingModal && (
@@ -2861,8 +2671,7 @@ export default function App() {
         />
       )}
 
-      {/* Persistent Root-Level Kids Portal Overlay — NEVER remounts during nav switch (100% glitch-free!) */}
-      {kidsPortalOverlay}
+      {/* Kids portal overlay detached while FEATURE_FLAGS.kids is false */}
     </>
   );
 }

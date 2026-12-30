@@ -29,6 +29,7 @@ import type {
   PlaylistSource,
 } from '../types/media';
 import { VideoSurface } from './VideoSurface';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { groupLiveChannels, smartMatch } from '../utils/dedupe';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
 import { getLongPressCardProps } from '../utils/tvContextMenu';
@@ -534,14 +535,16 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     {favorites.has(activeChannel.id) ? 'Favorito' : 'Favoritar'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onAddToMultiview(activeChannel)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs font-medium text-ink hover:border-white/25 transition cursor-pointer"
-                  >
-                    <Columns size={13} weight="regular" />
-                    Multi-Tela
-                  </button>
+                  {FEATURE_FLAGS.multiview && (
+                    <button
+                      type="button"
+                      onClick={() => onAddToMultiview(activeChannel)}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface border border-white/[0.1] text-xs font-medium text-ink hover:border-white/25 transition cursor-pointer"
+                    >
+                      <Columns size={13} weight="regular" />
+                      Multi-Tela
+                    </button>
+                  )}
 
                   {previousChannel && previousChannel.id !== activeChannel.id && (
                     <button

@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { MAX_PROFILES, type UserProfile } from '../types/media';
 import { AVATAR_CATALOG, getAvatarById } from '../data/avatars';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { ProfileAvatar } from './ProfileAvatar';
 import { VistunoLogo } from './VistunoLogo';
 import { KidsSafetyNoticeModal } from './KidsSafetyNoticeModal';
@@ -325,41 +326,43 @@ export const ProfileSelectorOverlay: React.FC<ProfileSelectorOverlayProps> = ({
                   />
                 </div>
 
-                {/* TV-friendly Kids Toggle Switch */}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isKids}
-                  data-focusable="true"
-                  onClick={() => {
-                    if (!isKids) {
-                      setShowKidsNotice(true);
-                    } else {
-                      setIsKids(false);
-                    }
-                  }}
-                  className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] bg-canvas hover:bg-elevated border border-white/10 text-left transition cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                      <Smiley size={15} weight="fill" className="text-accent" />
-                      Perfil Infantil (Kids)
-                    </p>
-                    <p className="text-[11px] text-muted mt-0.5">Abre direto no ambiente seguro VISTUNO KIDS.</p>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className={`relative w-10 h-5 rounded-full shrink-0 transition-colors ${
-                      isKids ? 'bg-accent' : 'bg-surface border border-white/15'
-                    }`}
+                {/* TV-friendly Kids Toggle Switch (shown only when FEATURE_FLAGS.kids is enabled) */}
+                {FEATURE_FLAGS.kids && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isKids}
+                    data-focusable="true"
+                    onClick={() => {
+                      if (!isKids) {
+                        setShowKidsNotice(true);
+                      } else {
+                        setIsKids(false);
+                      }
+                    }}
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] bg-canvas hover:bg-elevated border border-white/10 text-left transition cursor-pointer"
                   >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                        <Smiley size={15} weight="fill" className="text-accent" />
+                        Perfil Infantil (Kids)
+                      </p>
+                      <p className="text-[11px] text-muted mt-0.5">Abre direto no ambiente seguro VISTUNO KIDS.</p>
+                    </div>
                     <span
-                      className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform shadow ${
-                        isKids ? 'translate-x-5 bg-accent-fg' : 'translate-x-0 bg-muted'
+                      aria-hidden="true"
+                      className={`relative w-10 h-5 rounded-full shrink-0 transition-colors ${
+                        isKids ? 'bg-accent' : 'bg-surface border border-white/15'
                       }`}
-                    />
-                  </span>
-                </button>
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform shadow ${
+                          isKids ? 'translate-x-5 bg-accent-fg' : 'translate-x-0 bg-muted'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
 
                 {/* Optional 4-digit PIN */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] bg-canvas border border-white/10">

@@ -46,9 +46,9 @@ import {
 } from '../services/metadataEnricher';
 import { buildSmartGenreRails } from '../utils/homeRecommender';
 import { HERO_PROMO_SLIDES, resolvePromoImageUrl, type HeroPromoSlide } from '../config/heroPromos';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { ScrollRail } from './ScrollRail';
 import { Top10Rank } from './Top10Rank';
-import { VistunoKidsLogo } from './VistunoKidsLogo';
 import { MovieDetailScreen } from './MovieDetailScreen';
 import { getLongPressCardProps } from '../utils/tvContextMenu';
 
@@ -1068,78 +1068,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
 
       case 'kidsCard':
-        if (!homePrefs.showKidsCard) return null;
-        return (
-          <section
-            key={sectionId}
-            className="relative overflow-hidden rounded-[22px] border border-[#38BDF8]/22 bg-gradient-to-br from-[#0F173D] via-[#131F4E] to-[#0B1126] p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-7 shadow-[0_24px_60px_rgba(0,0,0,0.48)]"
-          >
-            {/* Official VISTUNO KIDS Promo Artwork subtly layered on the right */}
-            <img
-              src={resolvePromoImageUrl('vistuno-kids-hero.jpg')}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-right opacity-55"
-            />
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(92deg, rgba(11,17,38,0.96) 0%, rgba(13,20,48,0.88) 46%, rgba(13,20,48,0.34) 78%, rgba(13,20,48,0.20) 100%)',
-              }}
-            />
-
-            <div className="relative z-10 space-y-3.5 max-w-2xl">
-              <div className="flex items-center gap-3 flex-wrap">
-                <VistunoKidsLogo size="md" />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#25DCC3]/15 border border-[#25DCC3]/30 text-[11px] font-semibold text-[#7EF4E4]">
-                  <ShieldCheck size={13} weight="fill" />
-                  Filtro Infantil Rígido
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-semibold text-white/85">
-                  <Sparkle size={13} weight="fill" className="text-[#FFE14D]" />
-                  Histórico 100% Isolado
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-semibold text-white/85">
-                  <LockSimple size={13} weight="fill" className="text-[#FF8A4C]" />
-                  Trava por PIN Parental
-                </span>
-              </div>
-
-              <h3 className="font-display text-xl sm:text-2xl lg:text-[28px] font-bold text-white leading-tight tracking-[-0.02em]">
-                Um espaço colorido e seguro feito só para as crianças
-              </h3>
-              <p className="text-[13px] sm:text-[14.5px] text-white/75 leading-relaxed">
-                Desenhos, animações e canais infantis separados do catálogo adulto, com memória independente para não misturar com o seu perfil e proteção global por PIN.
-              </p>
-            </div>
-
-            <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => onNavigate('kids')}
-                className="vistuno-btn-primary inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#25DCC3] text-[#091326] text-[14px] font-extrabold shadow-[0_12px_30px_rgba(37,220,195,0.28)] cursor-pointer"
-              >
-                <Smiley size={18} weight="fill" />
-                Entrar no Kids
-              </button>
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => onNavigate('settings')}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white text-[14px] font-semibold cursor-pointer transition"
-              >
-                <LockSimple size={16} weight="regular" />
-                Controle Parental
-              </button>
-            </div>
-          </section>
-        );
+        // Detached via FEATURE_FLAGS.kids (source preserved in repository)
+        if (!FEATURE_FLAGS.kids || !homePrefs.showKidsCard) return null;
+        return null;
 
       default:
         return null;
@@ -1298,15 +1229,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div key={activeHero?.id || 'empty'} className="max-w-xl lg:max-w-2xl">
             {activeHero?.kind === 'promo' && activeHero.promoSlide ? (
               <>
-                {activeHero.promoSlide.isKidsPromo ? (
-                  <div className="vistuno-hero-item vistuno-hero-item-1 mb-3">
-                    <VistunoKidsLogo size="md" />
-                  </div>
-                ) : (
-                  <span className="vistuno-hero-item vistuno-hero-item-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[11px] font-bold uppercase tracking-wider mb-3">
-                    {activeHero.promoSlide.badge}
-                  </span>
-                )}
+                <span className="vistuno-hero-item vistuno-hero-item-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-accent/20 border border-accent/40 text-accent text-[11px] font-bold uppercase tracking-wider mb-3">
+                  {activeHero.promoSlide.badge}
+                </span>
 
                 <h1
                   className="vistuno-hero-item vistuno-hero-item-2 font-display font-bold text-ink tracking-[-0.03em] leading-[1.06] drop-shadow-[0_3px_18px_rgba(0,0,0,0.85)]"
@@ -1579,7 +1504,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-                {activeOrder.map((secId, idx) => {
+                {activeOrder
+                  .filter((secId) => (secId === 'kidsCard' ? FEATURE_FLAGS.kids : true))
+                  .map((secId, idx) => {
                   const meta = SECTION_META[secId];
                   if (!meta) return null;
                   const checked = Boolean(homePrefs[meta.toggleKey]);

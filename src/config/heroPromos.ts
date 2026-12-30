@@ -29,7 +29,7 @@ export interface HeroPromoSlide {
 export const HERO_PROMO_SLIDES: HeroPromoSlide[] = [
   {
     id: 'promo-vistuno-kids',
-    enabled: true,
+    enabled: false,
     positionIndex: 2,
     badge: 'VISTUNO KIDS',
     title: 'Diversão segura feita sob medida para as crianças',

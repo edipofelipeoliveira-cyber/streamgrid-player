@@ -62,6 +62,7 @@ import {
 import type { AppLocale } from '../i18n/translations';
 import type { VistunoAccountSnapshot } from '../services/vistunoAccount';
 import { AccountSecuritySection } from './AccountSecuritySection';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'remote' | 'playlists';
 
@@ -403,7 +404,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       id: 'parental',
       label: 'Controle Parental',
       shortLabel: 'Parental',
-      description: 'PIN de 4 dígitos, filtros automáticos, categorias bloqueadas e VISTUNO KIDS.',
+      description: FEATURE_FLAGS.kids
+        ? 'PIN de 4 dígitos, filtros automáticos, categorias bloqueadas e VISTUNO KIDS.'
+        : 'PIN de 4 dígitos, filtros automáticos (+18/Terror) e categorias bloqueadas.',
       icon: (active) => <ShieldCheck size={15} weight={active ? 'fill' : 'regular'} className={active ? 'text-accent' : ''} />,
     },
     {
@@ -1093,15 +1096,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </>
                   )}
 
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={onOpenKidsMode}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/[0.12] text-xs font-medium text-ink hover:border-accent/40 transition cursor-pointer sm:ml-auto"
-                  >
-                    <Smiley size={14} weight="fill" className="text-accent" />
-                    Abrir VISTUNO KIDS
-                  </button>
+                  {FEATURE_FLAGS.kids && (
+                    <button
+                      type="button"
+                      data-focusable="true"
+                      onClick={onOpenKidsMode}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/[0.12] text-xs font-medium text-ink hover:border-accent/40 transition cursor-pointer sm:ml-auto"
+                    >
+                      <Smiley size={14} weight="fill" className="text-accent" />
+                      Abrir VISTUNO KIDS
+                    </button>
+                  )}
                 </div>
 
                 {hiddenByParentalCount > 0 && (
