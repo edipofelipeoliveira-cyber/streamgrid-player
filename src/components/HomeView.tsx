@@ -1,25 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowClockwise,
-  ArrowDown,
-  ArrowUp,
   CaretLeft,
   CaretRight,
   FilmSlate,
-  Gear,
   Heart,
   Info,
   LockSimple,
   MonitorPlay,
   Play,
   Plus,
-  ShieldCheck,
-  SlidersHorizontal,
   Smiley,
-  Sparkle,
   Star,
   Television,
-  X,
 } from '@phosphor-icons/react';
 import type {
   CategoryItem,
@@ -99,19 +92,6 @@ interface HeroItem {
 // Preserves exact scroll position & focused card across Movie detail overlays and Series navigation returns
 let savedHomeScrollTop = 0;
 let savedHomeCardKey: string | null = null;
-
-const SECTION_META: Record<HomeSectionId, { label: string; toggleKey: keyof HomePreferences }> = {
-  top10: { label: 'Top 10 Destaques VISTUNO', toggleKey: 'showTop10' },
-  liveRail: { label: 'TV ao vivo agora', toggleKey: 'showLiveRail' },
-  recentlyAdded: { label: 'Filmes recém-adicionados', toggleKey: 'showRecentlyAdded' },
-  seriesRail: { label: 'Séries recém-adicionadas', toggleKey: 'showSeriesRail' },
-  collections: { label: 'Explorar por estilo (IA 24h por perfil)', toggleKey: 'showCollections' },
-  continueWatching: { label: 'Continuar assistindo', toggleKey: 'showContinueWatching' },
-  favoriteChannels: { label: 'Canais favoritos', toggleKey: 'showFavoriteChannels' },
-  quickSpaces: { label: 'Seus espaços', toggleKey: 'showQuickSpaces' },
-  featuredRow: { label: 'Destaques VISTUNO', toggleKey: 'showFeaturedRow' },
-  kidsCard: { label: 'Infantil & Controle Parental', toggleKey: 'showKidsCard' },
-};
 
 function getCurrentDayKey(): number {
   const now = new Date();
@@ -236,7 +216,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [heroUseRawArt, setHeroUseRawArt] = useState(false);
   const [heroImgRatio, setHeroImgRatio] = useState<number | null>(null);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [detailMovie, setDetailMovie] = useState<GroupedVod | null>(null);
   const [enrichedMap, setEnrichedMap] = useState<Record<string, EnrichedMetadataRecord>>({});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -295,21 +274,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
     onOpenSeries(s);
   };
 
-  // TV hardware Back closes Home overlays (movie details or sections drawer) before navigating back
+  // TV hardware Back closes Movie details overlay cleanly before navigating back
   useEffect(() => {
     const onTvBack = (ev: Event) => {
       if (detailMovie) {
         ev.preventDefault();
         closeMovieDetailToHome();
-      } else if (customizeOpen) {
-        ev.preventDefault();
-        setCustomizeOpen(false);
       }
     };
     window.addEventListener('vistuno:tv-back', onTvBack);
     return () => window.removeEventListener('vistuno:tv-back', onTvBack);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detailMovie, customizeOpen]);
+  }, [detailMovie]);
 
   const groupedMovies = useMemo(() => groupVodItems(movies, groupDuplicates), [movies, groupDuplicates]);
   const groupedChannels = useMemo(() => groupLiveChannels(channels, groupDuplicates), [channels, groupDuplicates]);
@@ -560,8 +536,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       homePrefs.carouselIntervalSec === 0 ||
       heroSlides.length <= 1 ||
       heroPaused ||
-      detailMovie ||
-      customizeOpen
+      detailMovie
     ) {
       return;
     }
@@ -570,7 +545,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       setHeroIdx((curr) => (curr + 1) % heroSlides.length);
     }, homePrefs.carouselIntervalSec * 1000);
     return () => window.clearInterval(timer);
-  }, [heroSlides.length, heroPaused, detailMovie, customizeOpen, homePrefs.carouselIntervalSec]);
+  }, [heroSlides.length, heroPaused, detailMovie, homePrefs.carouselIntervalSec]);
 
   const activeHeroEnriched = activeHero ? enrichedMap[activeHero.id] : undefined;
   const activeHeroPrimaryMovie = activeHero?.movieGroup?.variants[0]?.item || null;
@@ -683,8 +658,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
     [safeMovies, safeSeries, history, favorites, enrichedMap, parentalConfig, parentalUnlocked, effectiveSeed, activeProfileId]
   );
 
-  // Keep vodCategories prop referenced cleanly for interface compatibility
+  // Keep vodCategories & onUpdateHomePrefs props referenced cleanly for interface compatibility
   void vodCategories;
+  void onUpdateHomePrefs;
 
   const featuredChannels = useMemo(() => {
     const MOVIE_CHANNEL_RX =
@@ -703,14 +679,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const list = epgByChannel[ch.epgChannelId || ''] || epgByChannel[ch.id] || [];
     const current = list.find((p) => p.start <= now && p.end >= now) || list[0];
     return current?.title || ch.categoryName;
-  };
-
-  const moveSection = (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= homePrefs.sectionOrder.length) return;
-    const nextOrder = [...homePrefs.sectionOrder];
-    [nextOrder[index], nextOrder[target]] = [nextOrder[target], nextOrder[index]];
-    onUpdateHomePrefs({ sectionOrder: nextOrder });
   };
 
   const renderSection = (sectionId: HomeSectionId): React.ReactNode => {
@@ -1209,17 +1177,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             )}
           </div>
         )}
-        {/* Ultra-minimalist "Seções" ghost button in top-right of Hero */}
-        <button
-          type="button"
-          data-focusable="true"
-          onClick={() => setCustomizeOpen(true)}
-          className="tv-pill-focus absolute top-4 right-5 sm:right-10 lg:right-14 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-transparent hover:bg-white/[0.08] text-[11px] font-medium text-ink/55 hover:text-ink transition-colors cursor-pointer"
-          title="Escolher e reordenar seções da página inicial"
-        >
-          <SlidersHorizontal size={13} weight="regular" className="text-accent/85" />
-          <span className="hidden sm:inline">Seções</span>
-        </button>
         {activeHero?.kind === 'promo' && activeHero.promoSlide ? (
           <>
             {/* Always render fallback gradient underneath so there is zero flash while image loads */}
@@ -1605,143 +1562,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* TV-FIRST FLOATING HOME CUSTOMIZER DRAWER — Animated, Rounded, Switches + Reorder */}
-      {customizeOpen && (() => {
-        const activeOrder = homePrefs.sectionOrder.filter(
-          (id) => id !== 'featuredRow' && id !== 'quickSpaces'
-        );
-        const visibleCount = activeOrder.filter((id) => {
-          const m = SECTION_META[id];
-          return m && Boolean(homePrefs[m.toggleKey]);
-        }).length;
-
-        return (
-          <div
-            className="fixed inset-0 z-50 bg-black/80 flex justify-end p-3 sm:p-4"
-            onClick={() => setCustomizeOpen(false)}
-          >
-            <div
-              data-tv-scope="modal"
-              role="dialog"
-              aria-modal="true"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md h-full rounded-[22px] bg-surface/98 border border-white/10 flex flex-col shadow-2xl overflow-hidden vistuno-drawer-in"
-            >
-              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <SlidersHorizontal size={16} weight="bold" className="text-accent shrink-0" />
-                    <h2 className="font-display text-base font-bold text-ink truncate">Personalizar Início</h2>
-                  </div>
-                  <p className="text-[11px] text-muted mt-0.5 tabular-nums">
-                    {visibleCount} de {activeOrder.length} seções visíveis • Use ↑ ↓ para reordenar
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => setCustomizeOpen(false)}
-                  aria-label="Fechar Personalizar Início"
-                  className="w-9 h-9 rounded-[10px] bg-elevated hover:bg-elevated/80 text-ink flex items-center justify-center cursor-pointer shrink-0 transition"
-                >
-                  <X size={16} weight="bold" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-                {activeOrder
-                  .filter((secId) => (secId === 'kidsCard' ? FEATURE_FLAGS.kids : true))
-                  .map((secId, idx) => {
-                  const meta = SECTION_META[secId];
-                  if (!meta) return null;
-                  const checked = Boolean(homePrefs[meta.toggleKey]);
-                  return (
-                    <div
-                      key={secId}
-                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-[12px] border transition ${
-                        checked
-                          ? 'bg-elevated/80 border-white/10'
-                          : 'bg-canvas/70 border-white/[0.06] opacity-70'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={checked}
-                        data-focusable="true"
-                        onClick={() => onUpdateHomePrefs({ [meta.toggleKey]: !checked })}
-                        className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
-                      >
-                        <span className="text-[10px] font-mono font-bold text-muted w-5 text-center shrink-0 tabular-nums">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${
-                            checked ? 'bg-accent' : 'bg-surface border border-white/15'
-                          }`}
-                        >
-                          <span
-                            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform shadow ${
-                              checked ? 'translate-x-4 bg-accent-fg' : 'translate-x-0 bg-muted'
-                            }`}
-                          />
-                        </span>
-                        <span
-                          className={`text-[13px] font-semibold truncate ${
-                            checked ? 'text-ink' : 'text-muted'
-                          }`}
-                        >
-                          {meta.label}
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          data-focusable="true"
-                          disabled={idx === 0}
-                          onClick={() => moveSection(idx, -1)}
-                          aria-label={`Mover ${meta.label} para cima`}
-                          className="w-8 h-8 rounded-[8px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-25 flex items-center justify-center cursor-pointer transition"
-                        >
-                          <ArrowUp size={13} weight="bold" />
-                        </button>
-                        <button
-                          type="button"
-                          data-focusable="true"
-                          disabled={idx === homePrefs.sectionOrder.length - 1}
-                          onClick={() => moveSection(idx, 1)}
-                          aria-label={`Mover ${meta.label} para baixo`}
-                          className="w-8 h-8 rounded-[8px] bg-surface hover:bg-canvas border border-white/10 text-ink disabled:opacity-25 flex items-center justify-center cursor-pointer transition"
-                        >
-                          <ArrowDown size={13} weight="bold" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="p-3.5 border-t border-white/10 bg-canvas/50">
-                <button
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => {
-                    setCustomizeOpen(false);
-                    onNavigate('settings');
-                  }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[10px] bg-elevated hover:bg-elevated/80 border border-white/10 text-xs font-semibold text-ink cursor-pointer transition"
-                >
-                  <Gear size={15} weight="regular" className="text-accent" />
-                  Velocidade do carrossel e artes HD em Configurações
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
 
       </div>
 

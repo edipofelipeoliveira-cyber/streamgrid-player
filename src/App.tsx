@@ -1767,6 +1767,7 @@ export default function App() {
 
             {/* Integrated Settings Sub-Menu — Unfolds smoothly FROM INSIDE the main top bar */}
             <div
+              aria-hidden={nav !== 'settings'}
               className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 nav === 'settings'
                   ? 'grid-rows-[1fr] opacity-100'
@@ -1951,6 +1952,7 @@ export default function App() {
 
           {/* Integrated Settings Sub-Menu — Unfolds smoothly FROM INSIDE the main vertical bar */}
           <div
+            aria-hidden={nav !== 'settings'}
             className={`grid transition-[grid-template-columns,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               nav === 'settings'
                 ? 'grid-cols-[1fr] opacity-100'

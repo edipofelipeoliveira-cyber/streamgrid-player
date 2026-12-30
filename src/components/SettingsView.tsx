@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  ArrowDown,
+  ArrowUp,
   Check,
   Clock,
   GameController,
@@ -24,6 +26,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import {
+  DEFAULT_HOME_SECTION_ORDER,
   DEFAULT_USER_PREFERENCES,
   MAX_PROFILES,
   PLAYER_BUFFER_PRESETS,
@@ -32,6 +35,8 @@ import {
   type AccentId,
   type CategoryItem,
   type CustomThemePalette,
+  type HomePreferences,
+  type HomeSectionId,
   type MetadataSettings,
   type ParentalConfig,
   type PlayerBufferMode,
@@ -67,6 +72,17 @@ import { AccountSecuritySection } from './AccountSecuritySection';
 import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export type SettingsTab = 'appearance' | 'parental' | 'home_meta' | 'catalogs' | 'remote' | 'playlists';
+
+const HOME_SECTION_META: Partial<Record<HomeSectionId, { label: string; toggleKey: keyof HomePreferences }>> = {
+  top10: { label: 'Top 10 Destaques VISTUNO', toggleKey: 'showTop10' },
+  continueWatching: { label: 'Continuar assistindo', toggleKey: 'showContinueWatching' },
+  liveRail: { label: 'TV ao vivo agora', toggleKey: 'showLiveRail' },
+  recentlyAdded: { label: 'Filmes recém-adicionados', toggleKey: 'showRecentlyAdded' },
+  seriesRail: { label: 'Séries recém-adicionadas', toggleKey: 'showSeriesRail' },
+  collections: { label: 'Explorar por estilo (IA 24h por perfil)', toggleKey: 'showCollections' },
+  favoriteChannels: { label: 'Canais favoritos', toggleKey: 'showFavoriteChannels' },
+  ...(FEATURE_FLAGS.kids ? { kidsCard: { label: 'Infantil & Controle Parental', toggleKey: 'showKidsCard' as keyof HomePreferences } } : {}),
+};
 
 interface SettingsViewProps {
   activeTab: SettingsTab;
@@ -1285,6 +1301,122 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <SectionLabel
                 num="02"
+                title="Seções Visíveis & Ordem da Home"
+                right={
+                  <button
+                    type="button"
+                    data-focusable="true"
+                    onClick={() =>
+                      onUpdateUserPrefs({
+                        ...userPrefs,
+                        home: { ...userPrefs.home, sectionOrder: [...DEFAULT_HOME_SECTION_ORDER] },
+                      })
+                    }
+                    className="font-mono-meta text-[11px] text-muted hover:text-ink transition cursor-pointer"
+                  >
+                    Restaurar ordem
+                  </button>
+                }
+              />
+              {(() => {
+                const orderedVisibleIds = userPrefs.home.sectionOrder.filter((id) =>
+                  Boolean(HOME_SECTION_META[id])
+                );
+                const moveHomeSection = (visibleIdx: number, delta: -1 | 1) => {
+                  const targetIdx = visibleIdx + delta;
+                  if (targetIdx < 0 || targetIdx >= orderedVisibleIds.length) return;
+                  const nextVisible = [...orderedVisibleIds];
+                  [nextVisible[visibleIdx], nextVisible[targetIdx]] = [
+                    nextVisible[targetIdx],
+                    nextVisible[visibleIdx],
+                  ];
+                  const hiddenRemainder = userPrefs.home.sectionOrder.filter(
+                    (id) => !HOME_SECTION_META[id]
+                  );
+                  onUpdateUserPrefs({
+                    ...userPrefs,
+                    home: { ...userPrefs.home, sectionOrder: [...nextVisible, ...hiddenRemainder] },
+                  });
+                };
+
+                return (
+                  <div className="divide-y divide-white/[0.06]">
+                    {orderedVisibleIds.map((secId, idx) => {
+                      const meta = HOME_SECTION_META[secId]!;
+                      const checked = Boolean(userPrefs.home[meta.toggleKey]);
+                      return (
+                        <div
+                          key={secId}
+                          className="py-3 flex items-center justify-between gap-3"
+                        >
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={checked}
+                            data-focusable="true"
+                            onClick={() =>
+                              onUpdateUserPrefs({
+                                ...userPrefs,
+                                home: { ...userPrefs.home, [meta.toggleKey]: !checked },
+                              })
+                            }
+                            className="flex items-center gap-3 flex-1 min-w-0 text-left px-2 -mx-2 py-1 rounded-xl hover:bg-white/[0.025] transition-colors cursor-pointer"
+                          >
+                            <span className="font-mono-meta text-[11px] text-muted w-5 shrink-0 tabular-nums">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={`relative w-9 h-5 rounded-full shrink-0 transition-colors ${
+                                checked ? 'bg-accent' : 'bg-elevated border border-white/[0.14]'
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform ${
+                                  checked ? 'translate-x-4 bg-accent-fg' : 'translate-x-0 bg-muted'
+                                }`}
+                              />
+                            </span>
+                            <span
+                              className={`text-[13.5px] font-medium truncate ${
+                                checked ? 'text-ink' : 'text-muted'
+                              }`}
+                            >
+                              {meta.label}
+                            </span>
+                          </button>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              data-focusable="true"
+                              disabled={idx === 0}
+                              onClick={() => moveHomeSection(idx, -1)}
+                              aria-label={`Mover ${meta.label} para cima`}
+                              className="w-8 h-8 rounded-full border border-white/[0.1] text-ink hover:border-white/25 disabled:opacity-25 flex items-center justify-center transition cursor-pointer"
+                            >
+                              <ArrowUp size={13} weight="bold" />
+                            </button>
+                            <button
+                              type="button"
+                              data-focusable="true"
+                              disabled={idx === orderedVisibleIds.length - 1}
+                              onClick={() => moveHomeSection(idx, 1)}
+                              aria-label={`Mover ${meta.label} para baixo`}
+                              className="w-8 h-8 rounded-full border border-white/[0.1] text-ink hover:border-white/25 disabled:opacity-25 flex items-center justify-center transition cursor-pointer"
+                            >
+                              <ArrowDown size={13} weight="bold" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              <SectionLabel
+                num="03"
                 title="Artes 16:9 & Sinopses (Carrossel)"
                 right={
                   <button

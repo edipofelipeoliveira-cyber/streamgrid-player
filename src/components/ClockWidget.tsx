@@ -39,7 +39,7 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({
     return (
       <span
         title={`${dateStr} · ${timeStr}`}
-        className="font-mono-meta text-[12px] font-medium tracking-tight text-ink/85 tabular-nums select-none"
+        className="font-mono-meta text-[12px] font-medium tracking-[0.04em] text-ink/75 tabular-nums select-none"
       >
         {timeStr}
       </span>
@@ -52,17 +52,18 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({
       onMouseLeave={() => setHovered(false)}
       title={`${dateStr} · ${timeStr}`}
       aria-label={`Agora são ${timeStr}, ${dateStr}`}
-      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-surface/95 px-3 h-8 text-ink select-none transition-colors duration-200"
+      className="inline-flex items-baseline gap-2 px-1 py-0.5 text-ink/80 hover:text-ink select-none transition-colors duration-200"
+      style={{ textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)' }}
     >
       <span
-        className={`overflow-hidden whitespace-nowrap font-sans text-[11px] font-medium capitalize text-muted transition-all duration-300 ${
-          revealDate ? 'max-w-[140px] opacity-100' : 'max-w-0 opacity-0 -mr-2.5'
+        className={`overflow-hidden whitespace-nowrap font-sans text-[11px] font-normal capitalize text-ink/60 transition-all duration-300 ${
+          revealDate ? 'max-w-[140px] opacity-100' : 'max-w-0 opacity-0 -mr-2'
         }`}
       >
         {dateStr}
       </span>
-      {revealDate && <span className="h-3 w-px bg-white/15 shrink-0" />}
-      <span className="font-mono-meta text-[13px] font-semibold tracking-[0.02em] text-ink tabular-nums">
+      {revealDate && <span className="text-[10px] text-ink/35 shrink-0">·</span>}
+      <span className="font-mono-meta text-[14px] font-medium tracking-[0.06em] tabular-nums">
         {timeStr}
       </span>
     </div>

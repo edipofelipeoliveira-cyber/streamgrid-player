@@ -58,6 +58,7 @@ function isElementVisible(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
   if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') return false;
   if (el.dataset.tvSkip === 'true') return false;
+  if (el.closest('[aria-hidden="true"]')) return false;
   const rect = el.getBoundingClientRect();
   if (rect.width < 4 || rect.height < 4) return false;
   // 120fps fast path: skip synchronous getComputedStyle() when element has an active layout box
