@@ -1157,11 +1157,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         style={detailMovie ? { visibility: 'hidden' } : undefined}
         className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
       >
-      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Calibrated 4K Smart TV proportions + Crossfade */}
+      {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Extends behind floating top pill dock! */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
         onMouseLeave={() => setHeroPaused(false)}
-        className="relative w-full h-[48vh] min-h-[250px] max-h-[410px] flex items-end overflow-hidden group/hero"
+        className="relative w-full h-[54vh] min-h-[290px] max-h-[460px] flex items-end overflow-hidden group/hero"
       >
         {/* Previous slide under-layer held smoothly during crossfade (eliminates blank frame/cut!) */}
         {prevHeroLayer && (
@@ -1426,7 +1426,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onNavigate('series');
                       }
                     }}
-                    className="vistuno-btn-primary inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-[10px] bg-accent text-accent-fg text-[14px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
+                    className="vistuno-btn-primary inline-flex items-center gap-2 px-6 sm:px-7 py-2.5 rounded-full bg-accent text-accent-fg text-[14px] sm:text-[15px] font-bold shadow-[0_10px_28px_rgba(0,0,0,0.35)] hover:brightness-105 cursor-pointer"
                   >
                     <Play size={16} weight="fill" />
                     Assistir
@@ -1437,7 +1437,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       data-focusable="true"
                       onClick={() => onToggleFavorite(activeHeroFavId)}
-                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-[10px] bg-surface/90 hover:bg-elevated border border-white/[0.14] text-[13px] sm:text-[15px] font-semibold text-ink transition cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface/85 hover:bg-elevated border border-white/[0.14] text-[13px] sm:text-[14px] font-semibold text-ink transition cursor-pointer"
                     >
                       {heroIsFav ? (
                         <Heart size={15} weight="fill" className="text-live" />

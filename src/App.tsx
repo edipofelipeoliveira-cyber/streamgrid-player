@@ -1649,27 +1649,34 @@ export default function App() {
           isTopNav ? 'flex-col' : 'flex-row'
         } bg-canvas text-ink`}
       >
-      {/* SMART TV UNIFIED FLOATING DOCK (100% TV-Exclusive — always active even on 960x540 Android TV viewports) */}
+      {/* SMART TV FLOATING TRANSLUCENT PILL DOCK (overlays Hero cleanly like Apple TV+ / Google TV Cinema!) */}
       {isTopNav ? (
-        <div data-tv-zone="nav" className="flex shrink-0 w-full px-4 pt-2.5 pb-1 z-20 justify-center">
+        <div
+          data-tv-zone="nav"
+          className="fixed top-3.5 inset-x-0 z-40 flex items-start justify-center px-6 pointer-events-none"
+        >
           <header
             data-expanded={nav === 'settings' ? 'true' : undefined}
-            className="tv-top-dock mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-[22px] overflow-hidden select-none"
+            className={`tv-top-dock pointer-events-auto mx-auto w-fit max-w-[calc(100vw-11rem)] overflow-hidden select-none transition-[border-radius] duration-300 ${
+              nav === 'settings' ? 'rounded-[24px]' : 'rounded-full'
+            }`}
           >
-            {/* Primary Top Row */}
+            {/* Primary Top Row — Pill capsule with subtle vertical divider after logo & solid turquoise active pill */}
             <div className="tv-top-row h-12 px-2.5 flex items-center justify-center">
               <button
                 type="button"
                 data-focusable="true"
                 onClick={() => navigateTo('home')}
                 title="VISTUNO — Início"
-                className="tv-compact-focus tv-top-item h-9 rounded-[12px] hover:bg-white/5 inline-flex items-center transition cursor-pointer shrink-0"
+                className="tv-compact-focus tv-top-item h-9 rounded-full hover:bg-white/8 inline-flex items-center transition cursor-pointer shrink-0"
               >
                 <VistunoLogo size="sm" showWordmark={false} />
                 <span className="tv-top-label font-display text-sm font-extrabold tracking-[0.08em] text-ink">
                   VISTUNO
                 </span>
               </button>
+
+              <span aria-hidden="true" className="w-px h-5 bg-white/14 shrink-0" />
 
               <nav
                 className="flex items-center gap-1 overflow-x-auto no-scrollbar"
@@ -1687,17 +1694,14 @@ export default function App() {
                       onClick={() => navigateTo(item.id)}
                       title={item.label}
                       aria-label={item.label}
-                      className={`tv-compact-focus tv-top-item relative h-9 rounded-[11px] inline-flex items-center text-xs font-semibold cursor-pointer shrink-0 ${
+                      className={`tv-compact-focus tv-top-item relative h-9 rounded-full inline-flex items-center text-xs font-semibold cursor-pointer shrink-0 ${
                         active
-                          ? 'text-ink bg-white/[0.07]'
-                          : 'text-muted/85 hover:text-ink hover:bg-white/[0.05]'
+                          ? 'bg-accent text-accent-fg shadow-[0_0_16px_rgb(var(--accent-primary-rgb)/0.38)]'
+                          : 'text-ink/75 hover:text-ink hover:bg-white/[0.08]'
                       }`}
                     >
-                      <Icon size={18} weight={active ? 'fill' : 'regular'} className={`shrink-0 ${active ? 'text-accent' : ''}`} />
+                      <Icon size={18} weight={active ? 'fill' : 'regular'} className="shrink-0" />
                       <span className="tv-top-label">{item.shortLabel}</span>
-                      {active && (
-                        <span className="absolute bottom-0.5 left-2.5 right-2.5 h-[2.5px] rounded-full bg-accent" />
-                      )}
                     </button>
                   );
                 })}
@@ -1718,34 +1722,15 @@ export default function App() {
                     }}
                     title={parentalUnlocked ? 'Sessão parental liberada (clique para trancar)' : 'Controle Parental ativo'}
                     aria-label="Status do Controle Parental"
-                    className={`tv-compact-focus w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                    className={`tv-compact-focus w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
                       parentalUnlocked
                         ? 'text-accent bg-elevated'
-                        : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                        : 'text-ink/70 hover:text-ink hover:bg-white/[0.08]'
                     }`}
                   >
-                    {parentalUnlocked ? <LockOpen size={18} weight="regular" /> : <LockSimple size={18} weight="regular" />}
+                    {parentalUnlocked ? <LockOpen size={17} weight="regular" /> : <LockSimple size={17} weight="regular" />}
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  data-focusable="true"
-                  onClick={() => {
-                    setProfileGateDismissable(true);
-                    setShowProfileGate(true);
-                  }}
-                  title={`Perfil: ${profileName} • Trocar ou editar perfil`}
-                  aria-label="Trocar perfil"
-                  className="tv-compact-focus w-9 h-9 rounded-[11px] hover:bg-white/[0.05] flex items-center justify-center transition cursor-pointer"
-                >
-                  <ProfileAvatar
-                    avatarId={activeProfile?.avatarId}
-                    customImageUrl={activeProfile?.customAvatarDataUrl}
-                    name={profileName}
-                    size="xs"
-                  />
-                </button>
 
                 <button
                   type="button"
@@ -1754,13 +1739,13 @@ export default function App() {
                   onClick={() => navigateTo('settings')}
                   title="Configurações"
                   aria-label="Configurações"
-                  className={`tv-compact-focus relative w-9 h-9 rounded-[11px] flex items-center justify-center transition cursor-pointer ${
+                  className={`tv-compact-focus relative w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
                     nav === 'settings'
-                      ? 'bg-elevated text-accent ring-1 ring-accent/35'
-                      : 'text-muted hover:text-ink hover:bg-white/[0.05]'
+                      ? 'bg-accent text-accent-fg shadow-[0_0_16px_rgb(var(--accent-primary-rgb)/0.38)]'
+                      : 'text-ink/75 hover:text-ink hover:bg-white/[0.08]'
                   }`}
                 >
-                  <Gear size={19} weight={nav === 'settings' ? 'fill' : 'regular'} />
+                  <Gear size={18} weight={nav === 'settings' ? 'fill' : 'regular'} />
                 </button>
               </div>
             </div>
@@ -1775,7 +1760,7 @@ export default function App() {
               }`}
             >
               <div className="overflow-hidden">
-                <div className="h-11 px-3.5 border-t border-white/[0.08] bg-canvas/30 flex items-center justify-between gap-3">
+                <div className="h-11 px-3.5 border-t border-white/[0.08] bg-canvas/35 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                     {SETTINGS_SUB_ITEMS.map((sub) => {
                       const SubIcon = sub.icon;
@@ -1786,7 +1771,7 @@ export default function App() {
                           key={sub.id}
                           type="button"
                           onClick={() => handleSelectSettingsTab(sub.id)}
-                          className={`relative h-8 px-3 rounded-[10px] inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
+                          className={`relative h-8 px-3 rounded-full inline-flex items-center gap-2 text-xs font-semibold transition cursor-pointer shrink-0 ${
                             active
                               ? 'bg-elevated text-ink'
                               : 'text-muted hover:text-ink hover:bg-white/[0.05]'
@@ -1812,7 +1797,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowAddModal(true)}
-                    className="shrink-0 h-7 inline-flex items-center gap-1.5 px-3 rounded-[9px] bg-accent text-accent-fg text-[11px] font-bold hover:brightness-105 transition cursor-pointer"
+                    className="shrink-0 h-7 inline-flex items-center gap-1.5 px-3 rounded-full bg-accent text-accent-fg text-[11px] font-bold hover:brightness-105 transition cursor-pointer"
                   >
                     <Plus size={13} weight="bold" />
                     Nova Lista
@@ -1821,12 +1806,39 @@ export default function App() {
               </div>
             </div>
           </header>
+
+          {/* Top-Right Minimalist Clock + Circular Profile Button (matching reference floating layout!) */}
+          {!fullscreenTarget && (
+            <div className="pointer-events-auto absolute right-6 top-1.5 flex items-center gap-3">
+              {userPrefs.showClock && (
+                <ClockWidget showDate={userPrefs.showClockDate} locale={appLocale} />
+              )}
+              <button
+                type="button"
+                data-focusable="true"
+                onClick={() => {
+                  setProfileGateDismissable(true);
+                  setShowProfileGate(true);
+                }}
+                title={`Perfil: ${profileName} • Trocar ou editar perfil`}
+                aria-label="Trocar perfil"
+                className="tv-compact-focus w-9 h-9 rounded-full border border-white/15 bg-surface/55 hover:bg-elevated flex items-center justify-center overflow-hidden transition cursor-pointer"
+              >
+                <ProfileAvatar
+                  avatarId={activeProfile?.avatarId}
+                  customImageUrl={activeProfile?.customAvatarDataUrl}
+                  name={profileName}
+                  size="xs"
+                />
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <aside
           data-tv-zone="nav"
           data-expanded={nav === 'settings' ? 'true' : undefined}
-          className="tv-side-shell flex shrink-0 my-2.5 ml-2 rounded-[18px] overflow-hidden z-20 select-none"
+          className="tv-side-shell flex shrink-0 my-2.5 ml-2 rounded-[26px] overflow-hidden z-20 select-none"
         >
           {/* Primary Google TV Expanding Side Navigation Rail (borderless icons when idle, elevated floating drawer on focus/hover!) */}
           <div className="tv-side-rail shrink-0 flex flex-col justify-between py-5 px-2">
@@ -1856,16 +1868,16 @@ export default function App() {
                     onClick={() => navigateTo(item.id)}
                     title={item.label}
                     aria-label={item.label}
-                    className={`tv-compact-focus w-full h-11 px-3 rounded-[12px] flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
+                    className={`tv-compact-focus w-full h-10 px-2.5 rounded-full flex items-center gap-3.5 transition-colors cursor-pointer overflow-hidden ${
                       active
-                        ? 'text-ink bg-white/[0.07]'
-                        : 'text-muted/85 hover:text-ink hover:bg-white/[0.05]'
+                        ? 'bg-accent text-accent-fg shadow-[0_0_16px_rgb(var(--accent-primary-rgb)/0.35)]'
+                        : 'text-ink/75 hover:text-ink hover:bg-white/[0.08]'
                     }`}
                   >
                     <Icon
-                      size={21}
+                      size={20}
                       weight={active ? 'fill' : 'regular'}
-                      className={`shrink-0 ${active ? 'text-accent' : ''}`}
+                      className="shrink-0"
                     />
                     <span className="tv-rail-label text-[14px] font-semibold">
                       {navStrings[item.id] || item.label}
@@ -2027,15 +2039,19 @@ export default function App() {
         </aside>
       )}
 
-      {/* MINIMALIST LIVE CLOCK (Top-Right — Always visible on TV) */}
-      {userPrefs.showClock && !fullscreenTarget && (
-        <div className="flex fixed top-3 right-5 z-20 pointer-events-auto">
+      {/* MINIMALIST LIVE CLOCK (Side Rail layout — Top Dock renders clock paired with Profile in top-right) */}
+      {!isTopNav && userPrefs.showClock && !fullscreenTarget && (
+        <div className="flex fixed top-3.5 right-5 z-20 pointer-events-auto">
           <ClockWidget showDate={userPrefs.showClockDate} locale={appLocale} />
         </div>
       )}
 
-      {/* MAIN CONTENT VIEWPORT — Smooth selectable transition animation across all views */}
-      <main className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-canvas">
+      {/* MAIN CONTENT VIEWPORT — Full-bleed under floating Top Pill on Home; clean top clearance on inner pages */}
+      <main
+        className={`flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden bg-canvas ${
+          isTopNav && nav !== 'home' ? (nav === 'settings' ? 'pt-[7.2rem]' : 'pt-[4.25rem]') : ''
+        }`}
+      >
         <div
           key={nav}
           className={`flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden ${

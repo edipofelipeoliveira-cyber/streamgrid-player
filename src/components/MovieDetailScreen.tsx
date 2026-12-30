@@ -185,7 +185,7 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
       </div>
 
       {/* Foreground 10-Foot Cinema Content */}
-      <div className="relative z-10 flex-1 flex flex-col justify-between px-8 lg:px-14 py-6 pb-8 overflow-y-auto">
+      <div className="relative z-10 flex-1 flex flex-col justify-between px-8 lg:px-14 pt-16 pb-8 overflow-y-auto">
         {/* Top Metadata & Editorial Synopsis Block */}
         <div className="max-w-2xl space-y-3 mt-1">
           <h1

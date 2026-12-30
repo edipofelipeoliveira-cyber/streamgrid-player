@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Clock } from '@phosphor-icons/react';
 
 interface ClockWidgetProps {
   showDate?: boolean;
@@ -52,18 +53,18 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({
       onMouseLeave={() => setHovered(false)}
       title={`${dateStr} · ${timeStr}`}
       aria-label={`Agora são ${timeStr}, ${dateStr}`}
-      className="inline-flex items-baseline gap-2 px-1 py-0.5 text-ink/80 hover:text-ink select-none transition-colors duration-200"
+      className="inline-flex items-center gap-1.5 px-1 py-0.5 text-ink/75 hover:text-ink select-none transition-colors duration-200"
       style={{ textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)' }}
     >
       <span
         className={`overflow-hidden whitespace-nowrap font-sans text-[11px] font-normal capitalize text-ink/60 transition-all duration-300 ${
-          revealDate ? 'max-w-[140px] opacity-100' : 'max-w-0 opacity-0 -mr-2'
+          revealDate ? 'max-w-[140px] opacity-100 mr-0.5' : 'max-w-0 opacity-0 -mr-1.5'
         }`}
       >
         {dateStr}
       </span>
-      {revealDate && <span className="text-[10px] text-ink/35 shrink-0">·</span>}
-      <span className="font-mono-meta text-[14px] font-medium tracking-[0.06em] tabular-nums">
+      <Clock size={14} weight="regular" className="text-ink/60 shrink-0" />
+      <span className="font-mono-meta text-[13.5px] font-medium tracking-[0.04em] tabular-nums">
         {timeStr}
       </span>
     </div>
