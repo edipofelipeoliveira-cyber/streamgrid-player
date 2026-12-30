@@ -219,11 +219,14 @@ h3,
 .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.025em;
-  text-wrap: balance;
 }
 
-p {
-  text-wrap: pretty;
+/* Guarantee single-line ellipsis across all TV cards (prevents CSS Text Level 4 text-wrap from breaking .truncate) */
+.truncate {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  text-wrap: nowrap;
 }
 
 .font-mono-meta {

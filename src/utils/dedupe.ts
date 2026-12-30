@@ -4,6 +4,8 @@ import type {
   GroupedVod,
   GroupedVodVariant,
   LiveChannel,
+  SeriesItem,
+  SeriesVariant,
   VodItem,
 } from '../types/media';
 
@@ -239,6 +241,87 @@ export function groupVodItems(items: VodItem[], enableGrouping: boolean): Groupe
   }
 
   return Array.from(map.values());
+}
+
+/**
+ * Deduplicates series that appear multiple times with language/quality tags
+ * (e.g., "Dragon Ball Super: Beerus" + "Dragon Ball Super: Beerus [L]" -> single clean card with selectable variants).
+ */
+export function groupSeriesItems(items: SeriesItem[], enableGrouping: boolean): SeriesItem[] {
+  if (!enableGrouping) {
+    return items;
+  }
+
+  const map = new Map<string, { primary: SeriesItem; variants: SeriesVariant[]; priorities: number[] }>();
+
+  for (const item of items) {
+    const cleanTitle = cleanMediaTitle(item.name);
+    const key = normalizeText(cleanTitle);
+    const tags = extractTags(item.name);
+    const label = tags.length > 0 ? tags.join(' · ') : 'Padrão';
+    const isSubtitled = tags.includes('Legendado');
+    // Prefer standard/dubbed/4K versions before subtitled [L] variants
+    const priority = isSubtitled ? 70 : tags.length === 0 ? 15 : getTagPriority(item.name);
+
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        primary: {
+          ...item,
+          name: cleanTitle,
+          year: item.year || extractYear(item.name),
+        },
+        variants: [{ item, label, tags }],
+        priorities: [priority],
+      });
+    } else {
+      let uniqueLabel = label;
+      const dupCount = existing.variants.filter(
+        (v) => v.label === uniqueLabel || v.label.startsWith(`${uniqueLabel} #`)
+      ).length;
+      if (dupCount > 0) uniqueLabel = `${label} #${dupCount + 1}`;
+
+      existing.variants.push({ item, label: uniqueLabel, tags });
+      existing.priorities.push(priority);
+
+      if (!existing.primary.poster && item.poster) existing.primary.poster = item.poster;
+      if (!existing.primary.backdrop && item.backdrop) existing.primary.backdrop = item.backdrop;
+      if (!existing.primary.plot && item.plot) existing.primary.plot = item.plot;
+      if (!existing.primary.genre && item.genre) existing.primary.genre = item.genre;
+      if (!existing.primary.year && (item.year || extractYear(item.name))) {
+        existing.primary.year = item.year || extractYear(item.name);
+      }
+      if (
+        (!existing.primary.rating || parseFloat(existing.primary.rating) <= 0) &&
+        item.rating &&
+        parseFloat(item.rating) > 0
+      ) {
+        existing.primary.rating = item.rating;
+      }
+    }
+  }
+
+  const out: SeriesItem[] = [];
+  for (const entry of map.values()) {
+    if (entry.variants.length > 1) {
+      const paired = entry.variants.map((v, i) => ({ v, p: entry.priorities[i] }));
+      paired.sort((a, b) => a.p - b.p);
+      const sortedVariants = paired.map((x) => x.v);
+      const lead = sortedVariants[0].item;
+      out.push({
+        ...entry.primary,
+        id: lead.id,
+        playlistId: lead.playlistId,
+        categoryId: lead.categoryId,
+        categoryName: lead.categoryName,
+        variants: sortedVariants,
+      });
+    } else {
+      out.push(entry.primary);
+    }
+  }
+
+  return out;
 }
 
 /**

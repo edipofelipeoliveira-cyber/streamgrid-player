@@ -30,7 +30,7 @@ import type {
   VodItem,
   WatchHistoryEntry,
 } from '../types/media';
-import { groupLiveChannels, groupVodItems } from '../utils/dedupe';
+import { groupLiveChannels, groupSeriesItems, groupVodItems } from '../utils/dedupe';
 import { isItemRestricted } from '../utils/parental';
 import {
   getCachedMetadata,
@@ -297,10 +297,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
     );
   }, [groupedMovies, parentalConfig, parentalUnlocked]);
 
+  const groupedSeries = useMemo(
+    () => groupSeriesItems(series, groupDuplicates),
+    [series, groupDuplicates]
+  );
+
   const safeSeries = useMemo(() => {
-    if (!parentalConfig.enabled || parentalUnlocked) return series;
-    return series.filter((s) => !isItemRestricted(s.name, s.categoryId, s.categoryName, parentalConfig));
-  }, [series, parentalConfig, parentalUnlocked]);
+    if (!parentalConfig.enabled || parentalUnlocked) return groupedSeries;
+    return groupedSeries.filter(
+      (s) => !isItemRestricted(s.name, s.categoryId, s.categoryName, parentalConfig)
+    );
+  }, [groupedSeries, parentalConfig, parentalUnlocked]);
 
   const safeChannels = useMemo(() => {
     if (!parentalConfig.enabled || parentalUnlocked) return groupedChannels;
@@ -885,34 +892,38 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   onOpenDetails: () => openMovieFromHome(g, `top10-${g.groupKey}`),
                 })}
                 onClick={() => openMovieFromHome(g, `top10-${g.groupKey}`)}
-                className="group snap-start shrink-0 flex items-end text-left cursor-pointer rounded-[12px] pr-1"
+                className="group snap-start shrink-0 flex flex-col text-left cursor-pointer rounded-[12px] pr-1"
               >
-                <div className="-mr-4 sm:-mr-5 z-10 pb-5 pointer-events-none">
-                  <Top10Rank rank={idx + 1} />
-                </div>
-                <div className="w-32">
-                  <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
-                    {g.poster ? (
-                      <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-elevated text-muted">
-                        <FilmSlate size={24} weight="regular" />
-                      </div>
-                    )}
-                    {g.variants.length > 1 && (
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
-                        {g.variants.length}x
-                      </span>
-                    )}
-                    {g.rating && parseFloat(g.rating) > 0 && (
-                      <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
-                        <Star size={9} weight="fill" className="text-amber-400" />
-                        {parseFloat(g.rating).toFixed(1)}
-                      </span>
-                    )}
+                <div className="flex items-end">
+                  <div className="-mr-4 sm:-mr-5 z-10 pb-0.5 pointer-events-none">
+                    <Top10Rank rank={idx + 1} />
                   </div>
-                  <p className="pt-2.5 text-[12px] sm:text-[13px] font-semibold text-ink truncate group-hover:text-accent transition-colors">{g.cleanTitle}</p>
+                  <div className="w-32 shrink-0">
+                    <div className="vistuno-poster-frame aspect-[2/3] w-full rounded-[12px] bg-surface">
+                      {g.poster ? (
+                        <img src={g.poster} alt={g.cleanTitle} loading="lazy" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-elevated text-muted">
+                          <FilmSlate size={24} weight="regular" />
+                        </div>
+                      )}
+                      {g.variants.length > 1 && (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                          {g.variants.length}x
+                        </span>
+                      )}
+                      {g.rating && parseFloat(g.rating) > 0 && (
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">
+                          <Star size={9} weight="fill" className="text-amber-400" />
+                          {parseFloat(g.rating).toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
+                <p className="pt-2.5 ml-auto w-32 text-[12px] sm:text-[13px] font-semibold text-ink truncate group-hover:text-accent transition-colors">
+                  {g.cleanTitle}
+                </p>
               </button>
             ))}
           </ScrollRail>
@@ -1011,6 +1022,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <div className="w-full h-full flex items-center justify-center bg-elevated text-muted">
                       <MonitorPlay size={24} weight="regular" />
                     </div>
+                  )}
+                  {s.variants && s.variants.length > 1 && (
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-[10px] font-semibold text-accent font-mono-meta">
+                      {s.variants.length}x
+                    </span>
                   )}
                   {s.rating && parseFloat(s.rating) > 0 && (
                     <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-canvas/90 border border-white/12 text-ink text-[10px] font-semibold font-mono-meta">

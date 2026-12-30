@@ -20,6 +20,7 @@ import type {
   WatchHistoryEntry,
 } from '../types/media';
 import { isCategoryRestricted, isItemRestricted } from '../utils/parental';
+import { groupSeriesItems } from '../utils/dedupe';
 import { getLongPressCardProps } from '../utils/tvContextMenu';
 import { upgradeKnownImageUrl } from '../services/metadataEnricher';
 
@@ -27,6 +28,7 @@ interface SeriesViewProps {
   history?: WatchHistoryEntry[];
   categories: CategoryItem[];
   series: SeriesItem[];
+  groupDuplicates?: boolean;
   prefs: SeriesPreferences;
   onUpdatePrefs: (patch: Partial<SeriesPreferences>) => void;
   parentalConfig: ParentalConfig;
@@ -51,6 +53,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   history = [],
   categories,
   series,
+  groupDuplicates = true,
   prefs,
   onUpdatePrefs,
   parentalConfig,
@@ -72,6 +75,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   const gridRef = useRef<HTMLDivElement | null>(null);
 
   const [activeSeries, setActiveSeries] = useState<SeriesItem | null>(null);
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState<number>(0);
   const [seasonsMap, setSeasonsMap] = useState<Record<number, SeriesEpisode[]>>({});
   const [selectedSeason, setSelectedSeason] = useState<number>(1);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
@@ -138,14 +142,15 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   };
 
   const filteredSeries = useMemo(() => {
-    let list = series;
+    let raw = series;
     if (selectedCat === '__fav__') {
-      list = list.filter((s) => favorites.has(s.id));
+      raw = raw.filter((s) => favorites.has(s.id));
     } else if (selectedCat === '__hist__') {
-      list = list.filter((s) => seriesHistoryNames.has(s.name.trim().toLowerCase()));
+      raw = raw.filter((s) => seriesHistoryNames.has(s.name.trim().toLowerCase()));
     } else if (selectedCat !== '__all__') {
-      list = list.filter((s) => s.categoryId === selectedCat);
+      raw = raw.filter((s) => s.categoryId === selectedCat);
     }
+    let list = groupSeriesItems(raw, groupDuplicates);
     if (prefs.defaultSort === 'az') {
       list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     } else if (prefs.defaultSort === 'rating') {
@@ -154,7 +159,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       list = [...list].sort((a, b) => parseInt(b.year || '0', 10) - parseInt(a.year || '0', 10));
     }
     return list;
-  }, [series, selectedCat, favorites, seriesHistoryNames, prefs.defaultSort]);
+  }, [series, selectedCat, favorites, seriesHistoryNames, groupDuplicates, prefs.defaultSort]);
 
   const activePreview = useMemo(() => {
     if (previewItem && filteredSeries.some((s) => s.id === previewItem.id)) {
@@ -169,11 +174,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     [series, seriesHistoryNames]
   );
 
-  const doOpenSeries = async (item: SeriesItem) => {
-    setActiveSeries(item);
-    if (item.seasons && Object.keys(item.seasons).length > 0) {
-      setSeasonsMap(item.seasons);
-      const firstSeason = Math.min(...Object.keys(item.seasons).map(Number));
+  const loadSeriesVariantSeasons = async (targetVariant: SeriesItem) => {
+    if (targetVariant.seasons && Object.keys(targetVariant.seasons).length > 0) {
+      setSeasonsMap(targetVariant.seasons);
+      const firstSeason = Math.min(...Object.keys(targetVariant.seasons).map(Number));
       setSelectedSeason(firstSeason);
       return;
     }
@@ -181,7 +185,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     setLoadingEpisodes(true);
     setSeasonsMap({});
     try {
-      const loaded = await onLoadSeasons(item);
+      const loaded = await onLoadSeasons(targetVariant);
       setSeasonsMap(loaded);
       const keys = Object.keys(loaded).map(Number);
       setSelectedSeason(keys.length > 0 ? Math.min(...keys) : 1);
@@ -190,6 +194,13 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     } finally {
       setLoadingEpisodes(false);
     }
+  };
+
+  const doOpenSeries = async (item: SeriesItem) => {
+    setActiveSeries(item);
+    setSelectedVariantIdx(0);
+    const initialVariant = item.variants?.[0]?.item || item;
+    await loadSeriesVariantSeasons(initialVariant);
   };
 
   const openSeries = (item: SeriesItem) => {
@@ -396,6 +407,37 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                 </p>
               )}
             </div>
+
+            {/* Optional Version Switcher when Dublado / Legendado / 4K variants are grouped */}
+            {activeSeries.variants && activeSeries.variants.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted mr-1">
+                  Versão:
+                </span>
+                {activeSeries.variants.map((v, vIdx) => {
+                  const isVarActive = vIdx === selectedVariantIdx;
+                  return (
+                    <button
+                      key={v.item.id}
+                      type="button"
+                      data-focusable="true"
+                      onClick={() => {
+                        if (vIdx === selectedVariantIdx) return;
+                        setSelectedVariantIdx(vIdx);
+                        void loadSeriesVariantSeasons(v.item);
+                      }}
+                      className={`tv-pill-focus px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                        isVarActive
+                          ? 'bg-accent/20 border-accent text-accent font-bold'
+                          : 'bg-surface/90 border-white/10 text-muted hover:text-ink'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Primary CTA + Season Selector Bar */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -830,6 +872,11 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                           <LockSimple size={24} weight="fill" className="text-live" />
                           <span className="text-[11px] font-bold">PIN</span>
                         </div>
+                      )}
+                      {!locked && item.variants && item.variants.length > 1 && (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-[5px] bg-canvas/90 border border-white/12 text-[10px] font-bold text-accent font-mono-meta">
+                          {item.variants.length}x
+                        </span>
                       )}
                       {!locked && item.rating && parseFloat(item.rating) > 0 && (
                         <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] bg-canvas/85 border border-white/12 text-ink text-[10px] font-bold font-mono-meta">

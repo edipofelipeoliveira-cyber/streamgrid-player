@@ -181,6 +181,12 @@ export interface SeriesEpisode {
   thumbnail?: string;
 }
 
+export interface SeriesVariant {
+  item: SeriesItem;
+  label: string;
+  tags: string[];
+}
+
 export interface SeriesItem {
   id: string;
   playlistId: string;
@@ -195,6 +201,7 @@ export interface SeriesItem {
   genre?: string;
   cast?: string;
   seasons?: Record<number, SeriesEpisode[]>;
+  variants?: SeriesVariant[];
 }
 
 export interface EpgProgram {

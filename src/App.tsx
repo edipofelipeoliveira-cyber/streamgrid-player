@@ -2161,6 +2161,7 @@ export default function App() {
             history={history}
             categories={filteredCatalog.seriesCategories}
             series={filteredCatalog.seriesItems}
+            groupDuplicates={groupDuplicates}
             prefs={userPrefs.series}
             onUpdatePrefs={(patch) =>
               updateUserPrefs({ ...userPrefs, series: { ...userPrefs.series, ...patch } })

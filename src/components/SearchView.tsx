@@ -12,7 +12,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import type { EpgProgram, GroupedVod, LiveChannel, SeriesItem, VodItem } from '../types/media';
-import { groupVodItems, smartMatch } from '../utils/dedupe';
+import { groupSeriesItems, groupVodItems, smartMatch } from '../utils/dedupe';
 import { getLongPressCardProps } from '../utils/tvContextMenu';
 import { loadSearchHistory, saveSearchHistory } from '../services/storage';
 
@@ -64,8 +64,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
       groupDuplicates
     ).slice(0, 24);
 
-    const matchedSeries = (
-      q ? series.filter((s) => smartMatch(`${s.name} ${s.categoryName} ${s.genre || ''}`, q)) : series.slice(0, 12)
+    const matchedSeries = groupSeriesItems(
+      q ? series.filter((s) => smartMatch(`${s.name} ${s.categoryName} ${s.genre || ''}`, q)) : series.slice(0, 18),
+      groupDuplicates
     ).slice(0, 24);
 
     const matchedChannels = (

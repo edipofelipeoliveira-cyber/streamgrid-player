@@ -88,7 +88,7 @@ export const ScrollRail: React.FC<ScrollRailProps> = ({
       <div
         ref={scrollerRef}
         data-tv-rail="horizontal"
-        className="flex gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-5 -mx-5"
+        className="flex items-start gap-5 overflow-x-auto no-scrollbar py-4 -my-3 px-5 -mx-5"
       >
         {children}
       </div>
