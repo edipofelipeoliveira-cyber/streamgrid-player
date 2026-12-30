@@ -272,12 +272,13 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     isItemRestricted(activePreview.cleanTitle, activePreview.categoryId, activePreview.categoryName, parentalConfig);
 
   return (
-    <div className="flex flex-1 min-h-0 overflow-hidden bg-canvas">
+    <div className="relative flex flex-1 min-h-0 overflow-hidden bg-canvas">
       {/* LEFT 10-FOOT TV CATEGORIES ZONE — Auto-collapses smoothly when user explores movies, reopens on Back or Left! */}
       <aside
         ref={categoriesRef}
-        data-tv-zone={categoriesOpen ? 'categories' : undefined}
-        aria-hidden={!categoriesOpen}
+        data-tv-zone={!detailItem && categoriesOpen ? 'categories' : undefined}
+        aria-hidden={detailItem ? 'true' : !categoriesOpen}
+        style={detailItem ? { visibility: 'hidden' } : undefined}
         className={`flex shrink-0 bg-canvas flex-col min-h-0 overflow-hidden transition-[width,opacity,padding] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           categoriesOpen
             ? 'w-56 opacity-100 border-r border-white/[0.06] py-3.5 px-2.5'
@@ -377,7 +378,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
       </aside>
 
       {/* RIGHT CONTENT ZONE: Live Cinema Preview + Clean 10-Foot Poster Grid */}
-      <div data-tv-zone="content" className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div
+        data-tv-zone={detailItem ? undefined : 'content'}
+        aria-hidden={detailItem ? 'true' : undefined}
+        style={detailItem ? { visibility: 'hidden' } : undefined}
+        className="flex-1 flex flex-col min-w-0 min-h-0"
+      >
         {/* TOP LIVE CINEMA PREVIEW STAGE (100% TV-calibrated rem height so grid has generous breathing room!) */}
         {activePreview && (
           <section className="flex shrink-0 relative h-[14.5rem] bg-canvas overflow-hidden border-b border-white/[0.06] flex-col justify-between">

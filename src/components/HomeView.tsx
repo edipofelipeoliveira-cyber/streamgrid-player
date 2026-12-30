@@ -1078,11 +1078,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div
-      ref={scrollContainerRef}
-      data-tv-zone="content"
-      className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
-    >
+    <div className="relative flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas">
+      <div
+        ref={scrollContainerRef}
+        data-tv-zone={detailMovie ? undefined : 'content'}
+        aria-hidden={detailMovie ? 'true' : undefined}
+        style={detailMovie ? { visibility: 'hidden' } : undefined}
+        className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas"
+      >
       {/* FULL-BLEED CINEMATIC HERO EDGE-TO-EDGE — Calibrated 4K Smart TV proportions (leaves Top 10 peeking cleanly!) */}
       <section
         onMouseEnter={() => setHeroPaused(true)}
@@ -1597,7 +1600,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
         );
       })()}
 
-      {/* 10-FOOT FULLSCREEN CINEMA MOVIE DETAIL SCREEN */}
+      </div>
+
+      {/* 10-FOOT FULLSCREEN CINEMA MOVIE DETAIL SCREEN (integrated content zone so ↑/← reaches Nav Dock directly!) */}
       {detailMovie && (
         <MovieDetailScreen
           movieGroup={detailMovie}

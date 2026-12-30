@@ -21,6 +21,7 @@ import {
   resolveEnrichedMetadata,
   upgradeKnownImageUrl,
 } from '../services/metadataEnricher';
+import { launchExternalPlayerUrl } from '../services/nativePlayer';
 
 interface MovieDetailScreenProps {
   movieGroup: GroupedVod;
@@ -98,6 +99,14 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
     return () => window.removeEventListener('vistuno:tv-back', onTvBack);
   }, [onClose]);
 
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>('[data-movie-detail-autofocus="true"]');
+      target?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [movieGroup.groupKey]);
+
   const rawArt = enriched?.backdrop || movieGroup.backdrop || enriched?.poster || movieGroup.poster;
   const heroArt = upgradeKnownImageUrl(rawArt, 'w1280') || rawArt;
   const isPortraitOnly = artRatio !== null && artRatio < 1.1;
@@ -112,16 +121,14 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
 
   const openExternal = () => {
     if (!primaryItem?.streamUrl) return;
-    window.open(primaryItem.streamUrl, '_blank', 'noopener,noreferrer');
+    launchExternalPlayerUrl(primaryItem.streamUrl, movieGroup.cleanTitle);
   };
 
   return (
     <div
-      data-tv-scope="modal"
-      role="dialog"
-      aria-modal="true"
+      data-tv-zone="content"
       aria-label={movieGroup.cleanTitle}
-      className="fixed inset-0 z-50 bg-canvas text-ink overflow-hidden flex flex-col vistuno-trans-fade"
+      className="absolute inset-0 z-30 bg-canvas text-ink overflow-hidden flex flex-col vistuno-trans-fade"
     >
       {/* Full-Bleed Cinema Backdrop */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -139,7 +146,7 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
               }}
               className={
                 isPortraitOnly
-                  ? 'w-full h-full object-cover object-center opacity-25 blur-2xl scale-110'
+                  ? 'w-full h-full object-cover object-center opacity-20 scale-105'
                   : 'w-full h-full object-cover object-[70%_25%] opacity-80 vistuno-hero-kenburns'
               }
             />
@@ -178,9 +185,9 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
       </div>
 
       {/* Foreground 10-Foot Cinema Content */}
-      <div className="relative z-10 flex-1 flex flex-col justify-between px-6 sm:px-12 lg:px-16 py-8 sm:py-12 pt-safe pb-safe overflow-y-auto">
+      <div className="relative z-10 flex-1 flex flex-col justify-between px-8 lg:px-14 py-6 pb-8 overflow-y-auto">
         {/* Top Metadata & Editorial Synopsis Block */}
-        <div className="max-w-2xl space-y-4 mt-2 sm:mt-6">
+        <div className="max-w-2xl space-y-3 mt-1">
           <h1
             className="font-display font-bold text-ink tracking-[-0.03em] leading-[1.05]"
             style={{ fontSize: 'clamp(1.85rem, 4.1vw, 3.4rem)' }}
@@ -255,7 +262,7 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
         </div>
 
         {/* Bottom 10-Foot Horizontal Action Bar (TiviMate / Apple TV+ circular icon actions + focus caption) */}
-        <div className="pt-8 space-y-3">
+        <div className="pt-6 space-y-2.5">
           <div className="flex flex-wrap items-center gap-3 sm:gap-3.5">
             {hasResume ? (
               <>
@@ -263,9 +270,10 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
                   type="button"
                   data-focusable="true"
                   data-tv-autofocus="true"
+                  data-movie-detail-autofocus="true"
                   onFocus={() => setFocusedActionLabel('')}
                   onClick={() => primaryItem && onPlay(primaryItem, primaryVariant?.label, false)}
-                  className="vistuno-btn-primary inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-accent text-accent-fg font-display text-[15px] font-bold shadow-xl cursor-pointer"
+                  className="vistuno-btn-primary inline-flex items-center gap-2.5 px-7 py-3 rounded-full bg-accent text-accent-fg font-display text-[15px] font-bold shadow-xl cursor-pointer"
                 >
                   <Play size={17} weight="fill" />
                   Retomar
@@ -275,7 +283,7 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
                   data-focusable="true"
                   onFocus={() => setFocusedActionLabel('')}
                   onClick={() => primaryItem && onPlay(primaryItem, primaryVariant?.label, true)}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.10] hover:bg-white/[0.16] border border-white/[0.12] text-ink font-display text-[14px] font-semibold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/[0.10] hover:bg-white/[0.16] border border-white/[0.12] text-ink font-display text-[14px] font-semibold cursor-pointer transition-colors"
                 >
                   <ArrowCounterClockwise size={17} weight="bold" />
                   Reproduzir do início
@@ -286,9 +294,10 @@ export const MovieDetailScreen: React.FC<MovieDetailScreenProps> = ({
                 type="button"
                 data-focusable="true"
                 data-tv-autofocus="true"
+                data-movie-detail-autofocus="true"
                 onFocus={() => setFocusedActionLabel('')}
                 onClick={() => primaryItem && onPlay(primaryItem, primaryVariant?.label, false)}
-                className="vistuno-btn-primary inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-accent text-accent-fg font-display text-[15px] font-bold shadow-xl cursor-pointer"
+                className="vistuno-btn-primary inline-flex items-center gap-2.5 px-8 py-3 rounded-full bg-accent text-accent-fg font-display text-[15px] font-bold shadow-xl cursor-pointer"
               >
                 <Play size={17} weight="fill" />
                 Assistir
