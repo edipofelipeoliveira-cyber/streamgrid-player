@@ -37,6 +37,7 @@ import {
   isNativeAndroidTvPlayerAvailable,
   launchExternalPlayerUrl,
   launchNativeExoPlayer,
+  launchNativeVlcPlayer,
 } from '../services/nativePlayer';
 import { VideoSurface, type AspectMode, type MediaTrackOption } from './VideoSurface';
 
@@ -88,7 +89,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   previousChannel,
   bufferMode = 'normal',
   onChangeBufferMode,
-  playerEngine = 'hls_mpegts',
+  playerEngine = 'native_exoplayer',
   onChangePlayerEngine,
   isFavorite,
   onToggleFavorite,
@@ -100,15 +101,23 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playBtnRef = useRef<HTMLButtonElement | null>(null);
+  const timelineRef = useRef<HTMLDivElement | null>(null);
   const firstTrayBtnRef = useRef<HTMLButtonElement | null>(null);
   const trayRef = useRef<HTMLDivElement | null>(null);
+  const scrubStreakRef = useRef<{ dir: -1 | 1 | 0; count: number; lastTs: number }>({
+    dir: 0,
+    count: 0,
+    lastTs: 0,
+  });
 
-  // 2-Layer HUD state: hidden -> Layer 1 (basic HUD) -> Layer 2 (settings/options tray at bottom)
+  // 2-Layer HUD state: hidden -> Layer 1 (basic HUD + focusable timeline) -> Layer 2 (settings/options tray at bottom)
   const [showHud, setShowHud] = useState(true);
   const [showMoreTray, setShowMoreTray] = useState(false);
   const [activeSubPanel, setActiveSubPanel] = useState<ExtraPanelTab>(null);
   const [showChannelDrawer, setShowChannelDrawer] = useState(false);
   const [seekBadge, setSeekBadge] = useState<string | null>(null);
+  const [hasFatalError, setHasFatalError] = useState(false);
+  const [timelineFocused, setTimelineFocused] = useState(false);
   const seekTimerRef = useRef<number | null>(null);
 
   // Playback & Timeline state
@@ -136,6 +145,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
 
   const revealHud = useCallback(
     (keepTray = false) => {
+      if (hasFatalError) return;
       setShowHud(true);
       const v = videoRef.current;
       if (v && Number.isFinite(v.currentTime)) {
@@ -149,12 +159,12 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
       }
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       hideTimerRef.current = window.setTimeout(() => {
-        if (!showChannelDrawer && !showMoreTray && !activeSubPanel && !isScrubbing) {
+        if (!showChannelDrawer && !showMoreTray && !activeSubPanel && !isScrubbing && !timelineFocused) {
           setShowHud(false);
         }
       }, 4200);
     },
-    [showChannelDrawer, showMoreTray, activeSubPanel, isScrubbing]
+    [hasFatalError, showChannelDrawer, showMoreTray, activeSubPanel, isScrubbing, timelineFocused]
   );
 
   const flashSeek = useCallback((label: string) => {
@@ -178,6 +188,8 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     setVideoRes({ width: 0, height: 0 });
     setIsPaused(false);
     setActiveSubPanel(null);
+    setHasFatalError(false);
+    setTimelineFocused(false);
   }, [target.id, target.initialTimeSec]);
 
   // Enumerate Audio Output devices when supported (HDMI / TV / Speakers / Bluetooth)
@@ -250,14 +262,54 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     [flashSeek, revealHud]
   );
 
-  const handleScrub = (nextSec: number) => {
-    const v = videoRef.current;
-    setCurrentTime(nextSec);
-    if (v && Number.isFinite(nextSec)) {
-      v.currentTime = nextSec;
-    }
-    revealHud();
-  };
+  const handleScrub = useCallback(
+    (nextSec: number) => {
+      const v = videoRef.current;
+      const clamped = Math.max(0, Math.min(duration > 0 ? duration : nextSec, nextSec));
+      setCurrentTime(clamped);
+      if (v && Number.isFinite(clamped)) {
+        v.currentTime = clamped;
+      }
+      revealHud();
+    },
+    [duration, revealHud]
+  );
+
+  const scrubFromClientX = useCallback(
+    (clientX: number) => {
+      const track = timelineRef.current;
+      if (!track || !Number.isFinite(duration) || duration <= 0) return;
+      const rect = track.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      handleScrub(ratio * duration);
+    },
+    [duration, handleScrub]
+  );
+
+  const scrubTimelineWithAcceleration = useCallback(
+    (dir: -1 | 1) => {
+      const v = videoRef.current;
+      const maxDur =
+        v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : duration;
+      if (!Number.isFinite(maxDur) || maxDur <= 0) return;
+      const nowTs = performance.now();
+      const st = scrubStreakRef.current;
+      if (st.dir === dir && nowTs - st.lastTs < 420) {
+        st.count = Math.min(40, st.count + 1);
+      } else {
+        st.dir = dir;
+        st.count = 1;
+      }
+      st.lastTs = nowTs;
+      const baseStep = st.count > 14 ? 60 : st.count > 6 ? 30 : 10;
+      const baseCur = v && Number.isFinite(v.currentTime) ? v.currentTime : currentTime;
+      const next = Math.max(0, Math.min(maxDur, baseCur + dir * baseStep));
+      handleScrub(next);
+      flashSeek(`${dir > 0 ? '⏩' : '⏪'} ${formatClock(next)}`);
+    },
+    [currentTime, duration, flashSeek, handleScrub]
+  );
 
   const handleSelectAudioOutput = async (deviceId: string) => {
     setSelectedAudioOutput(deviceId);
@@ -378,15 +430,71 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
         }
       }
 
-      // Layer 1 is open (minimal player bar), Layer 2 is closed -> Pressing ↓ reveals Layer 2 Settings Tray!
-      if (showHud && !showMoreTray && !showChannelDrawer && !activeSubPanel && isDown) {
-        e.preventDefault();
-        e.stopPropagation();
-        setShowMoreTray(true);
-        window.requestAnimationFrame(() => {
-          firstTrayBtnRef.current?.focus({ preventScroll: true });
-        });
-        return;
+      // Layer 1 is open (no tray/drawer) -> Handle interactive D-Pad Timeline Scrubbing!
+      if (showHud && !showMoreTray && !showChannelDrawer && !activeSubPanel) {
+        const isOnTimeline =
+          document.activeElement === timelineRef.current ||
+          Boolean(timelineRef.current && document.activeElement && timelineRef.current.contains(document.activeElement));
+
+        if (isOnTimeline) {
+          if (isLeft) {
+            e.preventDefault();
+            e.stopPropagation();
+            scrubTimelineWithAcceleration(-1);
+            return;
+          }
+          if (isRight) {
+            e.preventDefault();
+            e.stopPropagation();
+            scrubTimelineWithAcceleration(1);
+            return;
+          }
+          if (isOk) {
+            e.preventDefault();
+            e.stopPropagation();
+            flashSeek(`▶ ${formatClock(currentTime)}`);
+            playBtnRef.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (isDown) {
+            e.preventDefault();
+            e.stopPropagation();
+            playBtnRef.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (isUp) {
+            e.preventDefault();
+            e.stopPropagation();
+            setTimelineFocused(false);
+            setShowHud(false);
+            return;
+          }
+        }
+
+        // Pressing ↓ from Play row reveals Layer 2 Settings Tray!
+        if (isDown) {
+          e.preventDefault();
+          e.stopPropagation();
+          setShowMoreTray(true);
+          window.requestAnimationFrame(() => {
+            firstTrayBtnRef.current?.focus({ preventScroll: true });
+          });
+          return;
+        }
+
+        // Pressing ↑ from Play row selects the interactive Timeline Scrubber (when seekable), or hides HUD on Live TV!
+        if (isUp) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (timelineRef.current && target.mediaType !== 'live' && duration > 10) {
+            timelineRef.current.focus({ preventScroll: true });
+            setTimelineFocused(true);
+            revealHud();
+          } else {
+            setShowHud(false);
+          }
+          return;
+        }
       }
 
       // Layer 2 is open (no sub-panel open) -> Pressing ↑ smoothly collapses Layer 2 back to Layer 1 & refocuses Play!
@@ -401,14 +509,6 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           });
           return;
         }
-      }
-
-      // Layer 1 is open -> Pressing ↑ hides HUD cleanly back to pure video
-      if (showHud && !showMoreTray && !showChannelDrawer && !activeSubPanel && isUp) {
-        e.preventDefault();
-        e.stopPropagation();
-        setShowHud(false);
-        return;
       }
 
       revealHud();
@@ -455,6 +555,10 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
     onClose,
     revealHud,
     seekBy,
+    scrubTimelineWithAcceleration,
+    flashSeek,
+    currentTime,
+    duration,
     togglePlayPause,
     toggleBrowserFullscreen,
   ]);
@@ -527,12 +631,13 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
           selectedAudioTrack={selectedAudio}
           selectedSubtitleTrack={selectedSubtitle}
           selectedQualityLevel={selectedQuality}
-          engine={playerEngine === 'shaka' ? 'shaka' : 'hls_mpegts'}
+          engine="hls_mpegts"
           bufferMode={bufferMode}
           controls={false}
           hideBuiltInMuteButton={true}
           muted={false}
           videoRefExternal={videoRef}
+          onPlaying={() => setHasFatalError(false)}
           onTracksChanged={(a, s) => {
             setAudioTracks(a);
             setSubtitleTracks(s);
@@ -557,6 +662,7 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             onProgress?.(sec, dur);
           }}
           onFatalError={() => {
+            setHasFatalError(true);
             setShowHud(false);
             setShowMoreTray(false);
             setActiveSubPanel(null);
@@ -570,7 +676,9 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         className={`absolute bottom-0 inset-x-0 z-20 px-5 sm:px-9 pb-safe transition-all duration-250 ${
-          showHud || showMoreTray ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'
+          !hasFatalError && (showHud || showMoreTray)
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-3 pointer-events-none'
         }`}
         style={{
           background: showMoreTray
@@ -611,35 +719,78 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
             )}
           </div>
 
-          {/* Clean Timeline Scrubber */}
+          {/* Interactive TV D-Pad & Drag Timeline Scrubber (Select with ↑, drag with ←/→ or pointer!) */}
           {canSeekTimeline && (
-            <div className="relative h-4 flex items-center group/timeline">
-              <div className="w-full h-1 group-hover/timeline:h-1.5 rounded-full bg-white/25 overflow-hidden transition-all">
-                <div className="h-full bg-white/40" style={{ width: `${bufferedPct}%` }} />
+            <div className="relative pt-4 pb-1">
+              {(timelineFocused || isScrubbing) && safeDuration > 0 && (
+                <div
+                  className="pointer-events-none absolute -top-2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-accent text-accent-fg text-[11px] font-mono-meta font-bold shadow-lg whitespace-nowrap"
+                  style={{ left: `${Math.max(4, Math.min(96, playedPct))}%` }}
+                >
+                  {formatClock(currentTime)}
+                  {timelineFocused && !isScrubbing ? ' · ← → arrastar' : ''}
+                </div>
+              )}
+
+              <div
+                ref={timelineRef}
+                role="slider"
+                tabIndex={safeDuration > 0 ? 0 : -1}
+                data-focusable={safeDuration > 0 ? 'true' : undefined}
+                aria-label="Barra de progresso do vídeo — use esquerda e direita para arrastar o tempo"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(safeDuration)}
+                aria-valuenow={Math.round(currentTime)}
+                onFocus={() => {
+                  setTimelineFocused(true);
+                  revealHud();
+                }}
+                onBlur={() => setTimelineFocused(false)}
+                onPointerDown={(e) => {
+                  if (safeDuration <= 0) return;
+                  e.stopPropagation();
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  setIsScrubbing(true);
+                  scrubFromClientX(e.clientX);
+                }}
+                onPointerMove={(e) => {
+                  if (!isScrubbing) return;
+                  e.stopPropagation();
+                  scrubFromClientX(e.clientX);
+                }}
+                onPointerUp={(e) => {
+                  if (!isScrubbing) return;
+                  e.stopPropagation();
+                  e.currentTarget.releasePointerCapture?.(e.pointerId);
+                  setIsScrubbing(false);
+                }}
+                onPointerCancel={() => setIsScrubbing(false)}
+                className={`relative h-6 flex items-center cursor-pointer rounded-full px-0.5 transition-all select-none touch-none ${
+                  timelineFocused || isScrubbing ? 'ring-2 ring-accent/70 bg-white/[0.06] px-2' : ''
+                }`}
+              >
+                <div className="relative w-full flex items-center">
+                  <div
+                    className={`w-full rounded-full bg-white/25 overflow-hidden transition-all ${
+                      timelineFocused || isScrubbing ? 'h-2' : 'h-1.5'
+                    }`}
+                  >
+                    <div className="h-full bg-white/40" style={{ width: `${bufferedPct}%` }} />
+                  </div>
+                  <div
+                    className={`absolute left-0 rounded-full bg-accent pointer-events-none transition-all ${
+                      timelineFocused || isScrubbing ? 'h-2' : 'h-1.5'
+                    }`}
+                    style={{ width: `${playedPct}%` }}
+                  />
+                  <div
+                    className={`absolute rounded-full bg-white border-2 border-accent pointer-events-none -translate-x-1/2 transition-transform ${
+                      timelineFocused || isScrubbing ? 'w-4.5 h-4.5 scale-115 shadow-lg' : 'w-3.5 h-3.5'
+                    }`}
+                    style={{ left: `${playedPct}%` }}
+                  />
+                </div>
               </div>
-              <div
-                className="absolute left-0 h-1 group-hover/timeline:h-1.5 rounded-full bg-accent pointer-events-none transition-all"
-                style={{ width: `${playedPct}%` }}
-              />
-              <div
-                className="absolute w-3 h-3 rounded-full bg-white shadow border-2 border-accent pointer-events-none -translate-x-1/2"
-                style={{ left: `${playedPct}%` }}
-              />
-              <input
-                type="range"
-                aria-label="Linha do tempo do vídeo"
-                min={0}
-                max={safeDuration || 100}
-                step={1}
-                value={Math.min(safeDuration || 100, currentTime)}
-                disabled={safeDuration <= 0}
-                onMouseDown={() => setIsScrubbing(true)}
-                onMouseUp={() => setIsScrubbing(false)}
-                onTouchStart={() => setIsScrubbing(true)}
-                onTouchEnd={() => setIsScrubbing(false)}
-                onChange={(e) => handleScrub(Number(e.target.value))}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
-              />
             </div>
           )}
 
@@ -1011,29 +1162,28 @@ export const FullscreenPlayerModal: React.FC<FullscreenPlayerModalProps> = ({
                           type="button"
                           data-focusable="true"
                           onClick={() => {
-                            if (engId === 'external') {
-                              openExternalPlayer();
-                              return;
-                            }
                             onChangePlayerEngine?.(engId);
-                            if (engId === 'native_exoplayer' && isNativeAndroidTvPlayerAvailable()) {
+                            if (isNativeAndroidTvPlayerAvailable()) {
                               try {
                                 videoRef.current?.pause();
                               } catch {
                                 // ignore
                               }
                               const preset = PLAYER_BUFFER_PRESETS[bufferMode] || PLAYER_BUFFER_PRESETS.normal;
-                              if (
-                                launchNativeExoPlayer({
-                                  streamUrl: target.streamUrl,
-                                  fallbackUrl: target.fallbackUrl,
-                                  title: target.title,
-                                  subtitle: target.subtitle,
-                                  isLive: target.mediaType === 'live',
-                                  initialTimeSec: currentTime,
-                                  bufferSec: preset.hlsMaxBufferLength,
-                                })
-                              ) {
+                              const playArgs = {
+                                streamUrl: target.streamUrl,
+                                fallbackUrl: target.fallbackUrl,
+                                title: target.title,
+                                subtitle: target.subtitle,
+                                isLive: target.mediaType === 'live',
+                                initialTimeSec: currentTime,
+                                bufferSec: preset.hlsMaxBufferLength,
+                              };
+                              const ok =
+                                engId === 'vlc'
+                                  ? launchNativeVlcPlayer(playArgs)
+                                  : launchNativeExoPlayer(playArgs);
+                              if (ok) {
                                 onClose();
                                 return;
                               }

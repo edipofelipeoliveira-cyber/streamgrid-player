@@ -319,7 +319,7 @@ export type PageTransitionDurationMs = 550 | 750 | 1000;
 export type SfxVolumeLevel = 'soft' | 'medium' | 'crisp';
 export type SfxProfileId = 'vistuno' | 'cinema' | 'crystal' | 'retro';
 export type PlayerBufferMode = 'minimal' | 'small' | 'normal' | 'large' | 'xlarge';
-export type PlayerEngineId = 'native_exoplayer' | 'hls_mpegts' | 'shaka' | 'external';
+export type PlayerEngineId = 'native_exoplayer' | 'vlc';
 export type TvScalePreset = 'compact' | 'standard' | 'comfortable';
 
 export const TV_SCALE_ROOT_PX: Record<TvScalePreset, number> = {
@@ -339,31 +339,17 @@ export interface PlayerEngineMeta {
 export const PLAYER_ENGINES: Record<PlayerEngineId, PlayerEngineMeta> = {
   native_exoplayer: {
     id: 'native_exoplayer',
-    label: 'ExoPlayer Nativo 4K (Hardware TV)',
-    shortLabel: 'ExoPlayer 4K',
+    label: 'ExoPlayer 4K (Padrão)',
+    shortLabel: 'ExoPlayer (Padrão)',
     license: 'Open Source · AndroidX Media3 (Apache 2.0)',
-    description: 'Player nativo acelerado por hardware da Smart TV (SurfaceView + MediaCodec). Máxima fluidez em 4K, H.265/HEVC, MKV, HLS e MPEG-TS sem travamentos.',
+    description: 'Motor padrão nativo em hardware da Smart TV (SurfaceView + MediaCodec). Máxima fluidez em 4K, HLS, MPEG-TS, DASH, MP4 e H.265 com barra de progresso arrastável.',
   },
-  hls_mpegts: {
-    id: 'hls_mpegts',
-    label: 'HLS.js + MPEG-TS (WebView)',
-    shortLabel: 'HLS.js / TS',
-    license: 'Open Source · Apache 2.0',
-    description: 'Motor integrado na WebView otimizado para IPTV (.m3u8 e .ts) e prévia no navegador com buffer ajustável.',
-  },
-  shaka: {
-    id: 'shaka',
-    label: 'Shaka Player (Google)',
-    shortLabel: 'Shaka (Google)',
-    license: 'Open Source · Apache 2.0',
-    description: 'Motor oficial de código aberto do Google com ABR avançado, excelente estabilidade em HLS, DASH e VOD.',
-  },
-  external: {
-    id: 'external',
-    label: 'Reprodutor Externo',
-    shortLabel: 'Externo',
-    license: 'App externo do aparelho',
-    description: 'Abre filmes, séries e canais diretamente em players instalados na TV (VLC, MX Player, Nova ou Kodi).',
+  vlc: {
+    id: 'vlc',
+    label: 'VLC Player (Nativo)',
+    shortLabel: 'VLC Player',
+    license: 'Open Source · VideoLAN LibVLC (LGPLv2.1)',
+    description: 'Motor alternativo oficial do VLC embutido no app com decodificação universal para MKV, AC-3, DTS, MPEG-2, RTSP e streams complexos.',
   },
 };
 

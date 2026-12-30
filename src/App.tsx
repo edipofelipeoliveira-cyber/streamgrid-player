@@ -90,8 +90,8 @@ import {
 import { applyProxy, fetchM3uCatalog, parseXmltvContent } from './services/m3uParser';
 import {
   isNativeAndroidTvPlayerAvailable,
-  launchExternalPlayerUrl,
   launchNativeExoPlayer,
+  launchNativeVlcPlayer,
   type NativePlayerCloseDetail,
 } from './services/nativePlayer';
 import {
@@ -1226,15 +1226,9 @@ export default function App() {
   };
 
   const launchPlaybackTarget = (target: PlaybackTarget) => {
-    if (userPrefs.playerEngine === 'external') {
-      launchExternalPlayerUrl(target.streamUrl, target.title);
-      showToast(`Abrindo "${target.title}" no reprodutor externo...`);
-      return;
-    }
-    if (userPrefs.playerEngine === 'native_exoplayer' && isNativeAndroidTvPlayerAvailable()) {
+    if (isNativeAndroidTvPlayerAvailable()) {
       const preset = PLAYER_BUFFER_PRESETS[userPrefs.playerBufferMode] || PLAYER_BUFFER_PRESETS.normal;
-      activeNativePlayIdRef.current = target.id;
-      const launched = launchNativeExoPlayer({
+      const playParams = {
         streamUrl: target.streamUrl,
         fallbackUrl: target.fallbackUrl,
         title: target.title,
@@ -1242,7 +1236,12 @@ export default function App() {
         isLive: target.mediaType === 'live',
         initialTimeSec: target.initialTimeSec || 0,
         bufferSec: preset.hlsMaxBufferLength,
-      });
+      };
+      activeNativePlayIdRef.current = target.id;
+      const launched =
+        userPrefs.playerEngine === 'vlc'
+          ? launchNativeVlcPlayer(playParams) || launchNativeExoPlayer(playParams)
+          : launchNativeExoPlayer(playParams);
       if (launched) return;
       activeNativePlayIdRef.current = null;
     }
@@ -2111,7 +2110,7 @@ export default function App() {
               });
             }}
             prefs={userPrefs.live}
-            playerEngine={userPrefs.playerEngine === 'shaka' ? 'shaka' : 'hls_mpegts'}
+            playerEngine="hls_mpegts"
             bufferMode={userPrefs.playerBufferMode}
             onUpdatePrefs={(patch) =>
               updateUserPrefs({ ...userPrefs, live: { ...userPrefs.live, ...patch } })

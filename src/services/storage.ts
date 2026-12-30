@@ -386,13 +386,7 @@ export function loadUserPreferences(profileId: string = DEFAULT_PROFILE_ID): Use
       parsed.sfxProfile === 'retro'
         ? parsed.sfxProfile
         : 'vistuno';
-    const playerEngine =
-      parsed.playerEngine === 'native_exoplayer' ||
-      parsed.playerEngine === 'hls_mpegts' ||
-      parsed.playerEngine === 'shaka' ||
-      parsed.playerEngine === 'external'
-        ? parsed.playerEngine
-        : 'native_exoplayer';
+    const playerEngine = parsed.playerEngine === 'vlc' ? 'vlc' : 'native_exoplayer';
     const tvScale =
       parsed.tvScale === 'compact' || parsed.tvScale === 'comfortable'
         ? parsed.tvScale

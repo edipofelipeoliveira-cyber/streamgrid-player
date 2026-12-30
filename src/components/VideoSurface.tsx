@@ -12,7 +12,7 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import { unwrapProxiedUrl } from '../config/proxy';
-import { PLAYER_BUFFER_PRESETS, type PlayerBufferMode, type PlayerEngineId } from '../types/media';
+import { PLAYER_BUFFER_PRESETS, type PlayerBufferMode } from '../types/media';
 
 interface ShakaPlayerLike {
   attach: (el: HTMLMediaElement) => Promise<void>;
@@ -50,7 +50,7 @@ interface VideoSurfaceProps {
   selectedAudioTrack?: number;
   selectedSubtitleTrack?: number;
   selectedQualityLevel?: number;
-  engine?: Exclude<PlayerEngineId, 'external' | 'native_exoplayer'>;
+  engine?: 'hls_mpegts' | 'shaka';
   bufferMode?: PlayerBufferMode;
   hideBuiltInMuteButton?: boolean;
   className?: string;

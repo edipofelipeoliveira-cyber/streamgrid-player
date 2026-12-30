@@ -1376,8 +1376,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <EditorialPillRow<PlayerEngineId>
                   label="Motor de reprodução"
                   hint={
-                    userPrefs.playerEngine === 'native_exoplayer' && !isNativeAndroidTvPlayerAvailable()
-                      ? `${PLAYER_ENGINES.native_exoplayer.license} — Ativo automaticamente no APK Android TV (nesta prévia Web usa HLS.js como fallback).`
+                    !isNativeAndroidTvPlayerAvailable()
+                      ? `${PLAYER_ENGINES[userPrefs.playerEngine].license} — No APK Android TV roda nativamente em hardware; nesta prévia Web usa fallback HTML5.`
                       : `${PLAYER_ENGINES[userPrefs.playerEngine].license} — ${PLAYER_ENGINES[userPrefs.playerEngine].description}`
                   }
                   value={userPrefs.playerEngine}

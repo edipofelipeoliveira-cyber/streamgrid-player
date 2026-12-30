@@ -25,7 +25,6 @@ import type {
   LivePreferences,
   ParentalConfig,
   PlayerBufferMode,
-  PlayerEngineId,
   PlaylistSource,
 } from '../types/media';
 import { VideoSurface } from './VideoSurface';
@@ -46,7 +45,7 @@ interface LiveTvViewProps {
   groupDuplicates: boolean;
   onToggleGroupDuplicates: () => void;
   prefs: LivePreferences;
-  playerEngine?: Exclude<PlayerEngineId, 'external' | 'native_exoplayer'>;
+  playerEngine?: 'hls_mpegts' | 'shaka';
   bufferMode?: PlayerBufferMode;
   onUpdatePrefs: (patch: Partial<LivePreferences>) => void;
   parentalConfig: ParentalConfig;
